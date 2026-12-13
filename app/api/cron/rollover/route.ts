@@ -1,0 +1,16 @@
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { todayCT } from "@/lib/time";
+
+// Vercel cron backstop for rollover (the app also rolls over on first open of the day).
+// Vercel sends "Authorization: Bearer $CRON_SECRET".
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const today = todayCT();
+  const { data, error } = await supabaseAdmin().rpc("rollover_tasks", { p_today: today });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ today, moved: data });
+}

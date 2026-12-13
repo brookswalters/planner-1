@@ -1,0 +1,221 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Sheet } from "@/components/Sheet";
+import { useData } from "@/components/DataProvider";
+import { AREA_META } from "@/lib/areas";
+import { ctDateOf, ctMinutesOf, ctToISO, formatClock, todayCT } from "@/lib/time";
+import type { Task } from "@/lib/types";
+
+export const DAY_START = 6 * 60;
+export const DAY_END = 22 * 60;
+const SNAP = 15;
+
+export type DayItem =
+  | { kind: "event"; id: string; title: string; start: number; end: number }
+  | { kind: "task"; id: string; title: string; start: number; end: number; task: Task };
+
+export function useNowMinutes() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(ctMinutesOf(new Date()));
+    tick();
+    const id = setInterval(tick, 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+/** Timed tasks + calendar events for today as minute ranges. */
+export function useDayItems(): DayItem[] {
+  const { tasks, events, today } = useData();
+  return useMemo(() => {
+    const items: DayItem[] = [];
+    for (const e of events) {
+      if (e.all_day || !e.start_at || !e.end_at) continue;
+      const start = ctDateOf(e.start_at) === today ? ctMinutesOf(e.start_at) : 0;
+      const end = ctDateOf(e.end_at) === today ? ctMinutesOf(e.end_at) : 24 * 60;
+      items.push({ kind: "event", id: e.id, title: e.title ?? "Busy", start, end: Math.max(end, start + 15) });
+    }
+    for (const t of tasks) {
+      if (!t.start_at || t.status === "dropped") continue;
+      const start = ctMinutesOf(t.start_at);
+      items.push({ kind: "task", id: t.id, title: t.title, start, end: start + Math.max(t.duration_min ?? 30, 15), task: t });
+    }
+    return items.sort((a, b) => a.start - b.start || b.end - a.end);
+  }, [tasks, events, today]);
+}
+
+/** Side-by-side lanes for overlapping blocks. */
+function layout(items: DayItem[]) {
+  const out = new Map<string, { lane: number; lanes: number }>();
+  let cluster: { item: DayItem; lane: number }[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const lanes = Math.max(1, ...cluster.map((c) => c.lane + 1));
+    for (const c of cluster) out.set(c.item.kind + c.item.id, { lane: c.lane, lanes });
+    cluster = [];
+  };
+  for (const item of items) {
+    if (item.start >= clusterEnd && cluster.length) flush();
+    const laneEnds: number[] = [];
+    for (const c of cluster) laneEnds[c.lane] = Math.max(laneEnds[c.lane] ?? -1, c.item.end);
+    let lane = laneEnds.findIndex((end) => end <= item.start);
+    if (lane === -1) lane = laneEnds.length;
+    cluster.push({ item, lane });
+    clusterEnd = Math.max(clusterEnd, item.end);
+  }
+  if (cluster.length) flush();
+  return out;
+}
+
+export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; hourPx?: number }) {
+  const { tasks, today, updateTask, events } = useData();
+  const items = useDayItems();
+  const lanes = useMemo(() => layout(items), [items]);
+  const now = useNowMinutes();
+  const [drag, setDrag] = useState<{ id: string; startY: number; orig: number; minutes: number; moved: boolean } | null>(null);
+  const [slot, setSlot] = useState<number | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const pxPerMin = hourPx / 60;
+  const height = ((DAY_END - DAY_START) / 60) * hourPx;
+  const y = (m: number) => (Math.min(Math.max(m, DAY_START), DAY_END) - DAY_START) * pxPerMin;
+  const isToday = today === todayCT();
+  const unscheduled = tasks.filter((t) => !t.start_at && t.status !== "done");
+  const allDay = events.filter((e) => e.all_day);
+
+  const onGridClick = (e: React.MouseEvent) => {
+    if (e.target !== gridRef.current) return; // only empty space
+    const rect = gridRef.current.getBoundingClientRect();
+    const mins = DAY_START + Math.floor((e.clientY - rect.top) / pxPerMin / 30) * 30;
+    setSlot(Math.min(Math.max(mins, DAY_START), DAY_END - 30));
+  };
+
+  return (
+    <section className="card p-3" aria-label="Timeline">
+      <div className="mb-2 flex items-baseline justify-between px-1">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Timeline</h2>
+        <span className="text-xs text-stone-400">Tap an empty slot to schedule · drag to move</span>
+      </div>
+      {allDay.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1 pl-12">
+          {allDay.map((e) => (
+            <span key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+              {e.title}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="relative" style={{ height }}>
+        {/* hour lines */}
+        {Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => {
+          const m = DAY_START + i * 60;
+          return (
+            <div key={m} className="pointer-events-none absolute inset-x-0 flex items-start" style={{ top: y(m) }}>
+              <span className="tnum -mt-2 w-11 pr-2 text-right text-xs text-stone-400">{formatClock(m)}</span>
+              <span className="flex-1 border-t border-stone-200 dark:border-stone-800" />
+            </div>
+          );
+        })}
+
+        <div ref={gridRef} className="absolute inset-y-0 left-12 right-0 cursor-pointer" onClick={onGridClick}>
+          {items.map((it) => {
+            const pos = lanes.get(it.kind + it.id) ?? { lane: 0, lanes: 1 };
+            const dragging = drag?.id === it.id && it.kind === "task";
+            const start = dragging ? drag.minutes : it.start;
+            const dur = it.end - it.start;
+            if (start + dur <= DAY_START || start >= DAY_END) return null;
+            const top = y(start);
+            const h = Math.max(y(start + dur) - top, 26);
+            const short = h < 40;
+            const style = {
+              top,
+              height: h,
+              left: `calc(${(pos.lane / pos.lanes) * 100}% + 2px)`,
+              width: `calc(${100 / pos.lanes}% - 4px)`,
+            };
+            if (it.kind === "event") {
+              return (
+                <div
+                  key={"e" + it.id}
+                  style={style}
+                  className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300`}
+                >
+                  <div className="truncate font-medium">{it.title}</div>
+                  {!short && <div className="tnum text-xs opacity-70">{formatClock(it.start)}–{formatClock(it.end)}</div>}
+                </div>
+              );
+            }
+            const t = it.task;
+            const done = t.status === "done";
+            return (
+              <div
+                key={"t" + it.id}
+                style={{ ...style, touchAction: "none", zIndex: dragging ? 20 : 10 }}
+                className={`absolute select-none overflow-hidden rounded-lg border px-2 text-sm leading-tight shadow-sm ${short ? "flex items-center py-0" : "py-1"} ${AREA_META[t.area].block} ${
+                  done ? "opacity-50" : ""
+                } ${dragging ? "cursor-grabbing ring-2 ring-stone-900 dark:ring-white" : "cursor-grab"}`}
+                onPointerDown={(e) => {
+                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                  setDrag({ id: t.id, startY: e.clientY, orig: it.start, minutes: it.start, moved: false });
+                }}
+                onPointerMove={(e) => {
+                  if (!drag || drag.id !== t.id) return;
+                  const delta = (e.clientY - drag.startY) / pxPerMin;
+                  const minutes = Math.min(Math.max(Math.round((drag.orig + delta) / SNAP) * SNAP, DAY_START), DAY_END - SNAP);
+                  setDrag({ ...drag, minutes, moved: drag.moved || Math.abs(e.clientY - drag.startY) > 6 });
+                }}
+                onPointerUp={() => {
+                  if (!drag || drag.id !== t.id) return;
+                  const d = drag;
+                  setDrag(null);
+                  if (!d.moved) onOpen(t);
+                  else if (d.minutes !== d.orig) updateTask(t.id, { start_at: ctToISO(today, d.minutes) });
+                }}
+                onPointerCancel={() => setDrag(null)}
+              >
+                <div className={`truncate font-semibold ${done ? "line-through" : ""}`}>{t.title}</div>
+                {!short && (
+                  <div className="tnum text-xs opacity-90">
+                    {formatClock(start)}–{formatClock(start + dur)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {isToday && now !== null && now >= DAY_START && now <= DAY_END && (
+          <div className="pointer-events-none absolute left-10 right-0 z-30 flex items-center" style={{ top: y(now) }}>
+            <span className="-ml-1 h-2.5 w-2.5 rounded-full bg-red-500" />
+            <span className="h-0.5 flex-1 bg-red-500" />
+          </div>
+        )}
+      </div>
+
+      <Sheet open={slot !== null} onClose={() => setSlot(null)} title={slot !== null ? `Schedule at ${formatClock(slot)}` : ""}>
+        {unscheduled.length === 0 ? (
+          <p className="py-6 text-center text-stone-500">No unscheduled tasks.</p>
+        ) : (
+          <ul className="space-y-2">
+            {unscheduled.map((t) => (
+              <li key={t.id}>
+                <button
+                  className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-stone-200 px-3 text-left dark:border-stone-700"
+                  onClick={() => {
+                    if (slot !== null) updateTask(t.id, { start_at: ctToISO(today, slot) });
+                    setSlot(null);
+                  }}
+                >
+                  <span className={`h-2.5 w-2.5 rounded-full ${AREA_META[t.area].dot}`} />
+                  <span className="flex-1">{t.title}</span>
+                  {t.duration_min && <span className="tnum text-sm text-stone-500">{t.duration_min}m</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
+    </section>
+  );
+}

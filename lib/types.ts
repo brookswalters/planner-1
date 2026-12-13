@@ -1,0 +1,74 @@
+export const AREAS = ["work", "personal", "dog_care", "money", "cards"] as const;
+export type Area = (typeof AREAS)[number];
+export type TaskStatus = "todo" | "doing" | "done" | "dropped";
+
+export type Task = {
+  id: string;
+  user_id: string;
+  title: string;
+  notes: string | null;
+  area: Area;
+  status: TaskStatus;
+  priority: number | null;
+  plan_date: string | null;
+  start_at: string | null;
+  duration_min: number | null;
+  due_at: string | null;
+  rollover_count: number;
+  source: string | null;
+  notion_page_id: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DayPlan = {
+  id: string;
+  user_id: string;
+  plan_date: string;
+  top3: string[];
+  morning_note: string | null;
+  shutdown_done: boolean;
+  shutdown_note: string | null;
+};
+
+export type Goal = {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: "quit" | "build" | string;
+  started_on: string;
+  why: string | null;
+  swaps: string[];
+  money_per_day: number | null;
+  archived: boolean;
+};
+
+export type GoalCheckin = {
+  goal_id: string;
+  user_id: string;
+  day: string;
+  kept: boolean;
+  note: string | null;
+};
+
+export type CalEvent = {
+  id: string;
+  calendar: string | null;
+  title: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  all_day: boolean;
+};
+
+/** A task as Claude proposes it, before it is saved. */
+export type DraftTask = {
+  title: string;
+  area: Area;
+  priority: 1 | 2 | 3;
+  duration_min: number | null;
+  plan_date: string;
+  start_at: string | null;
+  due_at: string | null;
+  notes: string | null;
+};

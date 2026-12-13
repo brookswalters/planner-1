@@ -1,0 +1,97 @@
+# Life Hub
+
+A personal daily planner. Phase 1 covers **Today + Goals**. It installs as a home-screen app on iPhone and iPad (PWA) and runs on desktop too.
+
+Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres, Auth, RLS, Realtime) · Claude (`claude-sonnet-5-5`) for brain-dump parsing · Vercel.
+
+![iPad](docs/screenshots/ipad-today-light.png)
+
+## What's in Phase 1
+
+- **Brain dump → review tray.** A plain `<textarea>`, so iPad Scribble and iOS dictation work in it. "Organize" posts to `/api/parse`, which sends Claude the text, today's date (America/Chicago), today's open tasks (to avoid duplicates), and today's calendar events. The returned tasks are validated with zod and shown as chips: tap the area chip to change it, tap the time to edit it, tap the day to toggle today/tomorrow. Then "Add all".
+- **Today.** Top 3 at the top. A 6am–10pm timeline: events show as grey blocks, timed tasks as area-colored blocks. Drag a block to move it, or tap an empty slot to schedule a task there. Below that, an unscheduled list grouped by area: tap the circle to complete, and swipe left or long-press for Tomorrow/Delete and the full editor.
+- **Rollover.** The first time the app opens on a new Chicago day, unfinished tasks from earlier days move to today with `rollover_count + 1`. Tasks at 3 or more get a "keeps slipping" flag and a one-tap **Someday** button. A Vercel cron runs the same rollover after midnight as a backstop.
+- **Shutdown.** Four quick steps: check off what's done, send each unfinished task to tomorrow, someday, or drop, do the goals check-in, and write one line. This sets `shutdown_done`.
+- **Goals (private).** Shows a big day count since the last slip, a one-tap "Kept it today?", and an "I'm having a craving" button that opens your why, your swaps, and a 10-minute timer. A slip just resets the count and shows your why and your swaps. Also shows "saved so far" (days kept × money per day) and the help lines. Goals data never goes to Claude or anyone else, and it isn't stored in the offline cache.
+- **Dashboard.** iPad landscape uses two columns (Top 3 + timeline on the left; dump, list, and tiles on the right); phones get a single column. Tiles: Goals, This week (done per day split Work vs everything else, plus a planning streak), and Keeps slipping. **Focus mode** shows only a clock and the Now and Next blocks, and keeps the screen awake.
+- **Sync, offline, theme.** Supabase Realtime keeps every device in sync; in testing, a phone→iPad update took about 0.9 s. The last snapshot paints immediately on open, before the network answers. The service worker lets the installed app open offline. Dark mode follows the system, or you can set it in Settings.
+
+**Someday** is stored as `plan_date = null`; those tasks live on the **Week** page with a "→ Today" button.
+
+## Setup
+
+### 1. Supabase
+
+1. Create a project at supabase.com.
+2. Apply the schema:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-ref>
+   npx supabase db push        # runs supabase/migrations/*
+   ```
+3. **Auth settings** (Dashboard → Authentication):
+   - Turn **off** "Allow new users to sign up" once your account exists. It's single-user.
+   - For the email-code sign-in option, edit the *Magic Link* email template so it includes `{{ .Token }}`, the 6-digit code. Codes work inside the installed iOS app, where a link would open Safari instead.
+4. Create your user and your two goals:
+   ```bash
+   SEED_PASSWORD='choose-a-password' npm run seed -- you@example.com
+   ```
+   This needs the service role key in `.env.local` and is safe to re-run. Then fill in each goal's *why* in the app (Goals → Edit).
+
+### 2. Environment variables
+
+Copy `.env.example` to `.env.local`, and add the same variables in Vercel → Project → Settings → Environment Variables:
+
+| Name | Where it's used |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server (RLS protects data) |
+| `SUPABASE_SERVICE_ROLE_KEY` | server only: the rollover cron and the seed script |
+| `ANTHROPIC_API_KEY` | server only: `/api/parse` |
+| `CRON_SECRET` | any long random string; Vercel cron sends it as a Bearer token |
+
+Phase 2 will add `NOTION_TOKEN` and `GOOGLE_*` / `MS_*`.
+
+### 3. Deploy
+
+Push to GitHub and import the repo in Vercel. `vercel.json` schedules `/api/cron/rollover` daily at 06:15 UTC, which is 12:15am CST or 1:15am CDT.
+
+### 4. Install on iPhone / iPad
+
+Open the site in **Safari**, tap **Share**, then **Add to Home Screen**.
+
+## Local development
+
+```bash
+npm install
+npx supabase start                 # local Postgres/Auth/Realtime (Docker)
+npx supabase migration up
+SEED_PASSWORD=localdev npm run seed -- me@example.test
+npm run dev                        # http://localhost:3000
+```
+
+`.env.local` for local Supabase uses the fixed demo keys that `supabase start` prints.
+
+Checks:
+
+```bash
+npm run typecheck && npm run lint && npm test
+```
+
+The unit tests cover Chicago day boundaries and DST, goal day counts, and Claude output validation. The service worker is only registered in production builds (`npm run build && npm start`).
+
+## Layout
+
+```
+app/(app)/            Today (/), /goals, /week, /settings — signed-in pages
+app/login/            email + password, or a 6-digit email code
+app/api/parse/        brain dump → Claude → validated draft tasks
+app/api/cron/rollover Vercel cron backstop
+components/           DataProvider (data, cache, realtime, mutations), today/, goals/, tiles/
+lib/claude.ts         the one place for the prompt, the zod schemas, and the Claude call
+lib/time.ts           all America/Chicago date logic
+proxy.ts              Supabase session refresh + redirect to /login (Next 16 "proxy", formerly middleware)
+public/sw.js          service worker
+supabase/migrations/  every schema change
+scripts/seed.ts       creates the user (optional) and the two starter goals
+```

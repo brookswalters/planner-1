@@ -1,0 +1,136 @@
+// One place for the brain-dump prompt, its schemas, and the Claude call.
+// Server-only: imported by app/api/parse. Never import Goals data here.
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+import { AREAS, type DraftTask } from "./types";
+import { TZ } from "./time";
+
+export const PARSE_MODEL = "claude-sonnet-5-5";
+
+// Shape Claude must produce (structured outputs). Kept to plain types the
+// structured-output grammar supports; stricter checks happen in DraftTaskSchema.
+const ClaudeTask = z.object({
+  title: z.string(),
+  area: z.enum(AREAS),
+  priority: z.number().int(),
+  duration_min: z.number().int().nullable(),
+  plan_date: z.string(),
+  start_at: z.string().nullable(),
+  due_at: z.string().nullable(),
+  notes: z.string().nullable(),
+});
+const ClaudeOutput = z.object({ tasks: z.array(ClaudeTask) });
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoInstant = z
+  .string()
+  .refine((s) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) && !Number.isNaN(Date.parse(s)), "not an ISO datetime")
+  .transform((s) => new Date(s).toISOString());
+
+/** Strict validation of what we hand to the review tray. */
+export const DraftTaskSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  area: z.enum(AREAS),
+  priority: z.coerce.number().int().min(1).max(3).catch(2).transform((n) => n as 1 | 2 | 3),
+  duration_min: z.number().int().min(5).max(600).nullable().catch(null),
+  plan_date: isoDate,
+  start_at: isoInstant.nullable().catch(null),
+  due_at: isoInstant.nullable().catch(null),
+  notes: z.string().trim().max(1000).nullable().transform((s) => (s ? s : null)),
+});
+export const DraftTaskListSchema = z.array(DraftTaskSchema);
+
+const SYSTEM_PROMPT = `You turn Brooks's messy brain dump (typed, dictated, or handwritten with Apple Pencil Scribble, so expect typos and run-ons) into clean, actionable tasks for his daily planner.
+
+Rules:
+- One task per distinct action. Split run-on sentences. Drop filler ("ok so", "um", "also need to").
+- Titles: short imperative phrases, max ~8 words, keep names and ticket/system names exactly (e.g. "Fix WMS pick-ticket SSRS report").
+- Do not create a task that duplicates one in OPEN_TASKS (same action, even if worded differently). Skip it.
+- area is one of: work, personal, dog_care, money, cards.
+  - work: M2K, WMS, SSRS, KACE tickets, reports, the ERP project, meetings, on-call, coworkers Josh and Tiffany.
+  - dog_care: Hank (his dog): vet, food, meds, flea/tick, walks, grooming.
+  - money: bills, payments, budget, bank, credit cards (the financial kind), taxes.
+  - cards: sports cards, eBay listings, shipping card orders, card shows.
+  - personal: everything else.
+- priority: 1 high (deadline today, blocking someone, or he said urgent/must), 2 medium (default), 3 low (nice to have, "maybe", "if time").
+- duration_min: a realistic estimate in minutes (5–240), or null if truly unknowable. Quick errands 10–15, emails 5–10, reports 45–90.
+- plan_date: the day he intends to do it, as YYYY-MM-DD. Default TODAY. Resolve "tomorrow", "Friday", "next week" (= next Monday) relative to TODAY.
+- start_at: only when he names a time ("at 2", "after lunch" = 13:00, "morning" = leave null). Use ISO 8601 with the correct ${TZ} UTC offset, e.g. 2026-03-10T14:00:00-05:00. Never place a task on top of a CALENDAR event; if the named time collides, move it to the next free slot right after that event. Bare hours 1–6 mean PM, 7–11 mean AM.
+- due_at: only for a hard deadline ("due by Friday 5pm", "before the 3pm meeting"). ISO 8601 with offset. Otherwise null.
+- notes: only details that do not fit in the title (numbers, links, who asked). Otherwise null.
+- If the dump contains nothing actionable, return an empty list.`;
+
+export type ParseContext = {
+  text: string;
+  today: string; // YYYY-MM-DD in America/Chicago
+  nowLocal: string; // human-readable current time in Chicago
+  openTasks: { title: string; area: string; start_at: string | null }[];
+  events: { title: string | null; start_at: string | null; end_at: string | null; all_day: boolean }[];
+};
+
+export class ParseError extends Error {
+  constructor(message: string, public status = 502) {
+    super(message);
+  }
+}
+
+let client: Anthropic | null = null;
+function getClient() {
+  if (!process.env.ANTHROPIC_API_KEY) throw new ParseError("ANTHROPIC_API_KEY is not set on the server.", 500);
+  client ??= new Anthropic(); // reads ANTHROPIC_API_KEY
+  return client;
+}
+
+export async function parseBrainDump(ctx: ParseContext): Promise<DraftTask[]> {
+  const userContent = [
+    `TODAY: ${ctx.today} (timezone ${TZ}; it is now ${ctx.nowLocal})`,
+    `OPEN_TASKS (already planned for today, do not duplicate):\n${
+      ctx.openTasks.length ? ctx.openTasks.map((t) => `- ${t.title} [${t.area}]${t.start_at ? ` @ ${t.start_at}` : ""}`).join("\n") : "(none)"
+    }`,
+    `CALENDAR (today's events, avoid these times):\n${
+      ctx.events.length
+        ? ctx.events.map((e) => `- ${e.title ?? "Busy"}: ${e.all_day ? "all day" : `${e.start_at} to ${e.end_at}`}`).join("\n")
+        : "(none)"
+    }`,
+    `BRAIN_DUMP:\n<<<\n${ctx.text}\n>>>`,
+  ].join("\n\n");
+
+  const anthropic = getClient();
+  let response;
+  try {
+    response = await anthropic.beta.messages.parse({
+      model: PARSE_MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOutput) },
+      system: SYSTEM_PROMPT,
+      messages: [{ role: "user", content: userContent }],
+    });
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) throw new ParseError("Claude API key is missing or invalid.", 500);
+    if (err instanceof Anthropic.RateLimitError) throw new ParseError("Claude is rate limited. Try again in a minute.", 429);
+    if (err instanceof Anthropic.APIError) throw new ParseError(`Claude API error (${err.status ?? "network"}).`);
+    throw err;
+  }
+
+  if (response.stop_reason === "refusal") throw new ParseError("Claude declined to parse that text.", 422);
+  if (response.stop_reason === "max_tokens") throw new ParseError("That dump was too long to parse in one go. Split it up.", 413);
+  if (!response.parsed_output) throw new ParseError("Claude returned something that was not valid JSON.");
+
+  return validateDrafts(response.parsed_output.tasks, ctx.today);
+}
+
+/** Validate Claude's tasks; drop any that fail rather than failing the whole dump. */
+export function validateDrafts(raw: unknown[], today: string): DraftTask[] {
+  const out: DraftTask[] = [];
+  for (const item of raw) {
+    const r = DraftTaskSchema.safeParse(item);
+    if (!r.success) continue;
+    const t = r.data;
+    out.push({ ...t, plan_date: t.plan_date < today ? today : t.plan_date });
+  }
+  return out;
+}

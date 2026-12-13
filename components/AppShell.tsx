@@ -1,0 +1,60 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { IconGoals, IconSettings, IconToday, IconWeek } from "./icons";
+
+const NAV = [
+  { href: "/", label: "Today", Icon: IconToday },
+  { href: "/week", label: "Week", Icon: IconWeek },
+  { href: "/goals", label: "Goals", Icon: IconGoals },
+  { href: "/settings", label: "Settings", Icon: IconSettings },
+];
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  return (
+    <div className="min-h-dvh pt-safe">
+      {/* Top nav: iPad + desktop */}
+      <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block dark:border-stone-800 dark:bg-stone-950/90">
+        <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
+          <span className="mr-4 font-semibold tracking-tight">Life Hub</span>
+          {NAV.map(({ href, label, Icon }) => {
+            const active = path === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`btn px-3 ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
+              >
+                <Icon width={18} height={18} />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10">{children}</main>
+
+      {/* Bottom tabs: phone */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">
+        <div className="grid grid-cols-4">
+          {NAV.map(({ href, label, Icon }) => {
+            const active = path === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? "text-stone-900 dark:text-white" : "text-stone-500"}`}
+              >
+                <Icon />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
