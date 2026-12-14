@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { IconSparkle, IconX } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
+import { SiriInbox } from "./SiriInbox";
 import { addDays, formatTimeOf, fromTimeInput, prettyDate, toTimeInput } from "@/lib/time";
 import { AREAS, type DraftTask } from "@/lib/types";
 
@@ -70,6 +71,12 @@ export function BrainDump() {
 
   return (
     <section className="card p-3" aria-label="Brain dump">
+      <SiriInbox
+        onUse={(t) => {
+          setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n${t}` : t));
+          ref.current?.focus();
+        }}
+      />
       <textarea
         ref={ref}
         value={text}

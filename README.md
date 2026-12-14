@@ -24,8 +24,12 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
 - **Lists** (`/lists`): color-coded sections of simple checklist items, Apple Notes style. Tap an item to cross it out; it fades away (Undo for 5 s, "Show done this week" to restore). *Paste from Notes* turns a copied note into sections (plain lines = headings, bulleted lines = items); pasting again adds only new items. There's also a one-tap weekly template. **Add to planner** sends picked items to Today/Week (or Someday) as linked tasks; checking one off in either place checks it off in both.
 - **Notifications** (web push): reminders on any list item (tap ⋯), plus an optional morning summary. On iPhone/iPad it works only from the Home Screen app (iOS 16.4+): Settings → Notifications → *Turn on*. Each person controls item reminders on/off, the morning summary time, a weekly planning nudge, quiet hours (reminders wait until they end), and a daily limit of 1–4. `/api/cron/notify` runs every 5 minutes on Vercel.
 
+- **Siri & Shortcuts quick-add** (Settings → Siri & Shortcuts): a personal token plus a Shortcut that POSTs to `/api/capture`. Lists people get items added to the right list ("eggs and milk to groceries"); planner people get a "From Siri" inbox on Today that feeds the brain dump (Claude only runs when they tap Organize).
+- **Weather** (Settings → Weather): Open-Meteo forecast on Today and Lists with freeze, nice-window and rain heads-ups. Only a rounded location is sent.
+- **Apple Notes export** (Lists → Apple Notes): share the open lists or a blank template to Notes; exports paste back in the same way.
+
 ### Adding someone
-1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` and `20261216000000_lists_planner_link.sql`, in the Supabase SQL editor (both safe to re-run).
+1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql` and `20261217000000_capture_weather.sql`, in the Supabase SQL editor (both safe to re-run).
 2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`) in Vercel, then redeploy. Generate keys with `npx web-push generate-vapid-keys`.
 3. Supabase → Authentication → Users → *Add user* (Auto Confirm). They sign in, add the app to their Home Screen, set their name/home in Settings, and turn on notifications.
 

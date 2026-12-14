@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { useData } from "@/components/DataProvider";
 import { IconCheck, IconMore } from "@/components/icons";
-import { COLOR_ORDER, colorOf, guessColor, LIST_COLORS, parseNote, STARTER_SECTIONS } from "@/lib/lists";
+import { COLOR_ORDER, colorOf, exportNote, guessColor, LIST_COLORS, parseNote, STARTER_SECTIONS } from "@/lib/lists";
+import { WeatherStrip } from "@/components/weather/WeatherStrip";
 import { addDays, ctMinutesOf, ctToISO, formatTimeOf, fromTimeInput, prettyDate, todayCT, ctDateOf, toTimeInput } from "@/lib/time";
 import type { ListItem, ListSection } from "@/lib/types";
 import { useLists } from "./ListsProvider";
@@ -15,6 +16,7 @@ export function ListsView() {
   const { profile } = useData();
   const [importOpen, setImportOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [newSection, setNewSection] = useState(false);
   const [editSection, setEditSection] = useState<ListSection | null>(null);
   const [editItem, setEditItem] = useState<ListItem | null>(null);
@@ -55,8 +57,8 @@ export function ListsView() {
             <button className="btn-outline" onClick={() => setPlanOpen(true)}>
               📅 Add to planner
             </button>
-            <button className="btn-outline" onClick={() => setImportOpen(true)}>
-              Paste from Notes
+            <button className="btn-outline" onClick={() => setNotesOpen(true)}>
+              Apple Notes
             </button>
             <button className="btn-primary" onClick={() => setNewSection(true)}>
               + Section
@@ -64,6 +66,10 @@ export function ListsView() {
           </div>
         )}
       </header>
+
+      <div className="mb-4 empty:hidden">
+        <WeatherStrip compact />
+      </div>
 
       {ready && sections.length === 0 && <EmptyState onImport={() => setImportOpen(true)} />}
 
@@ -124,6 +130,15 @@ export function ListsView() {
 
       <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} />
       {planOpen && <PlanSheet onClose={() => setPlanOpen(false)} />}
+      {notesOpen && (
+        <NotesSheet
+          onClose={() => setNotesOpen(false)}
+          onImport={() => {
+            setNotesOpen(false);
+            setImportOpen(true);
+          }}
+        />
+      )}
       <NewSectionSheet open={newSection} onClose={() => setNewSection(false)} />
       {editSection && <SectionSheet key={editSection.id} section={editSection} onClose={() => setEditSection(null)} />}
       {editItem && <ItemSheet key={editItem.id} item={editItem} onClose={() => setEditItem(null)} />}
@@ -157,6 +172,9 @@ function EmptyState({ onImport }: { onImport: () => void }) {
       <p className="mt-4 text-xs text-stone-400">
         Template: {STARTER_SECTIONS.map((s) => s.title).join(" · ")}
       </p>
+      <button className="btn-ghost mt-1 text-sm" onClick={() => shareToNotes(templateText(), "Weekly lists")}>
+        Export the template to Apple Notes
+      </button>
     </div>
   );
 }
@@ -255,6 +273,74 @@ function ItemRow({ item, color, leaving, onCheck, onEdit }: { item: ListItem; co
         </button>
       )}
     </li>
+  );
+}
+
+function templateText() {
+  return exportNote(STARTER_SECTIONS.map((s, i) => ({ id: String(i), title: s.title })), []);
+}
+
+/** iPhone/iPad: opens the share sheet (pick Notes). Elsewhere: copies the text. Returns what happened. */
+async function shareToNotes(text: string, title: string): Promise<"shared" | "copied" | "cancelled" | "failed"> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text });
+      return "shared";
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return "cancelled";
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return "copied";
+  } catch {
+    return "failed";
+  }
+}
+
+/** Import from / export to Apple Notes. */
+function NotesSheet({ onClose, onImport }: { onClose: () => void; onImport: () => void }) {
+  const { sections, items } = useLists();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const name = useData().profile?.display_name?.trim();
+
+  const send = async (text: string, title: string) => {
+    setPreview(text);
+    const r = await shareToNotes(text, title);
+    setMsg(
+      r === "shared"
+        ? "Sent. ✓"
+        : r === "copied"
+          ? "Copied. Open Notes, make a new note, and paste."
+          : r === "failed"
+            ? "Couldn't copy automatically. Select the text below and copy it."
+            : null,
+    );
+  };
+
+  return (
+    <Sheet open onClose={onClose} title="Apple Notes">
+      <div className="space-y-2">
+        <button className="btn-outline w-full justify-start" onClick={onImport}>
+          ⬇︎ Paste from Notes <span className="ml-auto text-sm text-stone-400">bring a note in</span>
+        </button>
+        <button
+          className="btn-outline w-full justify-start"
+          onClick={() => send(exportNote(sections, items.filter((i) => !i.done)), `${name ? `${name}'s` : "My"} lists`)}
+        >
+          ⬆︎ Export my lists <span className="ml-auto text-sm text-stone-400">what&apos;s open now</span>
+        </button>
+        <button className="btn-outline w-full justify-start" onClick={() => send(templateText(), "Weekly lists")}>
+          ⬆︎ Export blank template <span className="ml-auto text-sm text-stone-400">sections only</span>
+        </button>
+        <p className="pt-1 text-xs text-stone-400">On iPhone, pick <strong>Notes</strong> in the share sheet. Exports paste back in here the same way.</p>
+        {msg && <p className="text-sm text-stone-700 dark:text-stone-300">{msg}</p>}
+        {preview && (
+          <textarea readOnly className="input min-h-32 font-mono text-xs" value={preview} aria-label="Exported text" onFocus={(e) => e.target.select()} />
+        )}
+      </div>
+    </Sheet>
   );
 }
 

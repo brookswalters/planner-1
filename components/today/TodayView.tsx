@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { IconFocus, IconMoon } from "@/components/icons";
 import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
+import { WeatherStrip } from "@/components/weather/WeatherStrip";
 import { ctMinutesOf, longDate } from "@/lib/time";
 import type { Task } from "@/lib/types";
 import { BrainDump } from "./BrainDump";
@@ -75,6 +76,7 @@ export function TodayView() {
         <div className="flex min-w-0 flex-col gap-4">
           {wide && <BrainDump />}
           <TaskList onOpen={open} />
+          <WeatherStrip />
           <GoalsTile />
           <WeekTile />
           <SlippingTile onOpen={open} />

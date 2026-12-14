@@ -103,3 +103,17 @@ export const STARTER_SECTIONS: { title: string; color: ListColor }[] = [
   { title: "Food ideas coming up", color: "pink" },
   { title: "Groceries", color: "green" },
 ];
+
+/**
+ * Lists as Apple Notes-friendly text: each section title on its own line, items as "• " bullets,
+ * a blank line between sections. Pasting it back in with "Paste from Notes" gives the same lists.
+ * With no items, a section gets one empty bullet so it's ready to fill in (the weekly template).
+ */
+export function exportNote(sections: { id: string; title: string }[], items: { section_id: string; text: string }[]): string {
+  return sections
+    .map((s) => {
+      const mine = items.filter((i) => i.section_id === s.id).map((i) => `• ${i.text}`);
+      return [s.title, ...(mine.length ? mine : ["• "])].join("\n");
+    })
+    .join("\n\n");
+}

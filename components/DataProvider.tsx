@@ -49,7 +49,7 @@ export function useData() {
 }
 
 const CACHE_KEY = "lifehub:snapshot:v1";
-const PROFILE_COLS = "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time";
+const PROFILE_COLS = "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place";
 export const PROFILE_KEY = "lifehub:profile:v1";
 const empty = (today: string): Snapshot => ({
   today,
@@ -91,7 +91,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR] = await Promise.all([
-        supabase.from("profiles").select(PROFILE_COLS).maybeSingle(),
+        // Newer columns may not exist until their SQL update runs: fall back to the basics.
+        supabase
+          .from("profiles")
+          .select(PROFILE_COLS)
+          .maybeSingle()
+          .then((r) => (r.error ? supabase.from("profiles").select("user_id, display_name, home, parse_hints, digest_time").maybeSingle() : r)),
         supabase.from("tasks").select("*").eq("plan_date", today).neq("status", "dropped").order("created_at"),
         supabase.from("day_plans").select("*").eq("plan_date", today).maybeSingle(),
         supabase

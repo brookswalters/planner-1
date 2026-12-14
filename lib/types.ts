@@ -85,6 +85,9 @@ export type Profile = {
   daily_cap: number; // 1–4
   weekly_day: number | null; // 0 = Mon … 6 = Sun
   weekly_time: string | null;
+  weather_lat?: number | null;
+  weather_lon?: number | null;
+  weather_place?: string | null;
 };
 
 export type ListSection = {

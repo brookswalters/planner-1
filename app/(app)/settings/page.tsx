@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useData } from "@/components/DataProvider";
 import { isStandalone, NotificationsCard, unsubscribeDevice } from "@/components/settings/Notifications";
+import { SiriCard } from "@/components/settings/SiriCard";
+import { WeatherCard } from "@/components/settings/WeatherCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme, type Theme } from "@/lib/theme";
 
@@ -36,6 +38,8 @@ export default function SettingsPage() {
 
       <ProfileCard />
       <NotificationsCard />
+      <SiriCard />
+      <WeatherCard />
 
       <section className="card p-4">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Appearance</h2>

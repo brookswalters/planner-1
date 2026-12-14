@@ -81,3 +81,21 @@ describe("parseNote", () => {
     expect(guessColor("Groceries", ["green"])).not.toBe("green");
   });
 });
+
+describe("exportNote", () => {
+  it("round-trips through parseNote", async () => {
+    const { exportNote } = await import("@/lib/lists");
+    const parsed = parseNote(KEN_NOTE);
+    const sections = parsed.map((p, i) => ({ id: String(i), title: p.title }));
+    const items = parsed.flatMap((p, i) => p.items.map((text) => ({ section_id: String(i), text })));
+    const text = exportNote(sections, items);
+    expect(text.startsWith("To do this week\n• Withdraw $150")).toBe(true);
+    expect(parseNote(text)).toEqual(parsed);
+  });
+  it("template has empty bullets", async () => {
+    const { exportNote, STARTER_SECTIONS } = await import("@/lib/lists");
+    const t = exportNote(STARTER_SECTIONS.map((s, i) => ({ id: String(i), title: s.title })), []);
+    expect(t.split("\n\n")).toHaveLength(STARTER_SECTIONS.length);
+    expect(t).toContain("Groceries\n• ");
+  });
+});
