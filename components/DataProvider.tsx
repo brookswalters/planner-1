@@ -98,6 +98,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("pet_due_tasks", { p_today: today });
         if (!error) localStorage.setItem(petKey, today);
       }
+      // Important dates coming up (People) become planning tasks (no-op before that SQL update runs).
+      const peopleKey = `lifehub:people-due:${uid}`;
+      if (localStorage.getItem(peopleKey) !== today) {
+        const { error } = await supabase.rpc("people_date_tasks", { p_today: today });
+        if (!error) localStorage.setItem(peopleKey, today);
+      }
 
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([

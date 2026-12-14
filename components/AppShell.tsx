@@ -3,17 +3,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useData } from "./DataProvider";
-import { IconGoals, IconList, IconMemories, IconMore, IconPaw, IconSettings, IconToday, IconWeek } from "./icons";
+import { IconGoals, IconList, IconMemories, IconMore, IconPaw, IconPeople, IconSettings, IconToday, IconWeek } from "./icons";
 
 const TODAY = { href: "/today", label: "Today", Icon: IconToday };
 const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
 const WEEK = { href: "/week", label: "Week", Icon: IconWeek };
 const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 // iPad / desktop top bar has room for everything.
-const WIDE_REST = [WEEK, GOALS, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
+const WIDE_REST = [WEEK, GOALS, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/people", label: "People", Icon: IconPeople }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/review", "/memories", "/hank", "/settings"];
+const UNDER_MORE = ["/more", "/review", "/memories", "/people", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const NAV = [...homes, ...WIDE_REST];
   const TABS = [...homes, WEEK, GOALS, MORE];
   const path = raw === "/" ? (listsHome ? "/lists" : "/today") : raw;
-  const tabActive = (href: string) => (href === "/more" ? UNDER_MORE.includes(path) : path === href);
+  const tabActive = (href: string) => (href === "/more" ? UNDER_MORE.some((h) => path === h || path.startsWith(h + "/")) : path === href);
   return (
     <div className="min-h-dvh pt-safe">
       {/* Top nav: iPad + desktop */}
@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
           <span className="mr-4 font-semibold tracking-tight">{profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}</span>
           {NAV.map(({ href, label, Icon }) => {
-            const active = path === href;
+            const active = path === href || path.startsWith(href + "/");
             return (
               <Link
                 key={href}

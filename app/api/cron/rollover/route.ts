@@ -17,5 +17,7 @@ export async function GET(req: Request) {
   const revived = await admin.rpc("revive_repeating", { p_today: today });
   // Hank's doses and refills that came due become Dog Care tasks.
   const pet = await admin.rpc("pet_due_tasks", { p_today: today });
-  return NextResponse.json({ today, moved: data, revived: revived.data ?? null, pet_tasks: pet.data ?? null });
+  // Birthdays and anniversaries coming up (People) become planning tasks.
+  const people = await admin.rpc("people_date_tasks", { p_today: today });
+  return NextResponse.json({ today, moved: data, revived: revived.data ?? null, pet_tasks: pet.data ?? null, people_tasks: people.data ?? null });
 }
