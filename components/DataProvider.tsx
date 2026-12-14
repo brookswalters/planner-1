@@ -29,7 +29,7 @@ type DataCtx = Snapshot & {
   checkins: GoalCheckin[];
   someday: Task[];
   refresh: () => Promise<void>;
-  addTasks: (drafts: DraftTask[]) => Promise<string | null>;
+  addTasks: (drafts: DraftTask[], extra?: { source?: string; pencil_page_id?: string | null }) => Promise<string | null>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<void>;
   setDone: (id: string, done: boolean) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
@@ -328,9 +328,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const addTasks = useCallback(
-    async (drafts: DraftTask[]) => {
+    async (drafts: DraftTask[], extra?: { source?: string; pencil_page_id?: string | null }) => {
       if (!drafts.length) return null;
-      const rows = drafts.map((d) => ({ ...d, source: "dump" }));
+      const rows = drafts.map((d) => ({ ...d, source: "dump", ...extra }));
       const { data, error } = await supabase.from("tasks").insert(rows).select("*");
       if (error) return error.message;
       const today = snapRef.current.today;

@@ -91,7 +91,8 @@ Memories (a separate list):
 }
 
 export type ParseContext = {
-  text: string;
+  text: string; // typed dump; empty when the dump is a handwritten image
+  image?: { data: string; mediaType: "image/png" | "image/jpeg" }; // an Apple Pencil page
   name: string; // the person's display name
   hints: string | null; // their own "about me" notes from Settings
   today: string; // YYYY-MM-DD in America/Chicago
@@ -124,8 +125,16 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
         ? ctx.events.map((e) => `- ${e.title ?? "Busy"}: ${e.all_day ? "all day" : `${e.start_at} to ${e.end_at}`}`).join("\n")
         : "(none)"
     }`,
-    `BRAIN_DUMP:\n<<<\n${ctx.text}\n>>>`,
+    ctx.image
+      ? "BRAIN_DUMP: handwritten with Apple Pencil, in the attached image. Read every line, including arrows and bullets. Skip words that are crossed out, scribbles and doodles. If a word is unclear, use the most likely reading for a to-do list."
+      : `BRAIN_DUMP:\n<<<\n${ctx.text}\n>>>`,
   ].join("\n\n");
+  const content: Anthropic.Beta.BetaContentBlockParam[] | string = ctx.image
+    ? [
+        { type: "image", source: { type: "base64", media_type: ctx.image.mediaType, data: ctx.image.data } },
+        { type: "text", text: userContent },
+      ]
+    : userContent;
 
   const anthropic = getClient();
   let response;
@@ -137,11 +146,12 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOutput) },
       system: systemPrompt(ctx.name, ctx.hints),
-      messages: [{ role: "user", content: userContent }],
+      messages: [{ role: "user", content }],
     });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new ParseError("Claude API key is missing or invalid.", 500);
     if (err instanceof Anthropic.RateLimitError) throw new ParseError("Claude is rate limited. Try again in a minute.", 429);
+    if (err instanceof Anthropic.BadRequestError && ctx.image) throw new ParseError("Claude couldn't read that page. Try again.", 400);
     if (err instanceof Anthropic.APIError) throw new ParseError(`Claude API error (${err.status ?? "network"}).`);
     throw err;
   }

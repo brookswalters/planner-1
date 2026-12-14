@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
+import { PencilOriginal } from "@/components/pencil/PencilOriginal";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { fromTimeInput, toTimeInput } from "@/lib/time";
@@ -115,6 +116,8 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
         </div>
 
         <textarea className="input min-h-20" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+
+        {task.pencil_page_id && <PencilOriginal pageId={task.pencil_page_id} />}
 
         <button className="btn-primary w-full" onClick={save}>
           Save

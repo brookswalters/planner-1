@@ -13,7 +13,7 @@ const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 const WIDE_REST = [WEEK, GOALS, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/people", label: "People", Icon: IconPeople }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/review", "/memories", "/people", "/hank", "/settings"];
+const UNDER_MORE = ["/more", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();

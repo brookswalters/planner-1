@@ -1,0 +1,29 @@
+// What the brain dump parser needs to know besides the dump: name, hints, open tasks, today's calendar.
+// Server-only. Goals and People are never read here.
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ParseContext } from "./claude";
+import { addDays, ctToISO, TZ, todayCT } from "./time";
+
+export async function parseContext(supabase: SupabaseClient): Promise<Omit<ParseContext, "text" | "image">> {
+  const today = todayCT();
+  const [profileRes, tasksRes, eventsRes] = await Promise.all([
+    supabase.from("profiles").select("display_name, parse_hints").maybeSingle(),
+    supabase.from("tasks").select("title, area, start_at").eq("plan_date", today).in("status", ["todo", "doing"]).limit(100),
+    supabase
+      .from("events_cache")
+      .select("title, start_at, end_at, all_day")
+      .gte("start_at", ctToISO(today, 0))
+      .lt("start_at", ctToISO(addDays(today, 1), 0))
+      .order("start_at")
+      .limit(50),
+  ]);
+  return {
+    name: profileRes.data?.display_name?.trim() || "the user",
+    hints: profileRes.data?.parse_hints?.trim() || null,
+    today,
+    nowLocal: new Date().toLocaleString("en-US", { timeZone: TZ, weekday: "long", hour: "numeric", minute: "2-digit" }),
+    openTasks: tasksRes.data ?? [],
+    events: eventsRes.data ?? [],
+  };
+}

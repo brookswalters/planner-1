@@ -17,6 +17,7 @@ export type Task = {
   rollover_count: number;
   source: string | null;
   notion_page_id: string | null;
+  pencil_page_id?: string | null; // handwritten on the Pencil page
   completed_at: string | null;
   created_at: string;
   updated_at: string;

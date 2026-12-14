@@ -4,6 +4,7 @@ export const metadata = { title: "More · Life Hub" };
 
 const LINKS = [
   { href: "/review", emoji: "📈", label: "Weekly review", sub: "How the week went, and next week's 3" },
+  { href: "/pencil", emoji: "✏️", label: "Pencil page", sub: "Write by hand, then turn it into tasks" },
   { href: "/memories", emoji: "🏟️", label: "Memories", sub: "Games, concerts, golf, trips" },
   { href: "/people", emoji: "💞", label: "People", sub: "Ken's favorites, gifts, dates to remember" },
   { href: "/hank", emoji: "🐕", label: "Hank", sub: "Checklist, meds, vet, weight" },
