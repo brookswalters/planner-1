@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, ctToISO, todayCT, weekDates } from "@/lib/time";
+import { cleanPriorities, mondayOf, type Priority } from "@/lib/review";
 import type { CalEvent, DayPlan, DraftTask, Goal, GoalCheckin, Profile, Task } from "@/lib/types";
 
 type WeekDone = Pick<Task, "id" | "area" | "completed_at">;
@@ -16,6 +17,7 @@ type Snapshot = {
   weekDone: WeekDone[];
   plannedDays: PlannedDay[];
   slipping: Task[];
+  priorities: Priority[]; // this week's 3, from the weekly review
 };
 
 type DataCtx = Snapshot & {
@@ -38,6 +40,7 @@ type DataCtx = Snapshot & {
   saveDayPlan: (patch: Partial<Pick<DayPlan, "morning_note" | "shutdown_done" | "shutdown_note">>) => Promise<void>;
   checkin: (goalId: string, kept: boolean, note?: string | null) => Promise<void>;
   saveGoal: (goal: Partial<Goal> & { name: string; started_on: string }) => Promise<string | null>;
+  togglePriority: (index: number) => Promise<void>;
 };
 
 const Ctx = createContext<DataCtx | null>(null);
@@ -59,6 +62,7 @@ const empty = (today: string): Snapshot => ({
   weekDone: [],
   plannedDays: [],
   slipping: [],
+  priorities: [],
 });
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -90,7 +94,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
 
       const week = weekDates(today);
-      const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR] = await Promise.all([
+      const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([
         // Newer columns may not exist until their SQL update runs: fall back to the basics.
         supabase
           .from("profiles")
@@ -126,6 +130,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         supabase.from("goals").select("*").eq("archived", false).order("started_on"),
         supabase.from("goal_checkins").select("*").order("day"),
         supabase.from("tasks").select("*").is("plan_date", null).in("status", ["todo", "doing"]).order("created_at"),
+        supabase.from("week_plans").select("priorities").eq("week_start", mondayOf(today)).maybeSingle(),
       ]);
       if (seq !== loadSeq.current) return; // a newer load is in flight
 
@@ -137,6 +142,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         weekDone: (doneR.data as WeekDone[]) ?? [],
         plannedDays: (plannedR.data as PlannedDay[]) ?? [],
         slipping: (slipR.data as Task[]) ?? [],
+        priorities: cleanPriorities(weekPlanR.data?.priorities),
       };
       if (tasksR.error) {
         console.warn("load failed", tasksR.error);
@@ -170,7 +176,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (cached.snap.today === todayCT()) {
           // Paint from the last snapshot before the network answers (client-only storage).
           // eslint-disable-next-line react-hooks/set-state-in-effect
-          setSnap(cached.snap);
+          setSnap({ ...empty(cached.snap.today), ...cached.snap });
           const p = localStorage.getItem(PROFILE_KEY);
           if (p) setProfile(JSON.parse(p) as Profile);
           setReady(true);
@@ -209,6 +215,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "day_plans", filter }, soon)
       .on("postgres_changes", { event: "*", schema: "public", table: "goal_checkins", filter }, soon)
       .on("postgres_changes", { event: "*", schema: "public", table: "events_cache", filter }, soon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "week_plans", filter }, soon)
       .subscribe();
 
     // Calendars: ask the server to re-pull them on open / return (it skips ones fresher than 5 min).
@@ -405,6 +412,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [supabase, userId],
   );
 
+  const togglePriority = useCallback(
+    async (index: number) => {
+      if (!userId) return;
+      const list = snapRef.current.priorities.map((p, i) => (i === index ? { ...p, done: !p.done } : p));
+      setSnap((s) => ({ ...s, priorities: list }));
+      const { error } = await supabase
+        .from("week_plans")
+        .upsert({ user_id: userId, week_start: mondayOf(snapRef.current.today), priorities: list }, { onConflict: "user_id,week_start" });
+      if (error) console.warn(error);
+    },
+    [supabase, userId],
+  );
+
   // Home Screen icon badge: what's still open on today's planner (installed app, iOS 16.4+).
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -435,8 +455,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveDayPlan,
       checkin,
       saveGoal,
+      togglePriority,
     }),
-    [snap, ready, userId, profile, saveProfile, goals, checkins, someday, refresh, addTasks, updateTask, setDone, deleteTask, pushToTomorrow, moveToSomeday, bringToToday, setTop3, saveDayPlan, checkin, saveGoal],
+    [snap, ready, userId, profile, saveProfile, goals, checkins, someday, refresh, addTasks, updateTask, setDone, deleteTask, pushToTomorrow, moveToSomeday, bringToToday, setTop3, saveDayPlan, checkin, saveGoal, togglePriority],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

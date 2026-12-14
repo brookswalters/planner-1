@@ -33,8 +33,11 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
 - **Calendars** (Settings → Calendars): paste a private ICS link: Outlook on the web → Settings → Calendar → Shared calendars → Publish (work), or Google Calendar → Settings → Integrate calendar → Secret address in iCal format (personal). Events show as grey blocks on the timeline and refresh every 15 minutes (`/api/cron/calendars`) and on app open. Links are stored only for their owner and never shown again. If work blocks publishing, **📷 Add meetings** (on the timeline, or Settings → Calendars) reads an Outlook screenshot with Claude; you review the events before they're saved, and re-uploading a day replaces it.
 - **Reminders** (Settings → Notifications): a heads-up 5–30 minutes before timed tasks / deadlines (moving a task re-arms it), the morning brief ("3 meetings, 5 tasks, Top 3 not set"), and a workday shutdown nudge. Same quiet hours and 4-a-day cap.
 
+### Phase 3
+- **Weekly review** (Week → Weekly review, or the Sunday notification): tasks done vs planned, days planned and the streak, Top 3 hit rate, goal days kept and money not spent. Debt, bills and memories fill in once those pages exist. **Write my summary** sends Claude the numbers only (no task titles, goal names or notes) for 3 sentences plus one thing to try. Every week is saved for the trend chart; a week's numbers freeze a day after it ends. **Plan next week** sets 3 priorities that show on Today all that week.
+
 ### Adding someone
-1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql` and `20261219000000_phase2_reminders_calendars.sql`, in the Supabase SQL editor (both safe to re-run).
+1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql`, `20261219000000_phase2_reminders_calendars.sql` and `20261220000000_weekly_review.sql`, in the Supabase SQL editor (both safe to re-run).
 2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`) in Vercel, then redeploy. Generate keys with `npx web-push generate-vapid-keys`.
 3. Supabase → Authentication → Users → *Add user* (Auto Confirm). They sign in, add the app to their Home Screen, set their name/home in Settings, and turn on notifications.
 

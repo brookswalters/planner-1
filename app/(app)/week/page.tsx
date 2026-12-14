@@ -1,18 +1,26 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { TaskSheet } from "@/components/today/TaskSheet";
 import { SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { AREA_META } from "@/lib/areas";
+import { weekdayIndex } from "@/lib/time";
 
 export default function WeekPage() {
-  const { someday, bringToToday, deleteTask, slipping } = useData();
+  const { someday, bringToToday, deleteTask, slipping, today } = useData();
+  const sunday = weekdayIndex(today) === 6;
   const [openId, setOpenId] = useState<string | null>(null);
   const openTask = openId ? (someday.find((t) => t.id === openId) ?? slipping.find((t) => t.id === openId) ?? null) : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Week</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Week</h1>
+        <Link href="/review" className={sunday ? "btn-primary" : "btn-outline"}>
+          Weekly review
+        </Link>
+      </div>
       <WeekTile />
       <SlippingTile onOpen={(t) => setOpenId(t.id)} />
       <section className="card p-4">

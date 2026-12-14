@@ -130,9 +130,16 @@ export async function GET(req: Request) {
         const detail = p.home === "lists" ? await listsSummary(admin, uid) : await weekSummary(admin, uid, today);
         if (await takePushSlot(admin, uid)) {
           await sendToUser(admin, uid, {
-            title: "Plan your week",
-            body: detail ? `${detail}. Time to update your lists.` : "Time to set up this week's lists.",
-            url: p.home === "lists" ? "/lists" : "/week",
+            title: p.home === "lists" ? "Plan your week" : "Weekly review",
+            body:
+              p.home === "lists"
+                ? detail
+                  ? `${detail}. Time to update your lists.`
+                  : "Time to set up this week's lists."
+                : detail
+                  ? `${detail}. Review the week and pick next week's 3.`
+                  : "Review the week and pick next week's 3.",
+            url: p.home === "lists" ? "/lists" : "/review",
             tag: "weekly",
           });
           result.weekly++;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { goalStats } from "@/lib/goals";
-import { addDays, ctDateOf, weekDates } from "@/lib/time";
+import { ctDateOf, weekDates } from "@/lib/time";
 import type { Task } from "@/lib/types";
 
 export function GoalsTile() {
@@ -30,17 +30,9 @@ export function GoalsTile() {
   );
 }
 
-/** Consecutive planned days ending today (or yesterday, if today isn't planned yet). */
-export function planStreak(plannedDays: { plan_date: string; top3: string[] | null; shutdown_done: boolean | null }[], today: string) {
-  const planned = new Set(plannedDays.filter((d) => (d.top3?.length ?? 0) > 0 || d.shutdown_done).map((d) => d.plan_date));
-  let day = planned.has(today) ? today : addDays(today, -1);
-  let n = 0;
-  while (planned.has(day)) {
-    n++;
-    day = addDays(day, -1);
-  }
-  return n;
-}
+import { planStreak } from "@/lib/review";
+
+export { planStreak };
 
 export function WeekTile() {
   const { weekDone, plannedDays, today } = useData();
