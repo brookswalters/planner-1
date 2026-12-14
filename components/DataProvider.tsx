@@ -52,7 +52,8 @@ export function useData() {
 }
 
 const CACHE_KEY = "lifehub:snapshot:v1";
-const PROFILE_COLS = "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place, task_remind_min, shutdown_time";
+const PROFILE_COLS =
+  "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place, task_remind_min, shutdown_time";
 export const PROFILE_KEY = "lifehub:profile:v1";
 const empty = (today: string): Snapshot => ({
   today,
@@ -119,6 +120,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!error) localStorage.setItem(homeKey, today);
       }
 
+      // Tonight's planned dinner and its thaw task (no-op before Meals is set up or with nothing planned).
+      const mealKey = `lifehub:meals-due:${uid}`;
+      if (localStorage.getItem(mealKey) !== today) {
+        const { error } = await supabase.rpc("meal_tasks", { p_today: today });
+        if (!error) localStorage.setItem(mealKey, today);
+      }
+
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([
         // Newer columns may not exist until their SQL update runs: fall back to the basics.
@@ -126,7 +134,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           .from("profiles")
           .select(PROFILE_COLS)
           .maybeSingle()
-          .then((r) => (r.error ? supabase.from("profiles").select("user_id, display_name, home, parse_hints, digest_time").maybeSingle() : r)),
+          .then((r) =>
+            r.error ? supabase.from("profiles").select("user_id, display_name, home, parse_hints, digest_time").maybeSingle() : r,
+          ),
         supabase.from("tasks").select("*").eq("plan_date", today).neq("status", "dropped").order("created_at"),
         supabase.from("day_plans").select("*").eq("plan_date", today).maybeSingle(),
         supabase
@@ -135,11 +145,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           .gte("start_at", ctToISO(today, 0))
           .lt("start_at", ctToISO(addDays(today, 1), 0))
           .order("start_at"),
-        supabase
-          .from("tasks")
-          .select("id, area, completed_at")
-          .eq("status", "done")
-          .gte("completed_at", ctToISO(week[0], 0)),
+        supabase.from("tasks").select("id, area, completed_at").eq("status", "done").gte("completed_at", ctToISO(week[0], 0)),
         supabase
           .from("day_plans")
           .select("plan_date, top3, shutdown_done")
@@ -310,15 +316,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (done && t?.money_entry_id) window.dispatchEvent(new CustomEvent("lifehub:bill-paid", { detail: { entryId: t.money_entry_id } }));
       // A "Ship ..." task ticks Shipped in Card Vault (the Cards tile refreshes when it hears back).
       if (t?.card_ref)
-        void fetch("/api/cards/ship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ref: t.card_ref, shipped: done }) })
+        void fetch("/api/cards/ship", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ref: t.card_ref, shipped: done }),
+        })
           .then(() => window.dispatchEvent(new Event("lifehub:cards-changed")))
           .catch(() => {}); // the next sync re-sends it
     },
     [updateTask],
   );
 
-  const findTask = (id: string) =>
-    snapRef.current.tasks.find((t) => t.id === id) ?? snapRef.current.slipping.find((t) => t.id === id);
+  const findTask = (id: string) => snapRef.current.tasks.find((t) => t.id === id) ?? snapRef.current.slipping.find((t) => t.id === id);
 
   const pushToTomorrow = useCallback(
     (id: string) => {
@@ -492,7 +501,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveGoal,
       togglePriority,
     }),
-    [snap, ready, userId, profile, saveProfile, goals, checkins, someday, refresh, addTasks, updateTask, setDone, deleteTask, pushToTomorrow, moveToSomeday, bringToToday, setTop3, saveDayPlan, checkin, saveGoal, togglePriority],
+    [
+      snap,
+      ready,
+      userId,
+      profile,
+      saveProfile,
+      goals,
+      checkins,
+      someday,
+      refresh,
+      addTasks,
+      updateTask,
+      setDone,
+      deleteTask,
+      pushToTomorrow,
+      moveToSomeday,
+      bringToToday,
+      setTop3,
+      saveDayPlan,
+      checkin,
+      saveGoal,
+      togglePriority,
+    ],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

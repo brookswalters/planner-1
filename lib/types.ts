@@ -1,4 +1,4 @@
-export const AREAS = ["work", "personal", "dog_care", "money", "cards", "home"] as const;
+export const AREAS = ["work", "personal", "dog_care", "money", "cards", "home", "meals"] as const;
 export type Area = (typeof AREAS)[number];
 export type TaskStatus = "todo" | "doing" | "done" | "dropped";
 

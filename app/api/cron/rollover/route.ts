@@ -24,6 +24,8 @@ export async function GET(req: Request) {
   const money = await admin.rpc("money_tasks", { p_today: today });
   // Home upkeep and cleaning that came due (cleaning kept to each person's daily minutes).
   const home = await admin.rpc("upkeep_tasks", { p_today: today });
+  // Tonight's planned dinner (a timed task ending at dinner time) and its morning thaw task.
+  const meals = await admin.rpc("meal_tasks", { p_today: today });
   // Sold cards in Card Vault become "Ship ..." tasks (only for people with a Card Vault account).
   let cards = 0;
   if (cardVaultConfigured()) {
@@ -49,5 +51,6 @@ export async function GET(req: Request) {
     money_tasks: money.data ?? null,
     card_tasks: cards,
     home_tasks: home.data ?? null,
+    meal_tasks: meals.data ?? null,
   });
 }

@@ -7,6 +7,7 @@ import { MoneyPaidToast } from "./money/MoneyPaidToast";
 import {
   IconGoals,
   IconHome,
+  IconMeals,
   IconList,
   IconMemories,
   IconMoney,
@@ -28,6 +29,7 @@ const WIDE_REST = [
   GOALS,
   { href: "/money", label: "Money", Icon: IconMoney },
   { href: "/home", label: "Home", Icon: IconHome },
+  { href: "/meals", label: "Meals", Icon: IconMeals },
   { href: "/memories", label: "Memories", Icon: IconMemories },
   { href: "/people", label: "People", Icon: IconPeople },
   { href: "/hank", label: "Hank", Icon: IconPaw },
@@ -35,7 +37,7 @@ const WIDE_REST = [
 ];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/money", "/home", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
+const UNDER_MORE = ["/more", "/money", "/home", "/meals", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
