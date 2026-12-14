@@ -16,6 +16,7 @@ export const MetricsSchema = z.object({
   goal_days: z.number().int().min(0).max(1000),
   goal_days_kept: z.number().int().min(0).max(1000),
   money_saved: z.number().min(0).max(1_000_000).nullable(),
+  memories: z.number().int().min(0).max(1000).nullable().optional(), // weeks saved before Memories have none
 });
 export type ReviewMetrics = z.infer<typeof MetricsSchema>;
 
@@ -58,6 +59,7 @@ export function computeMetrics(args: {
   dayPlans: ReviewDay[];
   goals: ReviewGoal[];
   checkins: ReviewCheckin[];
+  memories?: number | null; // memories logged with a date in this week
 }): ReviewMetrics {
   const { weekStart, today, tasks, dayPlans, goals, checkins } = args;
   const weekEnd = addDays(weekStart, 6);
@@ -116,6 +118,7 @@ export function computeMetrics(args: {
     goal_days,
     goal_days_kept,
     money_saved: anyMoney ? Math.round(money * 100) / 100 : null,
+    memories: args.memories ?? null,
   };
 }
 
@@ -144,5 +147,6 @@ export function metricsForPrompt(m: ReviewMetrics) {
   ];
   if (m.goal_days > 0) lines.push(`Goal days kept: ${m.goal_days_kept} of ${m.goal_days}`);
   if (m.money_saved !== null) lines.push(`Money not spent thanks to goals: $${m.money_saved.toFixed(0)}`);
+  if (m.memories != null) lines.push(`Memories logged (games, trips, nights out): ${m.memories}`);
   return lines.join("\n");
 }

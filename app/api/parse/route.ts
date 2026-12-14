@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   });
 
   try {
-    const tasks = await parseBrainDump({
+    const { tasks, memories } = await parseBrainDump({
       text: body.data.text,
       name: profileRes.data?.display_name?.trim() || "the user",
       hints: profileRes.data?.parse_hints?.trim() || null,
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       openTasks: tasksRes.data ?? [],
       events: eventsRes.data ?? [],
     });
-    return NextResponse.json({ tasks });
+    return NextResponse.json({ tasks, memories });
   } catch (err) {
     if (err instanceof ParseError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("parse failed", err);

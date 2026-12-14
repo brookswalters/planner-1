@@ -46,7 +46,7 @@ export function ReviewView() {
       const we = addDays(ws, 6);
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
-      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR] = await Promise.all([
+      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR] = await Promise.all([
         supabase
           .from("tasks")
           .select("id, status, area, plan_date, completed_at")
@@ -57,6 +57,8 @@ export function ReviewView() {
         supabase.from("goal_checkins").select("goal_id, day, kept").gte("day", ws).lte("day", we),
         supabase.from("weekly_reviews").select("week_start, metrics, summary, try_next").order("week_start", { ascending: false }).limit(52),
         supabase.from("week_plans").select("priorities").eq("week_start", addDays(ws, 7)).maybeSingle(),
+        // Count only (no titles); errors before the Memories SQL update runs, which leaves it blank.
+        supabase.from("memories").select("id", { count: "exact", head: true }).gte("happened_on", ws).lte("happened_on", we),
       ]);
       if (n !== seq.current) return;
       if (tasksR.error) {
@@ -78,7 +80,7 @@ export function ReviewView() {
       const mine = saved.find((r) => r.week_start === ws);
       // A week freezes once it's been over for a day and has been saved; until then it's counted live.
       const frozen = !!mine && we < addDays(today, -1);
-      const m = frozen ? mine!.metrics : computeMetrics({ weekStart: ws, today, tasks, dayPlans, goals: (goalsR.data ?? []) as ReviewGoal[], checkins: (checkR.data ?? []) as ReviewCheckin[] });
+      const m = frozen ? mine!.metrics : computeMetrics({ weekStart: ws, today, tasks, dayPlans, goals: (goalsR.data ?? []) as ReviewGoal[], checkins: (checkR.data ?? []) as ReviewCheckin[], memories: memR.error ? null : (memR.count ?? 0) });
       if (!frozen && ws <= today) {
         const empty = m.tasks_planned === 0 && m.days_planned === 0 && m.goal_days === 0;
         if (!empty || mine) {
@@ -201,7 +203,13 @@ export function ReviewView() {
         <Stat label="Money not spent" value={m?.money_saved != null ? `$${Math.round(m.money_saved)}` : "–"} sub={m?.money_saved != null ? "from goal days kept" : "Add $/day to a goal"} />
         <Stat label="Debt paid down" value="–" sub="Comes with Money" muted />
         <Stat label="Bills on time" value="–" sub="Comes with Money" muted />
-        <Stat label="Memories made" value="–" sub="Comes with Memories" muted />
+        {m?.memories != null ? (
+          <Link href="/memories" className="contents">
+            <Stat label="Memories made" value={String(m.memories)} sub={m.memories ? "games, trips, nights out" : "Log one in Memories"} />
+          </Link>
+        ) : (
+          <Stat label="Memories made" value="–" sub="Comes with Memories" muted />
+        )}
       </section>
 
       {/* Claude's summary */}

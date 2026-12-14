@@ -4,6 +4,7 @@ import { useData } from "@/components/DataProvider";
 import { IconFocus, IconMoon } from "@/components/icons";
 import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { HankTile } from "@/components/hank/HankTile";
+import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { WeatherStrip } from "@/components/weather/WeatherStrip";
 import { ctMinutesOf, longDate } from "@/lib/time";
 import type { Task } from "@/lib/types";
@@ -81,6 +82,7 @@ export function TodayView() {
           <TaskList onOpen={open} />
           <WeatherStrip />
           <HankTile />
+          <OnThisDayTile />
           <GoalsTile />
           <WeekTile />
           <SlippingTile onOpen={open} />

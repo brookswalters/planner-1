@@ -3,23 +3,28 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useData } from "./DataProvider";
-import { IconGoals, IconList, IconSettings, IconToday, IconWeek } from "./icons";
+import { IconGoals, IconList, IconMemories, IconMore, IconPaw, IconSettings, IconToday, IconWeek } from "./icons";
 
 const TODAY = { href: "/today", label: "Today", Icon: IconToday };
 const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
-const REST = [
-  { href: "/week", label: "Week", Icon: IconWeek },
-  { href: "/goals", label: "Goals", Icon: IconGoals },
-  { href: "/settings", label: "Settings", Icon: IconSettings },
-];
+const WEEK = { href: "/week", label: "Week", Icon: IconWeek };
+const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
+// iPad / desktop top bar has room for everything.
+const WIDE_REST = [WEEK, GOALS, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
+// Phone tab bar: five slots, the rest live under More.
+const MORE = { href: "/more", label: "More", Icon: IconMore };
+const UNDER_MORE = ["/more", "/review", "/memories", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
   const { profile } = useData();
   const listsHome = profile?.home === "lists";
   // Home screen goes first; "/" counts as the home tab.
-  const NAV = listsHome ? [LISTS, TODAY, ...REST] : [TODAY, LISTS, ...REST];
+  const homes = listsHome ? [LISTS, TODAY] : [TODAY, LISTS];
+  const NAV = [...homes, ...WIDE_REST];
+  const TABS = [...homes, WEEK, GOALS, MORE];
   const path = raw === "/" ? (listsHome ? "/lists" : "/today") : raw;
+  const tabActive = (href: string) => (href === "/more" ? UNDER_MORE.includes(path) : path === href);
   return (
     <div className="min-h-dvh pt-safe">
       {/* Top nav: iPad + desktop */}
@@ -47,8 +52,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Bottom tabs: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">
         <div className="grid grid-cols-5">
-          {NAV.map(({ href, label, Icon }) => {
-            const active = path === href;
+          {TABS.map(({ href, label, Icon }) => {
+            const active = tabActive(href);
             return (
               <Link
                 key={href}

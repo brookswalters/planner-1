@@ -4,6 +4,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { MEMORY_KINDS, validateMemoryDrafts, type MemoryDraft } from "./memories";
 import { AREAS, type DraftTask } from "./types";
 import { TZ } from "./time";
 
@@ -21,7 +22,23 @@ const ClaudeTask = z.object({
   due_at: z.string().nullable(),
   notes: z.string().nullable(),
 });
-const ClaudeOutput = z.object({ tasks: z.array(ClaudeTask) });
+const ClaudeMemory = z.object({
+  kind: z.enum(MEMORY_KINDS),
+  title: z.string(),
+  happened_on: z.string(),
+  place: z.string().nullable(),
+  people: z.array(z.string()),
+  notes: z.string().nullable(),
+  sport: z.string().nullable(),
+  home_team: z.string().nullable(),
+  away_team: z.string().nullable(),
+  home_score: z.number().int().nullable(),
+  away_score: z.number().int().nullable(),
+  my_team: z.string().nullable(),
+  result: z.enum(["win", "loss", "tie"]).nullable(),
+  golf_score: z.number().int().nullable(),
+});
+const ClaudeOutput = z.object({ tasks: z.array(ClaudeTask), memories: z.array(ClaudeMemory) });
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const isoInstant = z
@@ -61,7 +78,16 @@ Rules:
 - start_at: only when they name a time ("at 2", "after lunch" = 13:00, "morning" = leave null). Use ISO 8601 with the correct ${TZ} UTC offset, e.g. 2026-03-10T14:00:00-05:00. Never place a task on top of a CALENDAR event; if the named time collides, move it to the next free slot right after that event. Bare hours 1–6 mean PM, 7–11 mean AM.
 - due_at: only for a hard deadline ("due by Friday 5pm", "before the 3pm meeting"). ISO 8601 with offset. Otherwise null.
 - notes: only details that do not fit in the title (numbers, links, who asked). Otherwise null.
-- If the dump contains nothing actionable, return an empty list.`;
+- If the dump contains nothing actionable, return an empty tasks list.
+
+Memories (a separate list):
+- Something ${name} already DID and would want to remember (went to a game, a concert, played a round of golf, a trip, a milestone like a promotion or a first) is a memory, not a task. Errands and chores that got done ("did laundry", "paid the bill") are neither: skip them.
+- Only past tense. "Going to the Bucks game Friday" is a task (or nothing), not a memory.
+- kind: game (pro or college sports they attended), concert, golf_round, trip, milestone, other.
+- title: short, e.g. "Bucks vs Bulls", "Zach Bryan concert", "Round at Brown Deer". happened_on: YYYY-MM-DD, resolve "last night", "Saturday" relative to TODAY (in the past). Default TODAY.
+- place: venue, course or city if stated. people: first names of who they were with (not ${name}).
+- For games: sport (MLB, NBA, NFL, NHL, MLS, College football, College basketball, Other), home_team / away_team when known, scores when stated, my_team = the team ${name} was rooting for if clear, result = win/loss/tie for my_team when stated without a score ("they won"). For golf: golf_score if stated. Everything not stated is null.
+- notes: anything else worth keeping. If nothing is a memory, return an empty memories list.`;
 }
 
 export type ParseContext = {
@@ -87,7 +113,7 @@ export function getClient() {
   return client;
 }
 
-export async function parseBrainDump(ctx: ParseContext): Promise<DraftTask[]> {
+export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[] }> {
   const userContent = [
     `TODAY: ${ctx.today} (timezone ${TZ}; it is now ${ctx.nowLocal})`,
     `OPEN_TASKS (already planned for today, do not duplicate):\n${
@@ -124,7 +150,10 @@ export async function parseBrainDump(ctx: ParseContext): Promise<DraftTask[]> {
   if (response.stop_reason === "max_tokens") throw new ParseError("That dump was too long to parse in one go. Split it up.", 413);
   if (!response.parsed_output) throw new ParseError("Claude returned something that was not valid JSON.");
 
-  return validateDrafts(response.parsed_output.tasks, ctx.today);
+  return {
+    tasks: validateDrafts(response.parsed_output.tasks, ctx.today),
+    memories: validateMemoryDrafts(response.parsed_output.memories ?? [], ctx.today),
+  };
 }
 
 /** Validate Claude's tasks; drop any that fail rather than failing the whole dump. */
