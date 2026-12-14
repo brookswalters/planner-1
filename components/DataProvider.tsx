@@ -127,6 +127,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!error) localStorage.setItem(mealKey, today);
       }
 
+      // On each skill's weekday, its next learning step becomes a Work task (no-op before Work is set up).
+      const learnKey = `lifehub:learn-due:${uid}`;
+      if (localStorage.getItem(learnKey) !== today) {
+        const { error } = await supabase.rpc("learning_tasks", { p_today: today });
+        if (!error) localStorage.setItem(learnKey, today);
+      }
+
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([
         // Newer columns may not exist until their SQL update runs: fall back to the basics.

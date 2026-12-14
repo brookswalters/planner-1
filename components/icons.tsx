@@ -70,6 +70,9 @@ export const IconMeals = (p: SVGProps<SVGSVGElement>) => (
 export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.4l-.9 4.5a2.4 2.4 0 0 1-4.2 1L14 16h-4l-1.8 1.9a2.4 2.4 0 0 1-4.2-1l-.9-4.5A4.5 4.5 0 0 1 7.5 7z" /><path d="M8 10v3M6.5 11.5h3" /><circle cx="15.5" cy="11" r=".6" /><circle cx="17" cy="12.6" r=".6" /></svg>
 );
+export const IconWork = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7" /><path d="M3 12.5h18" /></svg>
+);
 export const IconPeople = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.3-6 6.5-6s5.9 2.4 6.5 6" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.5c1.6.9 2.7 2.9 3 5.5" /></svg>
 );

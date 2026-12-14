@@ -2,7 +2,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { IconSparkle } from "@/components/icons";
+import { IncidentCard } from "@/components/work/Oncall";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import type { Incident } from "@/lib/work";
 import type { MemoryDraft } from "@/lib/memories";
+import { todayCT } from "@/lib/time";
 import type { DraftTask } from "@/lib/types";
 import { ReviewTray } from "./ReviewTray";
 import { SiriInbox } from "./SiriInbox";
@@ -20,6 +24,25 @@ export function BrainDump() {
   const [drafts, setDrafts] = useState<DraftTask[] | null>(null);
   const [memories, setMemories] = useState<MemoryDraft[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [supabase] = useState(supabaseBrowser);
+  const [hasOncall, setHasOncall] = useState(false);
+  const [seen, setSeen] = useState<Incident[] | null>(null);
+
+  // "Seen this before?" only shows for people with an on-call log (a database search, no Claude).
+  useEffect(() => {
+    let live = true;
+    supabase
+      .from("oncall_incidents")
+      .select("id", { count: "exact", head: true })
+      .then(({ count }) => live && setHasOncall((count ?? 0) > 0));
+    return () => {
+      live = false;
+    };
+  }, [supabase]);
+  const searchSeen = async () => {
+    const { data } = await supabase.rpc("oncall_search", { p_text: text, p_limit: 3 });
+    setSeen((data ?? []) as Incident[]);
+  };
 
   useEffect(() => {
     // Restore an unsent draft (client-only storage, so it can't be read during SSR).
@@ -67,7 +90,10 @@ export function BrainDump() {
       <textarea
         ref={ref}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setSeen(null);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
@@ -87,11 +113,36 @@ export function BrainDump() {
           </Link>
           . Messy is fine.
         </span>
+        {hasOncall && text.trim().length >= 3 && (
+          <button className="btn-ghost ml-auto text-sm" onClick={searchSeen}>
+            🔎 Seen this before?
+          </button>
+        )}
         <button className="btn-primary" onClick={organize} disabled={busy || !text.trim()}>
           <IconSparkle width={18} height={18} className={busy ? "animate-spin" : ""} />
           {busy ? "Organizing…" : "Organize"}
         </button>
       </div>
+      {seen && (
+        <div className="mt-2 space-y-2" aria-label="From your on-call log">
+          {seen.length === 0 ? (
+            <p className="text-sm text-stone-500">Nothing like it in your on-call log.</p>
+          ) : (
+            <>
+              <p className="text-sm text-stone-500">
+                From your{" "}
+                <Link href="/work" className="underline">
+                  on-call log
+                </Link>
+                :
+              </p>
+              {seen.map((i) => (
+                <IncidentCard key={i.id} i={i} today={todayCT()} />
+              ))}
+            </>
+          )}
+        </div>
+      )}
       {error && <p className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 
       {drafts && (

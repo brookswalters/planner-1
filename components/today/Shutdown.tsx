@@ -1,13 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sheet } from "@/components/Sheet";
+import { TagPicker } from "@/components/work/Wins";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { isWorkday, type WinTag } from "@/lib/work";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { addDays } from "@/lib/time";
 import { CheckCircle } from "./TaskRow";
 
 type Fate = "tomorrow" | "someday" | "drop";
-const STEPS = ["Done?", "The rest", "Goals", "Note"] as const;
+const STEPS = ["Done?", "The rest", "Goals", "Win", "Note"] as const;
 
 /** 60-second end-of-day: check off, decide the rest, goals check-in, one line. */
 export function Shutdown({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -20,9 +23,28 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
   const [fates, setFates] = useState<Record<string, Fate>>({});
   const [note, setNote] = useState(dayPlan?.shutdown_note ?? "");
   const [saving, setSaving] = useState(false);
+  const [supabase] = useState(supabaseBrowser);
+  const [win, setWin] = useState("");
+  const [winTags, setWinTags] = useState<WinTag[]>([]);
+  const [winsToday, setWinsToday] = useState<string[] | null>(null);
+  const workday = isWorkday(today);
+
+  // Workdays ask for one win (Work + Career). Show what's already logged today.
+  useEffect(() => {
+    if (!workday) return;
+    let live = true;
+    supabase
+      .from("work_wins")
+      .select("text")
+      .eq("day", today)
+      .then(({ data, error }) => live && setWinsToday(error ? null : (data ?? []).map((r) => r.text as string)));
+    return () => {
+      live = false;
+    };
+  }, [supabase, today, workday]);
 
   const unfinished = tasks.filter((t) => t.status !== "done");
-  const steps = goals.length ? STEPS : STEPS.filter((s) => s !== "Goals");
+  const steps = STEPS.filter((s) => (s !== "Goals" || goals.length > 0) && (s !== "Win" || (workday && winsToday !== null)));
   const current = steps[step];
   const last = step === steps.length - 1;
 
@@ -37,6 +59,7 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
         return updateTask(t.id, { status: "dropped" });
       }),
     );
+    if (win.trim()) await supabase.from("work_wins").insert({ day: today, text: win.trim().slice(0, 500), tags: winTags });
     await saveDayPlan({ shutdown_done: true, shutdown_note: note.trim() || null });
     setSaving(false);
     onClose();
@@ -46,7 +69,10 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
     <Sheet open onClose={onClose} title="Shutdown" wide>
       <div className="mb-4 flex gap-1" aria-label="Progress">
         {steps.map((s, i) => (
-          <div key={s} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-stone-900 dark:bg-white" : "bg-stone-200 dark:bg-stone-700"}`} />
+          <div
+            key={s}
+            className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-stone-900 dark:bg-white" : "bg-stone-200 dark:bg-stone-700"}`}
+          />
         ))}
       </div>
 
@@ -133,6 +159,33 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
               );
             })}
           </ul>
+        </div>
+      )}
+
+      {current === "Win" && (
+        <div className="space-y-3">
+          <h3 className="text-xl font-semibold">One win from work today?</h3>
+          {winsToday && winsToday.length > 0 && (
+            <ul className="text-sm text-stone-600 dark:text-stone-400">
+              {winsToday.map((t, i) => (
+                <li key={i}>✓ {t}</li>
+              ))}
+            </ul>
+          )}
+          <input
+            className="input text-lg"
+            value={win}
+            maxLength={500}
+            onChange={(e) => setWin(e.target.value)}
+            placeholder={winsToday?.length ? "Another one? (optional)" : "Fixed the pick-ticket report for the warehouse"}
+            aria-label="Today's win"
+            autoFocus
+            onKeyDown={(e) => e.key === "Enter" && setStep(step + 1)}
+          />
+          <TagPicker tags={winTags} onChange={setWinTags} />
+          <p className="text-sm text-stone-500">
+            Small counts. It&apos;s what you&apos;ll bring to your 1:1. Skip if nothing comes to mind.
+          </p>
         </div>
       )}
 

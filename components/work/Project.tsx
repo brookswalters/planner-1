@@ -1,0 +1,325 @@
+"use client";
+import { useState } from "react";
+import { Sheet } from "@/components/Sheet";
+import { prettyDate } from "@/lib/time";
+import { BA_SECTIONS, type BaItem, type BaKind, type BaProject } from "@/lib/work";
+import type { WorkApi } from "./useWork";
+import { Chip, Field, Group, H2 } from "./WorkView";
+
+const STATUS_STYLE: Record<string, string> = {
+  open: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  asked: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  answered: "bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200",
+  proposed: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  agreed: "bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200",
+  done: "bg-stone-200 text-stone-700 dark:bg-stone-700 dark:text-stone-200",
+  dropped: "bg-stone-100 text-stone-500 line-through dark:bg-stone-800",
+};
+
+export function ProjectNotebook({ w }: { w: WorkApi }) {
+  const [pid, setPid] = useState<string | null>(null);
+  const [editProject, setEditProject] = useState<Partial<BaProject> | null>(null);
+  const active = w.projects.filter((p) => p.active);
+  const project = w.projects.find((p) => p.id === pid) ?? active[active.length - 1] ?? w.projects[w.projects.length - 1] ?? null;
+
+  if (!project) return <NewProject w={w} />;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {w.projects.length > 1 && (
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Project">
+            {w.projects.map((p) => (
+              <Chip key={p.id} on={p.id === project.id} onClick={() => setPid(p.id)}>
+                {p.name}
+                {!p.active && " (done)"}
+              </Chip>
+            ))}
+          </div>
+        )}
+        <h2 className="mr-auto text-xl font-semibold">{project.name}</h2>
+        {project.notes_url && (
+          <a className="btn-outline text-sm" href={project.notes_url} target="_blank" rel="noreferrer">
+            Meeting notes ↗
+          </a>
+        )}
+        <button className="btn-ghost text-sm" onClick={() => setEditProject(project)}>
+          Edit
+        </button>
+        <button className="btn-ghost text-sm" onClick={() => setEditProject({})}>
+          New project
+        </button>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {BA_SECTIONS.map((s) => (
+          <Section key={s.kind} w={w} project={project} kind={s.kind} />
+        ))}
+      </div>
+      {editProject && <ProjectSheet w={w} project={editProject} onClose={() => setEditProject(null)} onSaved={() => setPid(null)} />}
+    </div>
+  );
+}
+
+function NewProject({ w }: { w: WorkApi }) {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const bad = url.trim() !== "" && !/^https:\/\//.test(url.trim());
+  return (
+    <section className="card mx-auto max-w-xl space-y-3 p-5" aria-label="Start a project notebook">
+      <h2 className="text-xl font-semibold">Your BA project notebook</h2>
+      <p className="text-stone-600 dark:text-stone-400">
+        Requirements, decisions (what, who, when), open questions and stakeholders in one place. Meeting notes stay in Notion. Add a link
+        and they open from here.
+      </p>
+      <Field label="Project name">
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="WMS upgrade" />
+      </Field>
+      <Field label="Notion meeting notes link (optional)">
+        <input className="input" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.notion.so/…" />
+      </Field>
+      {bad && <p className="text-sm text-red-600">Links need to start with https://</p>}
+      <button className="btn-primary w-full" disabled={!name.trim() || bad} onClick={() => w.saveProject({ name, notes_url: url })}>
+        Start the notebook
+      </button>
+    </section>
+  );
+}
+
+function Section({ w, project, kind }: { w: WorkApi; project: BaProject; kind: BaKind }) {
+  const meta = BA_SECTIONS.find((s) => s.kind === kind)!;
+  const [title, setTitle] = useState("");
+  const [who, setWho] = useState("");
+  const [edit, setEdit] = useState<BaItem | null>(null);
+  const [showClosed, setShowClosed] = useState(false);
+  const all = w.items.filter((i) => i.project_id === project.id && i.kind === kind);
+  const closed = (i: BaItem) =>
+    i.status === "dropped" || (kind === "question" && i.status === "answered") || (kind === "requirement" && i.status === "done");
+  const list = showClosed ? all : all.filter((i) => !closed(i));
+  const nClosed = all.filter(closed).length;
+  const add = async () => {
+    if (!title.trim()) return;
+    if (!(await w.saveItem({ project_id: project.id, kind, title, who, on_date: kind === "decision" ? w.today : null }))) {
+      setTitle("");
+      setWho("");
+    }
+  };
+  const placeholder = {
+    question: "Does receiving need lot tracking at the dock?",
+    decision: "Go-live moves to March",
+    requirement: "Pick tickets print by zone",
+    stakeholder: "Name",
+  }[kind];
+  return (
+    <section className="card p-4" aria-label={meta.title}>
+      <div className="mb-2 flex items-center gap-2">
+        <H2>
+          {meta.title} · {all.length - nClosed}
+        </H2>
+        {nClosed > 0 && (
+          <button className="ml-auto text-xs text-stone-500 underline" onClick={() => setShowClosed(!showClosed)}>
+            {showClosed ? "Hide closed" : `Show ${nClosed} closed`}
+          </button>
+        )}
+      </div>
+      <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+        {list.map((i) => (
+          <Item key={i.id} w={w} item={i} onEdit={() => setEdit(i)} />
+        ))}
+      </ul>
+      <div className="mt-2 flex flex-wrap gap-1 md:flex-nowrap">
+        <input
+          className="input min-w-0 basis-full md:basis-auto md:flex-[2]"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+          placeholder={placeholder}
+          aria-label={`New ${kind}`}
+        />
+        <input
+          className="input min-w-0 flex-1"
+          value={who}
+          onChange={(e) => setWho(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+          placeholder={meta.whoLabel}
+          aria-label={meta.whoLabel}
+        />
+        <button className="btn-outline" onClick={add} disabled={!title.trim()}>
+          Add
+        </button>
+      </div>
+      {edit && <ItemSheet w={w} item={edit} onClose={() => setEdit(null)} />}
+    </section>
+  );
+}
+
+function Item({ w, item, onEdit }: { w: WorkApi; item: BaItem; onEdit: () => void }) {
+  const task = w.qTasks.find((t) => t.ba_item_id === item.id);
+  const meta = BA_SECTIONS.find((s) => s.kind === item.kind)!;
+  return (
+    <li className="flex min-h-12 items-center gap-2 py-2">
+      <button className="min-w-0 flex-1 text-left" onClick={onEdit}>
+        <span className="block">{item.title}</span>
+        <span className="flex flex-wrap gap-x-2 text-xs text-stone-500">
+          {item.who && <span>{item.kind === "decision" ? `by ${item.who}` : item.kind === "question" ? `ask ${item.who}` : item.who}</span>}
+          {item.on_date && <span className="tnum">{prettyDate(item.on_date, w.today)}</span>}
+          {item.details && <span className="truncate">{item.details}</span>}
+        </span>
+      </button>
+      {meta.statuses.length > 1 && (
+        <span className={`rounded px-1.5 py-0.5 text-xs ${STATUS_STYLE[item.status] ?? ""}`}>{item.status}</span>
+      )}
+      {item.kind === "question" && item.status === "open" && !task && (
+        <button className="btn-ghost shrink-0 text-sm" onClick={() => w.questionToTask(item)} aria-label={`Make a task: ${item.title}`}>
+          → Task
+        </button>
+      )}
+      {item.kind === "question" && task && item.status !== "answered" && (
+        <span className="shrink-0 text-xs text-blue-700 dark:text-blue-300">{task.status === "done" ? "Task done ✓" : "On your list"}</span>
+      )}
+    </li>
+  );
+}
+
+function ItemSheet({ w, item, onClose }: { w: WorkApi; item: BaItem; onClose: () => void }) {
+  const meta = BA_SECTIONS.find((s) => s.kind === item.kind)!;
+  const [title, setTitle] = useState(item.title);
+  const [details, setDetails] = useState(item.details ?? "");
+  const [who, setWho] = useState(item.who ?? "");
+  const [onDate, setOnDate] = useState(item.on_date ?? "");
+  const [status, setStatus] = useState(item.status);
+  const detailsLabel = { question: "Answer", decision: "Why / notes", requirement: "Details", stakeholder: "Role / what they care about" }[
+    item.kind
+  ];
+  return (
+    <Sheet open onClose={onClose} title={meta.title.replace(/s$/, "").replace(/^Open q/, "Q")}>
+      <div className="space-y-3">
+        <Field
+          label={
+            item.kind === "stakeholder"
+              ? "Name"
+              : item.kind === "decision"
+                ? "What was decided"
+                : item.kind === "question"
+                  ? "Question"
+                  : "Requirement"
+          }
+        >
+          <input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label={meta.whoLabel}>
+          <input className="input" value={who} maxLength={120} onChange={(e) => setWho(e.target.value)} />
+        </Field>
+        <Field label={detailsLabel}>
+          <textarea className="input min-h-20" value={details} maxLength={4000} onChange={(e) => setDetails(e.target.value)} />
+        </Field>
+        {meta.dateLabel && (
+          <Field label={meta.dateLabel}>
+            <input className="input" type="date" value={onDate} onChange={(e) => setOnDate(e.target.value)} />
+          </Field>
+        )}
+        {meta.statuses.length > 1 && (
+          <Group label="Status">
+            <div className="flex flex-wrap gap-1">
+              {meta.statuses.map((s) => (
+                <Chip
+                  key={s}
+                  on={status === s}
+                  onClick={() => {
+                    setStatus(s);
+                    if (s === "answered" && !onDate) setOnDate(w.today);
+                  }}
+                >
+                  {s}
+                </Chip>
+              ))}
+            </div>
+          </Group>
+        )}
+        <div className="flex gap-2">
+          <button
+            className="btn-ghost text-red-600"
+            onClick={async () => {
+              await w.deleteItem(item.id);
+              onClose();
+            }}
+          >
+            Delete
+          </button>
+          <button
+            className="btn-primary flex-1"
+            disabled={!title.trim()}
+            onClick={async () => {
+              const err = await w.saveItem({ ...item, title, details, who, on_date: onDate || null, status });
+              if (!err) onClose();
+            }}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function ProjectSheet({
+  w,
+  project,
+  onClose,
+  onSaved,
+}: {
+  w: WorkApi;
+  project: Partial<BaProject>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(project.name ?? "");
+  const [url, setUrl] = useState(project.notes_url ?? "");
+  const [active, setActive] = useState(project.active ?? true);
+  const bad = url.trim() !== "" && !/^https:\/\//.test(url.trim());
+  return (
+    <Sheet open onClose={onClose} title={project.id ? "Project" : "New project"}>
+      <div className="space-y-3">
+        <Field label="Project name">
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Notion meeting notes link">
+          <input className="input" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.notion.so/…" />
+        </Field>
+        {bad && <p className="text-sm text-red-600">Links need to start with https://</p>}
+        {project.id && (
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" className="h-5 w-5" checked={!active} onChange={(e) => setActive(!e.target.checked)} />
+            This project is finished
+          </label>
+        )}
+        <div className="flex gap-2">
+          {project.id && (
+            <button
+              className="btn-ghost text-red-600"
+              onClick={async () => {
+                if (!confirm(`Delete ${project.name} and everything in it?`)) return;
+                await w.deleteProject(project.id!);
+                onSaved();
+                onClose();
+              }}
+            >
+              Delete
+            </button>
+          )}
+          <button
+            className="btn-primary flex-1"
+            disabled={!name.trim() || bad}
+            onClick={async () => {
+              const err = await w.saveProject({ id: project.id, name, notes_url: url, active });
+              if (!err) {
+                onSaved();
+                onClose();
+              }
+            }}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
