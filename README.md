@@ -44,10 +44,11 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
   - **Spending**: import a Rocket Money CSV export (or any date/description/amount CSV). Signs are flipped for Rocket files, rows marked "Ignored From" are skipped, and re-importing the same file adds nothing. Spending vs budget by month, income vs spending for the last 6 months (with a table view), and a searchable list.
   - **Bills**, **Accounts** (cash, what's owed, other balances, net) and **Goals** (savings goals).
   - Tie-ins: a bill without autopay becomes a "Pay <bill> ($X)" task 3 days before it's due, and checking it off offers a one-tap "Log payment"; autopay bills get a line in the morning push ("Rent autopays tomorrow, $900"); a Sunday "5 min: review spending + update balances" task; a goal can watch a spending category (Goals tile shows "$X spent this month"); the weekly review shows debt paid down and bills paid on time.
-- **More** (phone): the tab bar keeps Today, Lists, Week and Goals; Money, Pencil page, Weekly review, Memories, People, Hank and Settings live under More.
+- **Sports cards**: bridged to **Card Vault**, the separate card app (its own repo and Supabase project), which stays where cards are kept, priced, listed and sold. Life Hub reads its selling queue on the server and shows a **Cards** tile on Today (to list, listed with the asking total, to ship, sold this month with net). Each sold card or lot that hasn't shipped becomes a "Ship …" task in the Cards area; checking it off ticks **Shipped** in Card Vault (unchecking undoes it), and shipping or undoing a sale in Card Vault closes or removes the task. The bridge only serves the Life Hub user whose sign-in email matches the Card Vault account, so Ken sees none of it. Needs `CARD_VAULT_SUPABASE_URL`, `CARD_VAULT_SECRET_KEY` (server only) and `NEXT_PUBLIC_CARD_VAULT_URL` (adds Sports cards to More).
+- **More** (phone): the tab bar keeps Today, Lists, Week and Goals; Money, Sports cards (opens Card Vault), Pencil page, Weekly review, Memories, People, Hank and Settings live under More.
 
 ### Adding someone
-1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql`, `20261219000000_phase2_reminders_calendars.sql`, `20261220000000_weekly_review.sql`, `20261221000000_hank.sql`, `20261222000000_memories.sql`, `20261223000000_people.sql`, `20261224000000_pencil.sql` and `20261225000000_money.sql`, in the Supabase SQL editor (both safe to re-run).
+1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql`, `20261219000000_phase2_reminders_calendars.sql`, `20261220000000_weekly_review.sql`, `20261221000000_hank.sql`, `20261222000000_memories.sql`, `20261223000000_people.sql`, `20261224000000_pencil.sql`, `20261225000000_money.sql` and `20261226000000_cards.sql`, in the Supabase SQL editor (both safe to re-run).
 2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`) in Vercel, then redeploy. Generate keys with `npx web-push generate-vapid-keys`.
 3. Supabase → Authentication → Users → *Add user* (Auto Confirm). They sign in, add the app to their Home Screen, set their name/home in Settings, and turn on notifications.
 
@@ -82,6 +83,9 @@ Copy `.env.example` to `.env.local`, and add the same variables in Vercel → Pr
 | `SUPABASE_SERVICE_ROLE_KEY` | server only: the rollover cron and the seed script |
 | `ANTHROPIC_API_KEY` | server only: `/api/parse` |
 | `CRON_SECRET` | any long random string; Vercel cron sends it as a Bearer token |
+| `CARD_VAULT_SUPABASE_URL` | server only: Card Vault's Project URL (sports cards bridge) |
+| `CARD_VAULT_SECRET_KEY` | server only: Card Vault's secret key (`sb_secret_…`). Never expose |
+| `NEXT_PUBLIC_CARD_VAULT_URL` | Card Vault's web address, for links from Life Hub |
 
 Phase 2 will add `NOTION_TOKEN` and `GOOGLE_*` / `MS_*`.
 

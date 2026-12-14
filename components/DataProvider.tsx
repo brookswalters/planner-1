@@ -301,6 +301,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // A finished "Pay ..." task offers to log the payment (MoneyPaidToast listens).
       const t = snapRef.current.tasks.find((x) => x.id === id) ?? snapRef.current.slipping.find((x) => x.id === id);
       if (done && t?.money_entry_id) window.dispatchEvent(new CustomEvent("lifehub:bill-paid", { detail: { entryId: t.money_entry_id } }));
+      // A "Ship ..." task ticks Shipped in Card Vault (the Cards tile refreshes when it hears back).
+      if (t?.card_ref)
+        void fetch("/api/cards/ship", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ref: t.card_ref, shipped: done }) })
+          .then(() => window.dispatchEvent(new Event("lifehub:cards-changed")))
+          .catch(() => {}); // the next sync re-sends it
     },
     [updateTask],
   );

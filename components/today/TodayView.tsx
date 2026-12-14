@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { IconFocus, IconMoon } from "@/components/icons";
 import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
+import { CardsTile } from "@/components/cards/CardsTile";
 import { HankTile } from "@/components/hank/HankTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
@@ -84,6 +85,7 @@ export function TodayView() {
           <WeatherStrip />
           <PeopleTile />
           <HankTile />
+          <CardsTile />
           <OnThisDayTile />
           <GoalsTile />
           <WeekTile />

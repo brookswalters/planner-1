@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cardVaultConfigured, cardVaultUserFor, loadQueue, syncShipTasks } from "@/lib/card-vault";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { todayCT } from "@/lib/time";
 
@@ -21,6 +22,22 @@ export async function GET(req: Request) {
   const people = await admin.rpc("people_date_tasks", { p_today: today });
   // Bills coming due (not autopay) become Money tasks; Sundays get the money check-in.
   const money = await admin.rpc("money_tasks", { p_today: today });
+  // Sold cards in Card Vault become "Ship ..." tasks (only for people with a Card Vault account).
+  let cards = 0;
+  if (cardVaultConfigured()) {
+    const { data: people } = await admin.from("profiles").select("user_id");
+    for (const p of people ?? []) {
+      try {
+        const { data: u } = await admin.auth.admin.getUserById(p.user_id);
+        const cvUid = await cardVaultUserFor(u.user?.email);
+        if (!cvUid) continue;
+        const r = await syncShipTasks(admin, p.user_id, cvUid, await loadQueue(cvUid, today), today);
+        cards += r.added;
+      } catch (err) {
+        console.error("card vault sync failed", err);
+      }
+    }
+  }
   return NextResponse.json({
     today,
     moved: data,
@@ -28,5 +45,6 @@ export async function GET(req: Request) {
     pet_tasks: pet.data ?? null,
     people_tasks: people.data ?? null,
     money_tasks: money.data ?? null,
+    card_tasks: cards,
   });
 }
