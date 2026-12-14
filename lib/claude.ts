@@ -66,11 +66,12 @@ Rules:
 - One task per distinct action. Split run-on sentences. Drop filler ("ok so", "um", "also need to").
 - Titles: short imperative phrases, max ~8 words, keep names and ticket/system names exactly (e.g. "Email Dana the Q3 report").
 - Do not create a task that duplicates one in OPEN_TASKS (same action, even if worded differently). Skip it.
-- area is one of: work, personal, dog_care, money, cards.
+- area is one of: work, personal, dog_care, money, cards, home.
   - work: their job: tickets, reports, projects, meetings, coworkers.
   - dog_care: pets: vet, food, meds, flea/tick, walks, grooming.
   - money: bills, payments, budget, bank, credit cards (the financial kind), taxes.
   - cards: sports cards, eBay listings, shipping card orders, card shows.
+  - home: chores and cleaning, laundry, house upkeep and repairs (furnace filter, gutters), car maintenance.
   - personal: everything else.${hints ? `\n- ABOUT ${name.toUpperCase()} (use to pick the right area and keep names exact): ${hints}` : ""}
 - priority: 1 high (deadline today, blocking someone, or they said urgent/must), 2 medium (default), 3 low (nice to have, "maybe", "if time").
 - duration_min: a realistic estimate in minutes (5–240), or null if truly unknowable. Quick errands 10–15, emails 5–10, reports 45–90.

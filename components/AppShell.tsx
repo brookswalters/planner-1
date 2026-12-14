@@ -4,17 +4,38 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
-import { IconGoals, IconList, IconMemories, IconMoney, IconMore, IconPaw, IconPeople, IconSettings, IconToday, IconWeek } from "./icons";
+import {
+  IconGoals,
+  IconHome,
+  IconList,
+  IconMemories,
+  IconMoney,
+  IconMore,
+  IconPaw,
+  IconPeople,
+  IconSettings,
+  IconToday,
+  IconWeek,
+} from "./icons";
 
 const TODAY = { href: "/today", label: "Today", Icon: IconToday };
 const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
 const WEEK = { href: "/week", label: "Week", Icon: IconWeek };
 const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 // iPad / desktop top bar has room for everything.
-const WIDE_REST = [WEEK, GOALS, { href: "/money", label: "Money", Icon: IconMoney }, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/people", label: "People", Icon: IconPeople }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
+const WIDE_REST = [
+  WEEK,
+  GOALS,
+  { href: "/money", label: "Money", Icon: IconMoney },
+  { href: "/home", label: "Home", Icon: IconHome },
+  { href: "/memories", label: "Memories", Icon: IconMemories },
+  { href: "/people", label: "People", Icon: IconPeople },
+  { href: "/hank", label: "Hank", Icon: IconPaw },
+  { href: "/settings", label: "Settings", Icon: IconSettings },
+];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/money", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
+const UNDER_MORE = ["/more", "/money", "/home", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
@@ -31,14 +52,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Top nav: iPad + desktop */}
       <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <span className="mr-4 font-semibold tracking-tight">{profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}</span>
+          <span className="mr-2 shrink-0 font-semibold tracking-tight xl:mr-4">
+            {profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}
+          </span>
           {NAV.map(({ href, label, Icon }) => {
             const active = path === href || path.startsWith(href + "/");
             return (
               <Link
                 key={href}
                 href={href}
-                className={`btn px-3 ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
+                className={`btn flex-col gap-0 px-2 text-xs xl:flex-row xl:gap-2 xl:px-3 xl:text-base ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
               >
                 <Icon width={18} height={18} />
                 {label}

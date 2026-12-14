@@ -32,6 +32,7 @@ export function ReviewView() {
   const thisMonday = mondayOf(today);
   const [week, setWeek] = useState(() => weekToReview(today));
   const [metrics, setMetrics] = useState<ReviewMetrics | null>(null);
+  const [homeOn, setHomeOn] = useState(false);
   const [history, setHistory] = useState<Saved[]>([]);
   const [summary, setSummary] = useState<{ summary: string | null; try_next: string | null }>({ summary: null, try_next: null });
   const [plan, setPlan] = useState<string[]>(["", "", ""]);
@@ -47,7 +48,7 @@ export function ReviewView() {
       const we = addDays(ws, 6);
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
-      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR] = await Promise.all([
+      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR] = await Promise.all([
         supabase
           .from("tasks")
           .select("id, status, area, plan_date, completed_at")
@@ -56,16 +57,26 @@ export function ReviewView() {
         supabase.from("goals").select("id, started_on, money_per_day").eq("archived", false),
         // Kept/slipped only: the review never reads Goals notes.
         supabase.from("goal_checkins").select("goal_id, day, kept").gte("day", ws).lte("day", we),
-        supabase.from("weekly_reviews").select("week_start, metrics, summary, try_next").order("week_start", { ascending: false }).limit(52),
+        supabase
+          .from("weekly_reviews")
+          .select("week_start, metrics, summary, try_next")
+          .order("week_start", { ascending: false })
+          .limit(52),
         supabase.from("week_plans").select("priorities").eq("week_start", addDays(ws, 7)).maybeSingle(),
         // Count only (no titles); errors before the Memories SQL update runs, which leaves it blank.
         supabase.from("memories").select("id", { count: "exact", head: true }).gte("happened_on", ws).lte("happened_on", we),
         // Money: bills due this week and what cleared (owner-only rows; numbers stay on this page).
         supabase.from("money_settings").select("set_up_at").maybeSingle(),
-        supabase.from("money_entries").select("kind, amount, on_date, done, cleared_on, account_id").or(`and(on_date.gte.${ws},on_date.lte.${we}),and(cleared_on.gte.${ws},cleared_on.lte.${we})`),
+        supabase
+          .from("money_entries")
+          .select("kind, amount, on_date, done, cleared_on, account_id")
+          .or(`and(on_date.gte.${ws},on_date.lte.${we}),and(cleared_on.gte.${ws},cleared_on.lte.${we})`),
         supabase.from("accounts").select("id, kind"),
+        // Home: counted from area "home" tasks once Home is set up (errors before the Home SQL runs).
+        supabase.from("home_settings").select("set_up_at").maybeSingle(),
       ]);
       if (n !== seq.current) return;
+      setHomeOn(!homeR.error && !!homeR.data?.set_up_at);
       if (tasksR.error) {
         setError("Couldn't load this week. Pull to refresh or try again.");
         return;
@@ -85,12 +96,28 @@ export function ReviewView() {
       const mine = saved.find((r) => r.week_start === ws);
       // A week freezes once it's been over for a day and has been saved; until then it's counted live.
       const frozen = !!mine && we < addDays(today, -1);
-      const m = frozen ? mine!.metrics : computeMetrics({ weekStart: ws, today, tasks, dayPlans, goals: (goalsR.data ?? []) as ReviewGoal[], checkins: (checkR.data ?? []) as ReviewCheckin[], memories: memR.error ? null : (memR.count ?? 0), money: msetR.data?.set_up_at ? moneyWeek((entR.data ?? []) as Entry[], (acctR.data ?? []) as Account[], ws) : null });
+      const m = frozen
+        ? mine!.metrics
+        : computeMetrics({
+            weekStart: ws,
+            today,
+            tasks,
+            dayPlans,
+            goals: (goalsR.data ?? []) as ReviewGoal[],
+            checkins: (checkR.data ?? []) as ReviewCheckin[],
+            memories: memR.error ? null : (memR.count ?? 0),
+            home: !homeR.error && !!homeR.data?.set_up_at,
+            money: msetR.data?.set_up_at ? moneyWeek((entR.data ?? []) as Entry[], (acctR.data ?? []) as Account[], ws) : null,
+          });
       if (!frozen && ws <= today) {
         const empty = m.tasks_planned === 0 && m.days_planned === 0 && m.goal_days === 0;
         if (!empty || mine) {
-          await supabase.from("weekly_reviews").upsert({ user_id: userId, week_start: ws, metrics: m }, { onConflict: "user_id,week_start" });
-          saved = mine ? saved.map((r) => (r.week_start === ws ? { ...r, metrics: m } : r)) : [{ week_start: ws, metrics: m, summary: null, try_next: null }, ...saved];
+          await supabase
+            .from("weekly_reviews")
+            .upsert({ user_id: userId, week_start: ws, metrics: m }, { onConflict: "user_id,week_start" });
+          saved = mine
+            ? saved.map((r) => (r.week_start === ws ? { ...r, metrics: m } : r))
+            : [{ week_start: ws, metrics: m, summary: null, try_next: null }, ...saved];
         }
       }
       if (n !== seq.current) return;
@@ -196,16 +223,32 @@ export function ReviewView() {
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 
       {/* The numbers */}
-      <section aria-label="This week in numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Tasks done" value={m ? `${m.tasks_done}` : "–"} sub={m ? `of ${m.tasks_planned} planned${m.work_done ? ` · ${m.work_done} work` : ""}` : ""} />
-        <Stat label="Days planned" value={m ? `${m.days_planned}/${m.days_in}` : "–"} sub={m ? (m.streak ? `${m.streak}-day streak` : "No streak going") : ""} />
-        <Stat label="Top 3 hit rate" value={m ? (pct(m.top3_done, m.top3_set) === null ? "–" : `${pct(m.top3_done, m.top3_set)}%`) : "–"} sub={m ? `${m.top3_done} of ${m.top3_set} picks` : ""} />
+      <section aria-label="This week in numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Stat
+          label="Tasks done"
+          value={m ? `${m.tasks_done}` : "–"}
+          sub={m ? `of ${m.tasks_planned} planned${m.work_done ? ` · ${m.work_done} work` : ""}` : ""}
+        />
+        <Stat
+          label="Days planned"
+          value={m ? `${m.days_planned}/${m.days_in}` : "–"}
+          sub={m ? (m.streak ? `${m.streak}-day streak` : "No streak going") : ""}
+        />
+        <Stat
+          label="Top 3 hit rate"
+          value={m ? (pct(m.top3_done, m.top3_set) === null ? "–" : `${pct(m.top3_done, m.top3_set)}%`) : "–"}
+          sub={m ? `${m.top3_done} of ${m.top3_set} picks` : ""}
+        />
         <Stat
           label="Goal days kept"
           value={m ? (m.goal_days ? `${m.goal_days_kept}/${m.goal_days}` : "–") : "–"}
           sub={m && !m.goal_days ? "No goals running" : "across your goals"}
         />
-        <Stat label="Money not spent" value={m?.money_saved != null ? `$${Math.round(m.money_saved)}` : "–"} sub={m?.money_saved != null ? "from goal days kept" : "Add $/day to a goal"} />
+        <Stat
+          label="Money not spent"
+          value={m?.money_saved != null ? `$${Math.round(m.money_saved)}` : "–"}
+          sub={m?.money_saved != null ? "from goal days kept" : "Add $/day to a goal"}
+        />
         {m?.debt_paid != null ? (
           <Link href="/money" className="contents">
             <Stat label="Debt paid down" value={usd(m.debt_paid)} sub="card and loan payments" />
@@ -215,10 +258,25 @@ export function ReviewView() {
         )}
         {m?.bills_due != null ? (
           <Link href="/money" className="contents">
-            <Stat label="Bills on time" value={m.bills_due ? `${m.bills_on_time}/${m.bills_due}` : "–"} sub={m.bills_due ? "paid by their due date" : "No bills due"} />
+            <Stat
+              label="Bills on time"
+              value={m.bills_due ? `${m.bills_on_time}/${m.bills_due}` : "–"}
+              sub={m.bills_due ? "paid by their due date" : "No bills due"}
+            />
           </Link>
         ) : (
           <Stat label="Bills on time" value="–" sub="Set up Money" muted />
+        )}
+        {m?.home_planned != null ? (
+          <Link href="/home" className="contents">
+            <Stat
+              label="Home"
+              value={m.home_planned ? `${m.home_done ?? 0}/${m.home_planned}` : "–"}
+              sub={m.home_planned ? "chores and upkeep done" : "Nothing due this week"}
+            />
+          </Link>
+        ) : (
+          <Stat label="Home" value="–" sub={homeOn ? "Not counted that week" : "Set up Home"} muted />
         )}
         {m?.memories != null ? (
           <Link href="/memories" className="contents">
@@ -288,7 +346,11 @@ export function ReviewView() {
           <div className="mt-3 flex flex-wrap gap-2">
             <span className="self-center text-sm text-stone-500">From your lists:</span>
             {suggestions.map((t) => (
-              <button key={t} className="rounded-full border border-stone-300 px-3 py-1.5 text-sm dark:border-stone-700" onClick={() => addSuggestion(t)}>
+              <button
+                key={t}
+                className="rounded-full border border-stone-300 px-3 py-1.5 text-sm dark:border-stone-700"
+                onClick={() => addSuggestion(t)}
+              >
                 + {t}
               </button>
             ))}
@@ -317,7 +379,12 @@ function Stat({ label, value, sub, muted }: { label: string; value: string; sub:
 }
 
 const MEASURES = {
-  done: { label: "Tasks done", get: (m: ReviewMetrics) => m.tasks_done, fmt: (v: number) => `${v}`, max: (vals: number[]) => Math.max(5, ...vals) },
+  done: {
+    label: "Tasks done",
+    get: (m: ReviewMetrics) => m.tasks_done,
+    fmt: (v: number) => `${v}`,
+    max: (vals: number[]) => Math.max(5, ...vals),
+  },
   top3: { label: "Top 3 %", get: (m: ReviewMetrics) => pct(m.top3_done, m.top3_set) ?? 0, fmt: (v: number) => `${v}%`, max: () => 100 },
   planned: { label: "Days planned", get: (m: ReviewMetrics) => m.days_planned, fmt: (v: number) => `${v}/7`, max: () => 7 },
 } as const;
@@ -367,10 +434,17 @@ function Trend({ history, selected, onPick }: { history: Saved[]; selected: stri
       </div>
       <div className="relative">
         <div className="h-5 text-sm text-stone-600 dark:text-stone-400" aria-live="polite">
-          {tip ? `Week of ${md(tip.week_start)}: ${M.fmt(M.get(tip.metrics))}${measure === "done" ? ` of ${tip.metrics.tasks_planned} planned` : ""}` : ""}
+          {tip
+            ? `Week of ${md(tip.week_start)}: ${M.fmt(M.get(tip.metrics))}${measure === "done" ? ` of ${tip.metrics.tasks_planned} planned` : ""}`
+            : ""}
         </div>
         <div ref={scroller} className="overflow-x-auto">
-          <div className="flex h-36 items-end gap-0.5" style={{ minWidth: weeks.length * 40 }} role="img" aria-label={`${M.label} per week`}>
+          <div
+            className="flex h-36 items-end gap-0.5"
+            style={{ minWidth: weeks.length * 40 }}
+            role="img"
+            aria-label={`${M.label} per week`}
+          >
             {weeks.map((w, i) => {
               const v = vals[i];
               const on = w.week_start === selected;
@@ -426,7 +500,10 @@ function Trend({ history, selected, onPick }: { history: Saved[]; selected: stri
                 <td>
                   {w.metrics.tasks_done}/{w.metrics.tasks_planned}
                 </td>
-                <td>{pct(w.metrics.top3_done, w.metrics.top3_set) ?? "–"}{pct(w.metrics.top3_done, w.metrics.top3_set) !== null && "%"}</td>
+                <td>
+                  {pct(w.metrics.top3_done, w.metrics.top3_set) ?? "–"}
+                  {pct(w.metrics.top3_done, w.metrics.top3_set) !== null && "%"}
+                </td>
                 <td>{w.metrics.days_planned}/7</td>
               </tr>
             ))}

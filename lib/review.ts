@@ -17,6 +17,9 @@ export const MetricsSchema = z.object({
   goal_days_kept: z.number().int().min(0).max(1000),
   money_saved: z.number().min(0).max(1_000_000).nullable(),
   memories: z.number().int().min(0).max(1000).nullable().optional(), // weeks saved before Memories have none
+  // Home chores and upkeep (area "home"); weeks saved before Home have none.
+  home_planned: z.number().int().min(0).max(10000).nullable().optional(),
+  home_done: z.number().int().min(0).max(10000).nullable().optional(),
   // Money (null until Money is set up). Shown on the page only: never put in the prompt.
   bills_due: z.number().int().min(0).max(1000).nullable().optional(),
   bills_on_time: z.number().int().min(0).max(1000).nullable().optional(),
@@ -72,6 +75,7 @@ export function computeMetrics(args: {
   goals: ReviewGoal[];
   checkins: ReviewCheckin[];
   memories?: number | null; // memories logged with a date in this week
+  home?: boolean; // false until Home is set up
   money?: { bills_due: number; bills_on_time: number; debt_paid: number } | null; // null until Money is set up
 }): ReviewMetrics {
   const { weekStart, today, tasks, dayPlans, goals, checkins } = args;
@@ -83,6 +87,7 @@ export function computeMetrics(args: {
   const doneInWeek = tasks.filter((t) => t.status === "done" && t.completed_at && inWeek(ctDateOf(t.completed_at)));
   const planned = new Set(tasks.filter((t) => t.status !== "dropped" && inWeek(t.plan_date)).map((t) => t.id));
   for (const t of doneInWeek) planned.add(t.id);
+  const homePlanned = [...planned].filter((id) => tasks.find((t) => t.id === id)?.area === "home").length;
 
   const weekPlans = dayPlans.filter((d) => inWeek(d.plan_date) && d.plan_date <= last);
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -132,6 +137,8 @@ export function computeMetrics(args: {
     goal_days_kept,
     money_saved: anyMoney ? Math.round(money * 100) / 100 : null,
     memories: args.memories ?? null,
+    home_planned: args.home === false ? null : homePlanned,
+    home_done: args.home === false ? null : doneInWeek.filter((t) => t.area === "home").length,
     bills_due: args.money?.bills_due ?? null,
     bills_on_time: args.money?.bills_on_time ?? null,
     debt_paid: args.money?.debt_paid ?? null,
@@ -164,6 +171,7 @@ export function metricsForPrompt(full: ReviewMetrics) {
   ];
   if (m.goal_days > 0) lines.push(`Goal days kept: ${m.goal_days_kept} of ${m.goal_days}`);
   if (m.money_saved !== null) lines.push(`Money not spent thanks to goals: $${m.money_saved.toFixed(0)}`);
+  if (m.home_planned) lines.push(`Home chores and upkeep done: ${m.home_done ?? 0} of ${m.home_planned}`);
   if (m.memories != null) lines.push(`Memories logged (games, trips, nights out): ${m.memories}`);
   return lines.join("\n");
 }

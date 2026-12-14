@@ -22,6 +22,8 @@ export async function GET(req: Request) {
   const people = await admin.rpc("people_date_tasks", { p_today: today });
   // Bills coming due (not autopay) become Money tasks; Sundays get the money check-in.
   const money = await admin.rpc("money_tasks", { p_today: today });
+  // Home upkeep and cleaning that came due (cleaning kept to each person's daily minutes).
+  const home = await admin.rpc("upkeep_tasks", { p_today: today });
   // Sold cards in Card Vault become "Ship ..." tasks (only for people with a Card Vault account).
   let cards = 0;
   if (cardVaultConfigured()) {
@@ -46,5 +48,6 @@ export async function GET(req: Request) {
     people_tasks: people.data ?? null,
     money_tasks: money.data ?? null,
     card_tasks: cards,
+    home_tasks: home.data ?? null,
   });
 }

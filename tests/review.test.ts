@@ -11,7 +11,7 @@ const done = (id: string, day: string, area = "personal", plan: string | null = 
   plan_date: plan,
   completed_at: ctToISO(day, 12 * 60),
 });
-const open = (id: string, plan: string) => ({ id, status: "todo", area: "personal", plan_date: plan, completed_at: null });
+const open = (id: string, plan: string, area = "personal") => ({ id, status: "todo", area, plan_date: plan, completed_at: null });
 
 describe("weekToReview", () => {
   it("reviews this week from Friday, last week before that", () => {
@@ -97,6 +97,15 @@ describe("computeMetrics", () => {
     expect(sent).not.toHaveProperty("bills_due");
     expect(metricsForPrompt(m)).not.toMatch(/612|bill|debt/i);
     expect(computeMetrics(base).bills_due).toBeNull();
+  });
+
+  it("counts Home chores, and leaves them blank until Home is set up", () => {
+    const tasks = [...base.tasks, done("h1", "2026-12-08", "home"), done("h2", "2026-12-09", "home"), open("h3", "2026-12-12", "home")];
+    const m = computeMetrics({ ...base, tasks, home: true });
+    expect([m.home_done, m.home_planned]).toEqual([2, 3]);
+    expect(m.tasks_planned).toBe(7);
+    expect(metricsForPrompt(m)).toContain("Home chores and upkeep done: 2 of 3");
+    expect(computeMetrics({ ...base, home: false }).home_planned).toBeNull();
   });
 });
 
