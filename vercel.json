@@ -1,6 +1,16 @@
 {
   "crons": [
-    { "path": "/api/cron/rollover", "schedule": "15 6 * * *" },
-    { "path": "/api/cron/notify", "schedule": "*/5 * * * *" }
+    {
+      "path": "/api/cron/rollover",
+      "schedule": "15 6 * * *"
+    },
+    {
+      "path": "/api/cron/notify",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/calendars",
+      "schedule": "*/15 * * * *"
+    }
   ]
 }

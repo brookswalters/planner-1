@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useData } from "@/components/DataProvider";
 import { isStandalone, NotificationsCard, unsubscribeDevice } from "@/components/settings/Notifications";
 import { SiriCard } from "@/components/settings/SiriCard";
+import { CalendarsCard } from "@/components/settings/CalendarsCard";
 import { WeatherCard } from "@/components/settings/WeatherCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme, type Theme } from "@/lib/theme";
@@ -39,6 +40,7 @@ export default function SettingsPage() {
 
       <ProfileCard />
       <NotificationsCard />
+      <CalendarsCard />
       <SiriCard />
       <WeatherCard />
 

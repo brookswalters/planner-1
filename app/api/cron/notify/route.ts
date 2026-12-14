@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { inQuiet, scheduledState } from "@/lib/notify-rules";
 import { sendToUser, takePushSlot } from "@/lib/push";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { addDays, ctMinutesOf, todayCT, weekdayIndex } from "@/lib/time";
+import { addDays, ctMinutesOf, ctToISO, formatTimeOf, todayCT, weekdayIndex } from "@/lib/time";
 
 // Runs every 5 minutes (vercel.json). Sends due list reminders, the morning summary and the weekly nudge,
 // following each person's settings: reminders on/off, quiet hours, daily cap (max 4). Never reads Goals.
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const now = new Date();
   const today = todayCT(now);
   const nowMin = ctMinutesOf(now);
-  const result = { reminders: 0, digests: 0, weekly: 0, capped: 0, quiet: 0, muted: 0 };
+  const result = { reminders: 0, tasks: 0, digests: 0, weekly: 0, shutdown: 0, capped: 0, quiet: 0, muted: 0 };
 
   // Only people with a device subscribed.
   const { data: subs } = await admin.from("push_subscriptions").select("user_id");
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
 
   const { data: profiles } = await admin
     .from("profiles")
-    .select("user_id, home, digest_time, last_digest_on, reminders_on, quiet_start, quiet_end, weekly_day, weekly_time, last_weekly_on")
+    .select("user_id, home, digest_time, last_digest_on, reminders_on, quiet_start, quiet_end, weekly_day, weekly_time, last_weekly_on, task_remind_min, shutdown_time, last_shutdown_on")
     .in("user_id", people);
   const prefs = new Map((profiles ?? []).map((p) => [p.user_id as string, p]));
   const quiet = (uid: string) => {
@@ -65,6 +65,43 @@ export async function GET(req: Request) {
     result.reminders++;
   }
 
+  // 1b. Timed tasks: a heads-up N minutes before start (or before a hard deadline). One push per person.
+  const soonest = new Date(now.getTime() + 60 * 60_000).toISOString(); // look an hour ahead at most
+  const stale = new Date(now.getTime() - 15 * 60_000).toISOString(); // don't remind about the past
+  const { data: timed } = await admin
+    .from("tasks")
+    .select("id, user_id, title, start_at, due_at")
+    .in("user_id", people)
+    .in("status", ["todo", "doing"])
+    .is("reminded_at", null)
+    .or(`and(start_at.gte.${stale},start_at.lte.${soonest}),and(due_at.gte.${stale},due_at.lte.${soonest})`)
+    .limit(500);
+  const dueTasks = new Map<string, { id: string; line: string; at: number }[]>();
+  for (const t of timed ?? []) {
+    const lead = prefs.get(t.user_id)?.task_remind_min;
+    if (lead == null) continue;
+    const when = t.start_at ?? t.due_at;
+    const at = new Date(when).getTime();
+    if (at - lead * 60_000 > now.getTime()) continue; // not yet
+    const line = t.start_at ? `${formatTimeOf(t.start_at)}: ${t.title}` : `Due ${formatTimeOf(t.due_at)}: ${t.title}`;
+    dueTasks.set(t.user_id, [...(dueTasks.get(t.user_id) ?? []), { id: t.id, line, at }]);
+  }
+  for (const [uid, list] of dueTasks) {
+    if (quiet(uid)) {
+      result.quiet++;
+      continue;
+    }
+    await admin.from("tasks").update({ reminded_at: now.toISOString() }).in("id", list.map((x) => x.id));
+    if (!(await takePushSlot(admin, uid))) {
+      result.capped++;
+      continue;
+    }
+    list.sort((a, b) => a.at - b.at);
+    const body = list.length === 1 ? list[0].line : `${list[0].line} + ${list.length - 1} more`;
+    await sendToUser(admin, uid, { title: "Coming up", body, url: "/today", tag: "task" });
+    result.tasks++;
+  }
+
   for (const p of profiles ?? []) {
     const uid = p.user_id as string;
 
@@ -102,6 +139,29 @@ export async function GET(req: Request) {
         } else result.capped++;
       } else if (st === "due") result.quiet++;
     }
+    // 4. Shutdown nudge on workdays, unless shutdown is already done.
+    if (p.shutdown_time && weekdayIndex(today) <= 4 && p.last_shutdown_on !== today) {
+      const st = scheduledState(nowMin, p.shutdown_time);
+      if (st === "missed") await admin.from("profiles").update({ last_shutdown_on: today }).eq("user_id", uid);
+      else if (st === "due" && !quiet(uid)) {
+        await admin.from("profiles").update({ last_shutdown_on: today }).eq("user_id", uid);
+        const [{ data: plan }, { count: open }] = await Promise.all([
+          admin.from("day_plans").select("shutdown_done").eq("user_id", uid).eq("plan_date", today).maybeSingle(),
+          admin.from("tasks").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("plan_date", today).in("status", ["todo", "doing"]),
+        ]);
+        if (!plan?.shutdown_done) {
+          if (await takePushSlot(admin, uid)) {
+            await sendToUser(admin, uid, {
+              title: "Time to shut down",
+              body: open ? `${open} still open. Two minutes to wrap up the day.` : "All done today. Two minutes to wrap up.",
+              url: "/today",
+              tag: "shutdown",
+            });
+            result.shutdown++;
+          } else result.capped++;
+        }
+      } else if (st === "due") result.quiet++;
+    }
   }
 
   return NextResponse.json(result);
@@ -120,14 +180,25 @@ async function listsSummary(admin: Admin, uid: string) {
   return parts.length ? parts.slice(0, 4).join(" · ") : null;
 }
 
+/** "3 meetings, 5 tasks, Top 3 not set. Tap to plan." */
 async function todaySummary(admin: Admin, uid: string, today: string) {
-  const [{ data: plan }, { count }] = await Promise.all([
+  const [{ data: plan }, { count }, { count: meetings }] = await Promise.all([
     admin.from("day_plans").select("top3").eq("user_id", uid).eq("plan_date", today).maybeSingle(),
     admin.from("tasks").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("plan_date", today).in("status", ["todo", "doing"]),
+    admin
+      .from("events_cache")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", uid)
+      .eq("all_day", false)
+      .gte("start_at", ctToISO(today, 0))
+      .lt("start_at", ctToISO(addDays(today, 1), 0)),
   ]);
   const top = (plan?.top3 as string[] | null)?.length ?? 0;
-  if (!count) return null;
-  return `${count} task${count === 1 ? "" : "s"} today${top ? `, ${top} in your Top 3` : ""}. Open to plan your day.`;
+  const parts: string[] = [];
+  if (meetings) parts.push(`${meetings} meeting${meetings === 1 ? "" : "s"}`);
+  if (count) parts.push(`${count} task${count === 1 ? "" : "s"}`);
+  parts.push(top ? `${top} in your Top 3` : "Top 3 not set");
+  return `${parts.join(", ")}. Tap to plan.`;
 }
 
 async function weekSummary(admin: Admin, uid: string, today: string) {

@@ -85,6 +85,8 @@ export type Profile = {
   daily_cap: number; // 1–4
   weekly_day: number | null; // 0 = Mon … 6 = Sun
   weekly_time: string | null;
+  task_remind_min?: number | null; // heads-up before timed tasks; null = off
+  shutdown_time?: string | null; // workday shutdown nudge
   weather_lat?: number | null;
   weather_lon?: number | null;
   weather_place?: string | null;

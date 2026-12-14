@@ -29,8 +29,12 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
 - **Repeating items** (tap ⋯ → Repeat): checked-off items come back after a day, week, 2 weeks or month. **App badge**: the Home Screen icon shows how many things are open on today's planner.
 - **Apple Notes export** (Lists → Apple Notes): share the open lists or a blank template to Notes; exports paste back in the same way.
 
+### Phase 2
+- **Calendars** (Settings → Calendars): paste a private ICS link: Outlook on the web → Settings → Calendar → Shared calendars → Publish (work), or Google Calendar → Settings → Integrate calendar → Secret address in iCal format (personal). Events show as grey blocks on the timeline and refresh every 15 minutes (`/api/cron/calendars`) and on app open. Links are stored only for their owner and never shown again.
+- **Reminders** (Settings → Notifications): a heads-up 5–30 minutes before timed tasks / deadlines (moving a task re-arms it), the morning brief ("3 meetings, 5 tasks, Top 3 not set"), and a workday shutdown nudge. Same quiet hours and 4-a-day cap.
+
 ### Adding someone
-1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` and `20261218000000_repeating_items.sql`, in the Supabase SQL editor (both safe to re-run).
+1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql` and `20261219000000_phase2_reminders_calendars.sql`, in the Supabase SQL editor (both safe to re-run).
 2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`) in Vercel, then redeploy. Generate keys with `npx web-push generate-vapid-keys`.
 3. Supabase → Authentication → Users → *Add user* (Auto Confirm). They sign in, add the app to their Home Screen, set their name/home in Settings, and turn on notifications.
 

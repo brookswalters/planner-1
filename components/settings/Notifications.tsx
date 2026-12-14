@@ -184,13 +184,31 @@ function NotificationPrefs() {
         <Chip on={remindersOn} onClick={() => saveProfile({ reminders_on: true })}>On</Chip>
         <Chip on={!remindersOn} onClick={() => saveProfile({ reminders_on: false })}>Off</Chip>
       </Row>
-      <Row title="Morning summary" hint="What's on your lists (or your day), once each morning.">
+      {profile.home !== "lists" && (
+        <Row title="Before timed tasks" hint="A heads-up before anything with a time or a deadline on your planner.">
+          {[null, 5, 10, 15, 30].map((m) => (
+            <Chip key={m ?? "off"} on={(profile.task_remind_min ?? null) === m} onClick={() => saveProfile({ task_remind_min: m })}>
+              {m ? `${m} min` : "Off"}
+            </Chip>
+          ))}
+        </Row>
+      )}
+      <Row title="Morning summary" hint={profile.home === "lists" ? "What's on your lists, once each morning." : "Meetings, tasks and your Top 3, once each morning."}>
         {DIGEST_TIMES.map((t) => (
           <Chip key={t ?? "off"} on={digest === t} onClick={() => saveProfile({ digest_time: t })}>
             {t ? fmt(t) : "Off"}
           </Chip>
         ))}
       </Row>
+      {profile.home !== "lists" && (
+        <Row title="Shutdown nudge (weekdays)" hint="A reminder to wrap up the day. Skipped if you've already done Shutdown.">
+          {[null, "16:30", "16:45", "17:00", "17:30"].map((t) => (
+            <Chip key={t ?? "off"} on={hm(profile.shutdown_time ?? null) === t} onClick={() => saveProfile({ shutdown_time: t })}>
+              {t ? fmt(t) : "Off"}
+            </Chip>
+          ))}
+        </Row>
+      )}
       <Row title="Weekly planning nudge" hint={profile.weekly_day === null ? "A once-a-week reminder to update your lists, e.g. Sunday morning." : undefined}>
         <Chip on={profile.weekly_day === null} onClick={() => saveProfile({ weekly_day: null })}>Off</Chip>
         {[6, 0, 1, 2, 3, 4, 5].map((d) => (

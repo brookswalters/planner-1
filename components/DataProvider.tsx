@@ -49,7 +49,7 @@ export function useData() {
 }
 
 const CACHE_KEY = "lifehub:snapshot:v1";
-const PROFILE_COLS = "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place";
+const PROFILE_COLS = "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place, task_remind_min, shutdown_time";
 export const PROFILE_KEY = "lifehub:profile:v1";
 const empty = (today: string): Snapshot => ({
   today,
@@ -208,10 +208,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "tasks", filter }, soon)
       .on("postgres_changes", { event: "*", schema: "public", table: "day_plans", filter }, soon)
       .on("postgres_changes", { event: "*", schema: "public", table: "goal_checkins", filter }, soon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "events_cache", filter }, soon)
       .subscribe();
 
+    // Calendars: ask the server to re-pull them on open / return (it skips ones fresher than 5 min).
+    let lastCal = 0;
+    const refreshCalendars = () => {
+      if (Date.now() - lastCal < 5 * 60_000) return;
+      lastCal = Date.now();
+      fetch("/api/calendar/refresh", { method: "POST" }).catch(() => {});
+    };
+    refreshCalendars();
+
     const onVisible = () => {
-      if (document.visibilityState === "visible") soon();
+      if (document.visibilityState === "visible") {
+        soon();
+        refreshCalendars();
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", soon);
