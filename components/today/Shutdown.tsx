@@ -22,6 +22,7 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [fates, setFates] = useState<Record<string, Fate>>({});
   const [note, setNote] = useState(dayPlan?.shutdown_note ?? "");
+  const [more, setMore] = useState<string | null>(null); // the longer journal entry, once opened
   const [saving, setSaving] = useState(false);
   const [supabase] = useState(supabaseBrowser);
   const [win, setWin] = useState("");
@@ -60,6 +61,19 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
       }),
     );
     if (win.trim()) await supabase.from("work_wins").insert({ day: today, text: win.trim().slice(0, 500), tags: winTags });
+    // The one line is tonight's journal line too (a longer entry only if one was written here).
+    if (note.trim() || more?.trim())
+      await supabase
+        .from("journal")
+        .upsert(
+          {
+            day: today,
+            ...(note.trim() ? { line: note.trim().slice(0, 280) } : {}),
+            ...(more?.trim() ? { entry: more.trim() } : {}),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,day" },
+        );
     await saveDayPlan({ shutdown_done: true, shutdown_note: note.trim() || null });
     setSaving(false);
     onClose();
@@ -199,7 +213,23 @@ function ShutdownFlow({ onClose }: { onClose: () => void }) {
             placeholder="Good day, tough meeting, Hank got a bath…"
             autoFocus
             onKeyDown={(e) => e.key === "Enter" && finish()}
+            maxLength={280}
           />
+          {more === null ? (
+            <button className="mt-2 text-sm text-stone-500 underline" onClick={() => setMore("")}>
+              Write more in your journal
+            </button>
+          ) : (
+            <textarea
+              className="input mt-2 min-h-32"
+              value={more}
+              onChange={(e) => setMore(e.target.value)}
+              placeholder="Anything else about today…"
+              aria-label="Journal entry"
+              autoFocus
+            />
+          )}
+          <p className="mt-2 text-xs text-stone-500">Saved to your private journal.</p>
         </div>
       )}
 

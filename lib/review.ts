@@ -26,6 +26,8 @@ export const MetricsSchema = z.object({
   debt_paid: z.number().min(0).max(10_000_000).nullable().optional(),
   // Video game minutes this week. Just a number on the page, no judgment: never put in the prompt.
   play_minutes: z.number().int().min(0).max(10080).nullable().optional(),
+  // Days with a journal entry. The count only: what was written never leaves the journal.
+  journal_days: z.number().int().min(0).max(7).nullable().optional(),
 });
 /** The metrics Claude may see: everything except the Money numbers and time played. */
 export function withoutMoney(m: ReviewMetrics): ReviewMetrics {
@@ -80,6 +82,7 @@ export function computeMetrics(args: {
   memories?: number | null; // memories logged with a date in this week
   home?: boolean; // false until Home is set up
   playMinutes?: number | null; // video game minutes this week (null before Play)
+  journalDays?: number | null; // days journaled this week (null before Personal)
   money?: { bills_due: number; bills_on_time: number; debt_paid: number } | null; // null until Money is set up
 }): ReviewMetrics {
   const { weekStart, today, tasks, dayPlans, goals, checkins } = args;
@@ -144,6 +147,7 @@ export function computeMetrics(args: {
     home_planned: args.home === false ? null : homePlanned,
     home_done: args.home === false ? null : doneInWeek.filter((t) => t.area === "home").length,
     play_minutes: args.playMinutes ?? null,
+    journal_days: args.journalDays ?? null,
     bills_due: args.money?.bills_due ?? null,
     bills_on_time: args.money?.bills_on_time ?? null,
     debt_paid: args.money?.debt_paid ?? null,
@@ -178,5 +182,6 @@ export function metricsForPrompt(full: ReviewMetrics) {
   if (m.money_saved !== null) lines.push(`Money not spent thanks to goals: $${m.money_saved.toFixed(0)}`);
   if (m.home_planned) lines.push(`Home chores and upkeep done: ${m.home_done ?? 0} of ${m.home_planned}`);
   if (m.memories != null) lines.push(`Memories logged (games, trips, nights out): ${m.memories}`);
+  if (m.journal_days != null) lines.push(`Days journaled: ${m.journal_days} of ${m.days_in}`);
   return lines.join("\n");
 }

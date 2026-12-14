@@ -134,6 +134,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!error) localStorage.setItem(learnKey, today);
       }
 
+      // Trip to-dos with a date that came due become Personal tasks (no-op before Personal is set up).
+      const tripKey = `lifehub:trips-due:${uid}`;
+      if (localStorage.getItem(tripKey) !== today) {
+        const { error } = await supabase.rpc("trip_tasks", { p_today: today });
+        if (!error) localStorage.setItem(tripKey, today);
+      }
+
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([
         // Newer columns may not exist until their SQL update runs: fall back to the basics.

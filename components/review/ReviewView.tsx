@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { daysJournaled, type JournalEntry } from "@/lib/journal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -49,7 +50,7 @@ export function ReviewView() {
       const we = addDays(ws, 6);
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
-      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR, playR] = await Promise.all([
+      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR, playR, journalR] = await Promise.all([
         supabase
           .from("tasks")
           .select("id, status, area, plan_date, completed_at")
@@ -77,6 +78,7 @@ export function ReviewView() {
         supabase.from("home_settings").select("set_up_at").maybeSingle(),
         // Play: minutes of video games this week (errors before the Play SQL runs, which leaves it blank).
         supabase.from("game_sessions").select("minutes").gte("played_on", ws).lte("played_on", we),
+        supabase.from("journal").select("day, line, entry").gte("day", ws).lte("day", we),
       ]);
       if (n !== seq.current) return;
       setHomeOn(!homeR.error && !!homeR.data?.set_up_at);
@@ -110,6 +112,7 @@ export function ReviewView() {
             checkins: (checkR.data ?? []) as ReviewCheckin[],
             memories: memR.error ? null : (memR.count ?? 0),
             home: !homeR.error && !!homeR.data?.set_up_at,
+            journalDays: journalR.error ? null : daysJournaled((journalR.data ?? []) as JournalEntry[], ws, we),
             playMinutes: playR.error ? null : (playR.data ?? []).reduce((a, x) => a + Number(x.minutes), 0),
             money: msetR.data?.set_up_at ? moneyWeek((entR.data ?? []) as Entry[], (acctR.data ?? []) as Account[], ws) : null,
           });
@@ -227,7 +230,7 @@ export function ReviewView() {
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 
       {/* The numbers */}
-      <section aria-label="This week in numbers" className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <section aria-label="This week in numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
           label="Tasks done"
           value={m ? `${m.tasks_done}` : "–"}
@@ -296,6 +299,13 @@ export function ReviewView() {
         ) : (
           <Stat label="Played" value="–" sub="Comes with Play" muted />
         )}
+        {m?.journal_days != null ? (
+          <Link href="/journal" className="contents">
+            <Stat label="Journaled" value={`${m.journal_days} of ${m.days_in}`} sub="days" />
+          </Link>
+        ) : (
+          <Stat label="Journaled" value="–" sub="Comes with Journal" muted />
+        )}
       </section>
 
       {/* Claude's summary */}
@@ -323,7 +333,9 @@ export function ReviewView() {
             <button className="btn-primary" onClick={writeSummary} disabled={busy === "summary" || !m}>
               {busy === "summary" ? "Writing…" : "Write my summary"}
             </button>
-            <p className="text-sm text-stone-500">Claude sees only the numbers above, minus Money and hours played. No task names, goal names or notes.</p>
+            <p className="text-sm text-stone-500">
+              Claude sees only the numbers above, minus Money and hours played. No task names, goal names or notes.
+            </p>
           </div>
         )}
       </section>

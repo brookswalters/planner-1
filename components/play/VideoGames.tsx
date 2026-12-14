@@ -29,7 +29,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Names to pick from (my People) plus anyone typed in. */
-function WithPicker({ people, value, onChange }: { people: string[]; value: string[]; onChange: (v: string[]) => void }) {
+export function WithPicker({ people, value, onChange }: { people: string[]; value: string[]; onChange: (v: string[]) => void }) {
   const [typed, setTyped] = useState("");
   const all = [...new Set([...people, ...value])];
   const toggle = (n: string) => onChange(value.includes(n) ? value.filter((x) => x !== n) : [...value, n]);

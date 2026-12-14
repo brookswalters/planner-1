@@ -14,6 +14,7 @@ import {
   IconMore,
   IconPaw,
   IconPeople,
+  IconPersonal,
   IconPlay,
   IconSettings,
   IconToday,
@@ -30,6 +31,7 @@ const WIDE_REST = [
   WEEK,
   GOALS,
   { href: "/work", label: "Work", Icon: IconWork },
+  { href: "/journal", label: "Personal", Icon: IconPersonal, also: ["/media", "/trips"] },
   { href: "/money", label: "Money", Icon: IconMoney },
   { href: "/home", label: "Home", Icon: IconHome },
   { href: "/meals", label: "Meals", Icon: IconMeals },
@@ -41,7 +43,23 @@ const WIDE_REST = [
 ];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/work", "/money", "/home", "/meals", "/play", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
+const UNDER_MORE = [
+  "/more",
+  "/work",
+  "/journal",
+  "/media",
+  "/trips",
+  "/money",
+  "/home",
+  "/meals",
+  "/play",
+  "/pencil",
+  "/review",
+  "/memories",
+  "/people",
+  "/hank",
+  "/settings",
+];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
@@ -61,8 +79,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="mr-2 hidden shrink-0 font-semibold tracking-tight lg:inline xl:mr-4">
             {profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}
           </span>
-          {NAV.map(({ href, label, Icon }) => {
-            const active = path === href || path.startsWith(href + "/");
+          {NAV.map(({ href, label, Icon, also }: { href: string; label: string; Icon: typeof IconToday; also?: string[] }) => {
+            const active = [href, ...(also ?? [])].some((h) => path === h || path.startsWith(h + "/"));
             return (
               <Link
                 key={href}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { syncLetterboxd } from "@/lib/letterboxd-server";
 import { cardVaultConfigured, cardVaultUserFor, loadQueue, syncShipTasks } from "@/lib/card-vault";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { todayCT } from "@/lib/time";
@@ -28,6 +29,18 @@ export async function GET(req: Request) {
   const meals = await admin.rpc("meal_tasks", { p_today: today });
   // Skills to learn: on each skill's weekday, its next step becomes a Work task.
   const learning = await admin.rpc("learning_tasks", { p_today: today });
+  // Trip to-dos with a date that came due become Personal tasks.
+  const trips = await admin.rpc("trip_tasks", { p_today: today });
+  // New Letterboxd diary entries (public RSS) for everyone who added a username.
+  let films = 0;
+  const { data: lb } = await admin.from("media_settings").select("user_id, letterboxd_user").not("letterboxd_user", "is", null);
+  for (const s of lb ?? []) {
+    try {
+      films += (await syncLetterboxd(admin, s.user_id, s.letterboxd_user)).added;
+    } catch (err) {
+      console.error("letterboxd sync failed", err);
+    }
+  }
   // Sold cards in Card Vault become "Ship ..." tasks (only for people with a Card Vault account).
   let cards = 0;
   if (cardVaultConfigured()) {
@@ -55,5 +68,7 @@ export async function GET(req: Request) {
     home_tasks: home.data ?? null,
     meal_tasks: meals.data ?? null,
     learning_tasks: learning.data ?? null,
+    trip_tasks: trips.data ?? null,
+    letterboxd_films: films,
   });
 }
