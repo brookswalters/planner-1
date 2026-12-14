@@ -14,6 +14,7 @@ export function ListsView() {
   const { sections, items, ready, setDone } = useLists();
   const { profile } = useData();
   const [importOpen, setImportOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [newSection, setNewSection] = useState(false);
   const [editSection, setEditSection] = useState<ListSection | null>(null);
   const [editItem, setEditItem] = useState<ListItem | null>(null);
@@ -50,7 +51,10 @@ export function ListsView() {
           <p className="text-stone-500">Tap an item when it&apos;s done.</p>
         </div>
         {sections.length > 0 && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-outline" onClick={() => setPlanOpen(true)}>
+              📅 Add to planner
+            </button>
             <button className="btn-outline" onClick={() => setImportOpen(true)}>
               Paste from Notes
             </button>
@@ -119,6 +123,7 @@ export function ListsView() {
       )}
 
       <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} />
+      {planOpen && <PlanSheet onClose={() => setPlanOpen(false)} />}
       <NewSectionSheet open={newSection} onClose={() => setNewSection(false)} />
       {editSection && <SectionSheet key={editSection.id} section={editSection} onClose={() => setEditSection(null)} />}
       {editItem && <ItemSheet key={editItem.id} item={editItem} onClose={() => setEditItem(null)} />}
@@ -233,6 +238,11 @@ function ItemRow({ item, color, leaving, onCheck, onEdit }: { item: ListItem; co
           {crossed && <IconCheck width={14} height={14} strokeWidth={3} />}
         </span>
         <span className={`flex-1 text-[17px] leading-snug transition ${crossed ? "text-stone-400 line-through" : ""}`}>{item.text}</span>
+        {item.task && item.task.status !== "done" && !crossed && (
+          <span className="tnum shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+            📅 {plannedLabel(item.task.plan_date, item.task.start_at)}
+          </span>
+        )}
         {item.remind_at && !crossed && (
           <span className="tnum shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
             🔔 {reminderLabel(item.remind_at)}
@@ -245,6 +255,126 @@ function ItemRow({ item, color, leaving, onCheck, onEdit }: { item: ListItem; co
         </button>
       )}
     </li>
+  );
+}
+
+/** Days she can send an item to: Today, Tomorrow, the rest of the coming week, or Someday. */
+function planDays(today: string): { label: string; date: string | null }[] {
+  const out: { label: string; date: string | null }[] = [
+    { label: "Today", date: today },
+    { label: "Tomorrow", date: addDays(today, 1) },
+  ];
+  for (let i = 2; i < 7; i++) {
+    const d = addDays(today, i);
+    out.push({ label: new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }), date: d });
+  }
+  out.push({ label: "Someday", date: null });
+  return out;
+}
+
+function plannedLabel(date: string | null, startAt: string | null) {
+  if (!date) return "Someday";
+  const today = todayCT();
+  const day =
+    date === today
+      ? "Today"
+      : date === addDays(today, 1)
+        ? "Tomorrow"
+        : date < today
+          ? "Overdue"
+          : new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+  return startAt ? `${day} ${formatTimeOf(startAt)}` : day;
+}
+
+/** Pick list items and send them to the Today/Week planner in one go. */
+function PlanSheet({ onClose }: { onClose: () => void }) {
+  const { sections, items, planItems } = useLists();
+  const today = todayCT();
+  const days = useMemo(() => planDays(today), [today]);
+  const open = items.filter((i) => !i.done && !i.task_id && !i.id.startsWith("temp-"));
+  // Pre-pick the "to do" style sections; shopping and food lists start unpicked.
+  const [picked, setPicked] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const s of sections) if (/to ?do|this week|errand/i.test(s.title) && !/soon|food|grocer|buy|shop/i.test(s.title)) for (const i of open) if (i.section_id === s.id) init[i.id] = today;
+    return init;
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const n = Object.keys(picked).length;
+
+  return (
+    <Sheet open onClose={onClose} title="Add to planner" wide>
+      <p className="mb-3 text-sm text-stone-500">
+        Pick what you want to actually do, and when. They show up on Today (and the Week view). Check one off in either place and it&apos;s done in
+        both.
+      </p>
+      {open.length === 0 && <p className="py-6 text-center text-stone-500">Everything on your lists is already planned.</p>}
+      <div className="max-h-[55dvh] space-y-3 overflow-y-auto">
+        {sections.map((s) => {
+          const mine = open.filter((i) => i.section_id === s.id);
+          if (!mine.length) return null;
+          const c = colorOf(s.color);
+          return (
+            <div key={s.id} className={`rounded-xl p-2 ${c.soft}`}>
+              <div className={`px-2 pb-1 font-semibold ${c.text}`}>{s.title}</div>
+              <ul>
+                {mine.map((i) => {
+                  const on = i.id in picked;
+                  return (
+                    <li key={i.id} className="flex min-h-12 items-center gap-2 rounded-lg px-2">
+                      <label className="flex flex-1 items-center gap-3">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 accent-stone-900 dark:accent-white"
+                          checked={on}
+                          onChange={() =>
+                            setPicked((p) => {
+                              const n = { ...p };
+                              if (on) delete n[i.id];
+                              else n[i.id] = today;
+                              return n;
+                            })
+                          }
+                        />
+                        <span className="leading-snug">{i.text}</span>
+                      </label>
+                      {on && (
+                        <select
+                          aria-label={`When for ${i.text}`}
+                          className="min-h-10 rounded-lg border border-stone-200 bg-white px-2 text-sm dark:border-stone-700 dark:bg-stone-900"
+                          value={picked[i.id] || "someday"}
+                          onChange={(e) => setPicked((p) => ({ ...p, [i.id]: e.target.value === "someday" ? "" : e.target.value }))}
+                        >
+                          {days.map((d) => (
+                            <option key={d.label} value={d.date ?? "someday"}>
+                              {d.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      {err && <p className="mt-2 text-sm text-red-600">{err}</p>}
+      <button
+        className="btn-primary mt-4 w-full"
+        disabled={!n || busy}
+        onClick={async () => {
+          setBusy(true);
+          const e = await planItems(Object.entries(picked).map(([itemId, date]) => ({ itemId, date: date || null, startAt: null })));
+          setBusy(false);
+          if (e) setErr(e);
+          else onClose();
+        }}
+      >
+        {busy ? "Adding…" : n ? `Add ${n} to planner` : "Pick items to add"}
+      </button>
+    </Sheet>
   );
 }
 
@@ -438,8 +568,12 @@ function SectionSheet({ section, onClose }: { section: ListSection; onClose: () 
 }
 
 function ItemSheet({ item, onClose }: { item: ListItem; onClose: () => void }) {
-  const { updateItem, deleteItem, sections } = useLists();
+  const { updateItem, deleteItem, sections, planItems, unplanItem } = useLists();
   const [text, setText] = useState(item.text);
+  const linked = !!item.task_id && !!item.task;
+  const [planDate, setPlanDate] = useState<string | null | undefined>(linked ? item.task!.plan_date : undefined); // undefined = not on planner
+  const [planTime, setPlanTime] = useState(linked && item.task!.start_at ? toTimeInput(item.task!.start_at) : "");
+  const [planErr, setPlanErr] = useState<string | null>(null);
   const [sectionId, setSectionId] = useState(item.section_id);
   const [remindAt, setRemindAt] = useState<string | null>(item.remind_at);
   const today = todayCT();
@@ -463,6 +597,16 @@ function ItemSheet({ item, onClose }: { item: ListItem; onClose: () => void }) {
       patch.notified_at = null;
     }
     if (Object.keys(patch).length) await updateItem(item.id, patch);
+    if (planDate === undefined) {
+      if (linked) await unplanItem(item.id);
+    } else {
+      const startAt = planDate && planTime ? fromTimeInput(planDate, planTime) : null;
+      const changed = !linked || planDate !== item.task!.plan_date || startAt !== (item.task!.start_at ? new Date(item.task!.start_at).toISOString() : null);
+      if (changed) {
+        const e = await planItems([{ itemId: item.id, date: planDate, startAt: startAt ? new Date(startAt).toISOString() : null }]);
+        if (e) return setPlanErr(e);
+      }
+    }
     onClose();
   };
 
@@ -486,6 +630,35 @@ function ItemSheet({ item, onClose }: { item: ListItem; onClose: () => void }) {
               );
             })}
           </div>
+        </div>
+        <div>
+          <div className="mb-2 text-sm text-stone-500">
+            On my planner {planDate !== undefined && <strong className="text-stone-800 dark:text-stone-200">· {plannedLabel(planDate, planDate && planTime ? fromTimeInput(planDate, planTime) : null)}</strong>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {planDays(today).map((d) => (
+              <button
+                key={d.label}
+                onClick={() => setPlanDate(d.date)}
+                className={`min-h-10 rounded-full px-3 text-sm ${planDate !== undefined && planDate === d.date ? "bg-amber-500 text-white" : "bg-stone-100 dark:bg-stone-800"}`}
+              >
+                {d.label}
+              </button>
+            ))}
+            {planDate !== undefined && (
+              <button className="min-h-10 rounded-full px-3 text-sm text-red-600" onClick={() => setPlanDate(undefined)}>
+                Not on planner
+              </button>
+            )}
+          </div>
+          {planDate && (
+            <label className="mt-2 flex items-center gap-2 text-sm text-stone-500">
+              At
+              <input type="time" className="input tnum max-w-36" value={planTime} onChange={(e) => setPlanTime(e.target.value)} aria-label="Planner time" />
+              <span className="text-xs">(optional, puts it on the timeline)</span>
+            </label>
+          )}
+          {planErr && <p className="mt-1 text-sm text-red-600">{planErr}</p>}
         </div>
         <div>
           <div className="mb-2 text-sm text-stone-500">Remind me {remindAt && <strong className="text-stone-800 dark:text-stone-200">· {reminderLabel(remindAt)}</strong>}</div>

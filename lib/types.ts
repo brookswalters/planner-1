@@ -107,4 +107,6 @@ export type ListItem = {
   remind_at: string | null;
   notified_at: string | null;
   created_at: string;
+  task_id?: string | null; // linked planner task, if sent to Today/Week
+  task?: { plan_date: string | null; start_at: string | null; status: TaskStatus } | null;
 };

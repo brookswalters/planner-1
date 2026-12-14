@@ -18,6 +18,8 @@ type ListsCtx = {
   setDone: (id: string, done: boolean) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   importSections: (parsed: ParsedSection[], colors?: Record<string, string>) => Promise<{ added: number; skipped: number }>;
+  planItems: (entries: { itemId: string; date: string | null; startAt: string | null }[]) => Promise<string | null>;
+  unplanItem: (itemId: string) => Promise<void>;
 };
 
 const Ctx = createContext<ListsCtx | null>(null);
@@ -38,14 +40,20 @@ export function ListsProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async () => {
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-    const [secR, openR, doneR] = await Promise.all([
+    const fetchItems = (cols: string) =>
+      Promise.all([
+        supabase.from("list_items").select(cols).eq("done", false).order("sort").order("created_at"),
+        supabase.from("list_items").select(cols).eq("done", true).gte("done_at", weekAgo).order("done_at", { ascending: false }).limit(200),
+      ]);
+    const [secR, withTask] = await Promise.all([
       supabase.from("list_sections").select("*").order("sort").order("created_at"),
-      supabase.from("list_items").select("*").eq("done", false).order("sort").order("created_at"),
-      supabase.from("list_items").select("*").eq("done", true).gte("done_at", weekAgo).order("done_at", { ascending: false }).limit(200),
+      fetchItems("*, task:tasks(plan_date, start_at, status)"),
     ]);
+    // Before the planner-link migration runs, the join fails: fall back to plain items.
+    const [openR, doneR] = withTask[0].error ? await fetchItems("*") : withTask;
     if (secR.error || openR.error) return; // table missing (migration not run) or offline: keep what we have
     const s = (secR.data as ListSection[]) ?? [];
-    const i = [...((openR.data as ListItem[]) ?? []), ...((doneR.data as ListItem[]) ?? [])];
+    const i = [...((openR.data as unknown as ListItem[]) ?? []), ...((doneR.data as unknown as ListItem[]) ?? [])];
     setSections(s);
     setItems(i);
     setReady(true);
@@ -85,6 +93,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       .channel(`lists-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "list_sections", filter }, soon)
       .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter }, soon)
+      // Planner changes (rescheduled, rolled over, done on Today) update the item's planner badge.
+      .on("postgres_changes", { event: "*", schema: "public", table: "tasks", filter }, soon)
       .subscribe();
     const onVisible = () => document.visibilityState === "visible" && soon();
     document.addEventListener("visibilitychange", onVisible);
@@ -194,6 +204,32 @@ export function ListsProvider({ children }: { children: ReactNode }) {
     [supabase],
   );
 
+  /** Send items to the planner (Today/Week/Someday) as linked tasks. */
+  const planItems = useCallback(
+    async (entries: { itemId: string; date: string | null; startAt: string | null }[]) => {
+      const real = entries.filter((e) => !e.itemId.startsWith("temp-"));
+      if (!real.length) return null;
+      const { error } = await supabase.rpc("plan_list_items", {
+        p_items: real.map((e) => ({ item_id: e.itemId, plan_date: e.date, start_at: e.startAt })),
+      });
+      if (error) return error.message.includes("plan_list_items") ? "Run the planner-link SQL update in Supabase first." : error.message;
+      await load();
+      return null;
+    },
+    [supabase, load],
+  );
+
+  /** Take an item off the planner (deletes its task; the list item stays). */
+  const unplanItem = useCallback(
+    async (itemId: string) => {
+      const it = items.find((i) => i.id === itemId);
+      if (!it?.task_id) return;
+      setItems((l) => l.map((i) => (i.id === itemId ? { ...i, task_id: null, task: null } : i)));
+      await supabase.from("tasks").delete().eq("id", it.task_id);
+    },
+    [supabase, items],
+  );
+
   /** Merge pasted sections in: same-named sections are reused, open duplicates are skipped. */
   const importSections = useCallback(
     async (parsed: ParsedSection[], colors: Record<string, string> = {}) => {
@@ -232,8 +268,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ ready, sections, items, addSection, updateSection, deleteSection, moveSection, addItem, updateItem, setDone, deleteItem, importSections }),
-    [ready, sections, items, addSection, updateSection, deleteSection, moveSection, addItem, updateItem, setDone, deleteItem, importSections],
+    () => ({ ready, sections, items, addSection, updateSection, deleteSection, moveSection, addItem, updateItem, setDone, deleteItem, importSections, planItems, unplanItem }),
+    [ready, sections, items, addSection, updateSection, deleteSection, moveSection, addItem, updateItem, setDone, deleteItem, importSections, planItems, unplanItem],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
