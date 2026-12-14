@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/money", emoji: "💵", label: "Money", sub: "Forecast, spending, bills, accounts" },
   { href: "/home", emoji: "🏠", label: "Home", sub: "Cleaning schedule, upkeep, 15-minute reset" },
   { href: "/meals", emoji: "🍽️", label: "Meals", sub: "Recipes, the week's plan, groceries, what to make" },
+  { href: "/play", emoji: "🎮", label: "Play", sub: "Daily games and streaks, video games, Minecraft city" },
   { href: "/pencil", emoji: "✏️", label: "Pencil page", sub: "Write by hand, then turn it into tasks" },
   { href: "/memories", emoji: "🏟️", label: "Memories", sub: "Games, concerts, golf, trips" },
   { href: "/people", emoji: "💞", label: "People", sub: "Ken's favorites, gifts, dates to remember" },

@@ -14,6 +14,7 @@ import {
   IconMore,
   IconPaw,
   IconPeople,
+  IconPlay,
   IconSettings,
   IconToday,
   IconWeek,
@@ -30,6 +31,7 @@ const WIDE_REST = [
   { href: "/money", label: "Money", Icon: IconMoney },
   { href: "/home", label: "Home", Icon: IconHome },
   { href: "/meals", label: "Meals", Icon: IconMeals },
+  { href: "/play", label: "Play", Icon: IconPlay },
   { href: "/memories", label: "Memories", Icon: IconMemories },
   { href: "/people", label: "People", Icon: IconPeople },
   { href: "/hank", label: "Hank", Icon: IconPaw },
@@ -37,7 +39,7 @@ const WIDE_REST = [
 ];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/money", "/home", "/meals", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
+const UNDER_MORE = ["/more", "/money", "/home", "/meals", "/play", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
@@ -54,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Top nav: iPad + desktop */}
       <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <span className="mr-2 shrink-0 font-semibold tracking-tight xl:mr-4">
+          <span className="mr-2 hidden shrink-0 font-semibold tracking-tight lg:inline xl:mr-4">
             {profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}
           </span>
           {NAV.map(({ href, label, Icon }) => {

@@ -99,6 +99,14 @@ describe("computeMetrics", () => {
     expect(computeMetrics(base).bills_due).toBeNull();
   });
 
+  it("shows hours played on the page only", () => {
+    const m = computeMetrics({ ...base, playMinutes: 270 });
+    expect(m.play_minutes).toBe(270);
+    expect(MetricsSchema.safeParse(m).success).toBe(true);
+    expect(withoutMoney(m)).not.toHaveProperty("play_minutes");
+    expect(metricsForPrompt(m)).not.toMatch(/270|play|game|hour/i);
+  });
+
   it("counts Home chores, and leaves them blank until Home is set up", () => {
     const tasks = [...base.tasks, done("h1", "2026-12-08", "home"), done("h2", "2026-12-09", "home"), open("h3", "2026-12-12", "home")];
     const m = computeMetrics({ ...base, tasks, home: true });

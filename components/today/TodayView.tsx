@@ -7,6 +7,7 @@ import { CardsTile } from "@/components/cards/CardsTile";
 import { HankTile } from "@/components/hank/HankTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
+import { PlayTile } from "@/components/play/PlayTile";
 import { WeatherStrip } from "@/components/weather/WeatherStrip";
 import { ctMinutesOf, longDate } from "@/lib/time";
 import type { Task } from "@/lib/types";
@@ -85,6 +86,7 @@ export function TodayView() {
           <WeatherStrip />
           <PeopleTile />
           <HankTile />
+          <PlayTile />
           <CardsTile />
           <OnThisDayTile />
           <GoalsTile />

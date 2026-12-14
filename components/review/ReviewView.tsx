@@ -16,6 +16,7 @@ import {
   type ReviewTask,
 } from "@/lib/review";
 import { addDays, ctToISO } from "@/lib/time";
+import { hoursLabel } from "@/lib/play";
 import { moneyWeek, money as usd, type Account, type Entry } from "@/lib/money";
 
 type Saved = { week_start: string; metrics: ReviewMetrics; summary: string | null; try_next: string | null };
@@ -48,7 +49,7 @@ export function ReviewView() {
       const we = addDays(ws, 6);
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
-      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR] = await Promise.all([
+      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR, playR] = await Promise.all([
         supabase
           .from("tasks")
           .select("id, status, area, plan_date, completed_at")
@@ -74,6 +75,8 @@ export function ReviewView() {
         supabase.from("accounts").select("id, kind"),
         // Home: counted from area "home" tasks once Home is set up (errors before the Home SQL runs).
         supabase.from("home_settings").select("set_up_at").maybeSingle(),
+        // Play: minutes of video games this week (errors before the Play SQL runs, which leaves it blank).
+        supabase.from("game_sessions").select("minutes").gte("played_on", ws).lte("played_on", we),
       ]);
       if (n !== seq.current) return;
       setHomeOn(!homeR.error && !!homeR.data?.set_up_at);
@@ -107,6 +110,7 @@ export function ReviewView() {
             checkins: (checkR.data ?? []) as ReviewCheckin[],
             memories: memR.error ? null : (memR.count ?? 0),
             home: !homeR.error && !!homeR.data?.set_up_at,
+            playMinutes: playR.error ? null : (playR.data ?? []).reduce((a, x) => a + Number(x.minutes), 0),
             money: msetR.data?.set_up_at ? moneyWeek((entR.data ?? []) as Entry[], (acctR.data ?? []) as Account[], ws) : null,
           });
       if (!frozen && ws <= today) {
@@ -223,7 +227,7 @@ export function ReviewView() {
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 
       {/* The numbers */}
-      <section aria-label="This week in numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <section aria-label="This week in numbers" className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat
           label="Tasks done"
           value={m ? `${m.tasks_done}` : "–"}
@@ -285,6 +289,13 @@ export function ReviewView() {
         ) : (
           <Stat label="Memories made" value="–" sub="Comes with Memories" muted />
         )}
+        {m?.play_minutes != null ? (
+          <Link href="/play" className="contents">
+            <Stat label="Played" value={hoursLabel(m.play_minutes)} sub="video games" />
+          </Link>
+        ) : (
+          <Stat label="Played" value="–" sub="Comes with Play" muted />
+        )}
       </section>
 
       {/* Claude's summary */}
@@ -312,7 +323,7 @@ export function ReviewView() {
             <button className="btn-primary" onClick={writeSummary} disabled={busy === "summary" || !m}>
               {busy === "summary" ? "Writing…" : "Write my summary"}
             </button>
-            <p className="text-sm text-stone-500">Claude sees only the numbers above. No task names, goal names or notes.</p>
+            <p className="text-sm text-stone-500">Claude sees only the numbers above, minus Money and hours played. No task names, goal names or notes.</p>
           </div>
         )}
       </section>

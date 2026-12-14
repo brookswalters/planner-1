@@ -24,13 +24,16 @@ export const MetricsSchema = z.object({
   bills_due: z.number().int().min(0).max(1000).nullable().optional(),
   bills_on_time: z.number().int().min(0).max(1000).nullable().optional(),
   debt_paid: z.number().min(0).max(10_000_000).nullable().optional(),
+  // Video game minutes this week. Just a number on the page, no judgment: never put in the prompt.
+  play_minutes: z.number().int().min(0).max(10080).nullable().optional(),
 });
-/** The metrics Claude may see: everything except the Money numbers. */
+/** The metrics Claude may see: everything except the Money numbers and time played. */
 export function withoutMoney(m: ReviewMetrics): ReviewMetrics {
-  const { bills_due: _a, bills_on_time: _b, debt_paid: _c, ...rest } = m;
+  const { bills_due: _a, bills_on_time: _b, debt_paid: _c, play_minutes: _d, ...rest } = m;
   void _a;
   void _b;
   void _c;
+  void _d;
   return rest;
 }
 export type ReviewMetrics = z.infer<typeof MetricsSchema>;
@@ -76,6 +79,7 @@ export function computeMetrics(args: {
   checkins: ReviewCheckin[];
   memories?: number | null; // memories logged with a date in this week
   home?: boolean; // false until Home is set up
+  playMinutes?: number | null; // video game minutes this week (null before Play)
   money?: { bills_due: number; bills_on_time: number; debt_paid: number } | null; // null until Money is set up
 }): ReviewMetrics {
   const { weekStart, today, tasks, dayPlans, goals, checkins } = args;
@@ -139,6 +143,7 @@ export function computeMetrics(args: {
     memories: args.memories ?? null,
     home_planned: args.home === false ? null : homePlanned,
     home_done: args.home === false ? null : doneInWeek.filter((t) => t.area === "home").length,
+    play_minutes: args.playMinutes ?? null,
     bills_due: args.money?.bills_due ?? null,
     bills_on_time: args.money?.bills_on_time ?? null,
     debt_paid: args.money?.debt_paid ?? null,

@@ -33,6 +33,16 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** A labelled group of buttons (a <label> would hand its text to the first button). */
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      <span className="mb-1 block text-sm text-stone-500">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 export function HomeView() {
   const h = useHome();
   if (!h.loaded) return <p className="mx-auto max-w-3xl text-stone-500">Loading…</p>;
@@ -500,7 +510,7 @@ function ItemSheet({
           </Field>
         </div>
         {unit === "weeks" && (
-          <Field label="On">
+          <Group label="On">
             <div className="flex flex-wrap gap-1">
               {WEEKDAYS.map((d, i) => (
                 <button
@@ -514,7 +524,7 @@ function ItemSheet({
                 </button>
               ))}
             </div>
-          </Field>
+          </Group>
         )}
         {roommate && (
           <Field label="Who">
