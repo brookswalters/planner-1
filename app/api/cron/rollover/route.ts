@@ -15,5 +15,7 @@ export async function GET(req: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   // Repeating list items whose time has come back (ignored if that SQL update hasn't run).
   const revived = await admin.rpc("revive_repeating", { p_today: today });
-  return NextResponse.json({ today, moved: data, revived: revived.data ?? null });
+  // Hank's doses and refills that came due become Dog Care tasks.
+  const pet = await admin.rpc("pet_due_tasks", { p_today: today });
+  return NextResponse.json({ today, moved: data, revived: revived.data ?? null, pet_tasks: pet.data ?? null });
 }

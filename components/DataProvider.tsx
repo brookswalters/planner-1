@@ -92,6 +92,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("rollover_tasks", { p_today: today });
         if (!error) localStorage.setItem(rolledKey, today);
       }
+      // Hank's doses and refills that came due become Dog Care tasks (no-op before that SQL update runs).
+      const petKey = `lifehub:pet-due:${uid}`;
+      if (localStorage.getItem(petKey) !== today) {
+        const { error } = await supabase.rpc("pet_due_tasks", { p_today: today });
+        if (!error) localStorage.setItem(petKey, today);
+      }
 
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([

@@ -1,0 +1,80 @@
+// Hank (dog care): pure helpers shared by the page, the Today tile and tests.
+import { addDays, daysBetween } from "./time";
+
+export type Pet = { id: string; name: string };
+export type CareItem = { id: string; pet_id: string; label: string; sort: number; archived: boolean };
+export type PetMed = {
+  id: string;
+  pet_id: string;
+  name: string;
+  every_days: number;
+  last_given: string | null;
+  doses_left: number | null;
+  refill_doses: number | null;
+  active: boolean;
+};
+export type VetVisit = { id: string; pet_id: string; visit_on: string; reason: string; notes: string | null; task_id: string | null };
+export type Weight = { id: string; pet_id: string; day: string; lbs: number };
+
+export const STARTER_CHECKLIST = ["Breakfast", "Dinner", "Meds", "Walk"];
+export const STARTER_MEDS = [
+  { name: "Flea & tick", every_days: 30 },
+  { name: "Heartworm", every_days: 30 },
+];
+export const EVERY_OPTIONS = [
+  { days: 1, label: "Daily" },
+  { days: 7, label: "Weekly" },
+  { days: 14, label: "Every 2 weeks" },
+  { days: 30, label: "Monthly" },
+  { days: 90, label: "Every 3 months" },
+  { days: 365, label: "Yearly" },
+];
+export const everyLabel = (d: number) => EVERY_OPTIONS.find((o) => o.days === d)?.label ?? `Every ${d} days`;
+
+export type MedStatus = { due: string | null; daysUntil: number | null; text: string; tone: "ok" | "soon" | "due" | "unknown"; refill: boolean };
+
+/** When a med is next due and how to say it. */
+export function medStatus(m: PetMed, today: string): MedStatus {
+  const refill = m.doses_left !== null && m.doses_left <= 1;
+  if (!m.last_given) return { due: null, daysUntil: null, text: "Set when it was last given", tone: "unknown", refill };
+  const due = addDays(m.last_given, m.every_days);
+  const n = daysBetween(today, due);
+  const text =
+    n < 0 ? `Overdue ${-n} day${n === -1 ? "" : "s"}` : n === 0 ? "Due today" : n === 1 ? "Due tomorrow" : `Due in ${n} days`;
+  return { due, daysUntil: n, text, tone: n <= 0 ? "due" : n <= 3 ? "soon" : "ok", refill };
+}
+
+/** Upcoming visits soonest first, then past visits newest first. */
+export function splitVisits(visits: VetVisit[], today: string) {
+  const upcoming = visits.filter((v) => v.visit_on >= today).sort((a, b) => a.visit_on.localeCompare(b.visit_on));
+  const past = visits.filter((v) => v.visit_on < today).sort((a, b) => b.visit_on.localeCompare(a.visit_on));
+  return { upcoming, past };
+}
+
+/** Latest weight and the change from the one before it. */
+export function weightTrend(weights: Weight[]) {
+  const sorted = [...weights].sort((a, b) => a.day.localeCompare(b.day));
+  const last = sorted.at(-1) ?? null;
+  const prev = sorted.at(-2) ?? null;
+  const change = last && prev ? Math.round((Number(last.lbs) - Number(prev.lbs)) * 10) / 10 : null;
+  return { sorted, last, prev, change };
+}
+
+/** The one line the Today tile shows under the checklist: the most pressing thing coming up. */
+export function nextUp(meds: PetMed[], visits: VetVisit[], today: string, prettyDate: (d: string) => string): string | null {
+  const items: { days: number; text: string }[] = [];
+  for (const m of meds.filter((x) => x.active)) {
+    const s = medStatus(m, today);
+    if (s.refill) items.push({ days: -1, text: `Refill ${m.name}` });
+    if (s.daysUntil !== null && s.daysUntil <= 7) items.push({ days: s.daysUntil, text: `${m.name}: ${s.text.toLowerCase()}` });
+  }
+  const v = splitVisits(visits, today).upcoming[0];
+  if (v && daysBetween(today, v.visit_on) <= 14) items.push({ days: daysBetween(today, v.visit_on), text: `Vet ${prettyDate(v.visit_on)}: ${v.reason}` });
+  items.sort((a, b) => a.days - b.days);
+  return items.length ? items.slice(0, 2).map((i) => i.text).join(" · ") : null;
+}
+
+export const parseLbs = (s: string) => {
+  const n = Number(s.replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) && n > 0 && n < 400 ? Math.round(n * 10) / 10 : null;
+};
