@@ -1,6 +1,24 @@
 "use client";
-import { useState } from "react";
-import { EVERY_OPTIONS, everyLabel, medStatus, parseLbs, splitVisits, weightTrend, type PetMed, type VetVisit, type Weight } from "@/lib/hank";
+import { useEffect, useState } from "react";
+import {
+  EVERY_OPTIONS,
+  chargeMatches,
+  chargeWindow,
+  everyLabel,
+  medStatus,
+  parseCost,
+  parseLbs,
+  splitVisits,
+  vetCategory,
+  vetMoneyState,
+  vetYearTotal,
+  weightTrend,
+  type Charge,
+  type PetMed,
+  type VetVisit,
+  type Weight,
+} from "@/lib/hank";
+import { money, shortDay } from "@/lib/money";
 import { fromTimeInput, prettyDate } from "@/lib/time";
 import { useHank } from "./useHank";
 
@@ -20,7 +38,10 @@ export function HankView() {
       <div className="mx-auto max-w-xl space-y-4">
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dog care</h1>
         <div className="card space-y-3 p-4">
-          <p>A daily checklist (breakfast, dinner, meds, walk), flea/tick and heartworm on a schedule, vet visits and a weight log. Doses, refills and vet visits show up on Today as Dog Care tasks.</p>
+          <p>
+            A daily checklist (breakfast, dinner, meds, walk), flea/tick and heartworm on a schedule, vet visits and a weight log. Doses,
+            refills and vet visits show up on Today as Dog Care tasks.
+          </p>
           <label className="block">
             <span className="text-sm text-stone-500">Dog&apos;s name</span>
             <input className="input mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
@@ -63,7 +84,9 @@ function Checklist({ h, onError }: Props) {
   const add = async () => {
     const t = label.trim();
     if (!t || !h.pet) return;
-    const { error } = await h.supabase.from("pet_care_items").insert({ pet_id: h.pet.id, user_id: h.userId, label: t.slice(0, 40), sort: h.items.length });
+    const { error } = await h.supabase
+      .from("pet_care_items")
+      .insert({ pet_id: h.pet.id, user_id: h.userId, label: t.slice(0, 40), sort: h.items.length });
     onError(error?.message ?? null);
     setLabel("");
     h.reload();
@@ -135,7 +158,9 @@ function Meds({ h, onError }: Props) {
   };
   const add = async () => {
     if (!name.trim() || !h.pet) return;
-    const { error } = await h.supabase.from("pet_meds").insert({ pet_id: h.pet.id, user_id: h.userId, name: name.trim().slice(0, 60), every_days: every });
+    const { error } = await h.supabase
+      .from("pet_meds")
+      .insert({ pet_id: h.pet.id, user_id: h.userId, name: name.trim().slice(0, 60), every_days: every });
     onError(error?.message ?? null);
     setName("");
     setAdding(false);
@@ -157,7 +182,13 @@ function Meds({ h, onError }: Props) {
             add();
           }}
         >
-          <input className="input min-w-0 flex-1" placeholder="e.g. Apoquel" value={name} onChange={(e) => setName(e.target.value)} aria-label="Med name" />
+          <input
+            className="input min-w-0 flex-1"
+            placeholder="e.g. Apoquel"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-label="Med name"
+          />
           <select className="input" value={every} onChange={(e) => setEvery(+e.target.value)} aria-label="How often">
             {EVERY_OPTIONS.map((o) => (
               <option key={o.days} value={o.days}>
@@ -170,7 +201,14 @@ function Meds({ h, onError }: Props) {
       )}
       <ul className="space-y-3">
         {h.meds.map((m) => (
-          <MedRow key={m.id} m={m} today={h.today} onSave={(p) => save(m.id, p)} onGiven={() => given(m)} onRemove={() => save(m.id, { active: false })} />
+          <MedRow
+            key={m.id}
+            m={m}
+            today={h.today}
+            onSave={(p) => save(m.id, p)}
+            onGiven={() => given(m)}
+            onRemove={() => save(m.id, { active: false })}
+          />
         ))}
         {h.meds.length === 0 && <li className="text-stone-500">Nothing on a schedule.</li>}
       </ul>
@@ -185,7 +223,19 @@ const TONE = {
   unknown: "text-stone-500",
 };
 
-function MedRow({ m, today, onSave, onGiven, onRemove }: { m: PetMed; today: string; onSave: (p: Partial<PetMed>) => void; onGiven: () => void; onRemove: () => void }) {
+function MedRow({
+  m,
+  today,
+  onSave,
+  onGiven,
+  onRemove,
+}: {
+  m: PetMed;
+  today: string;
+  onSave: (p: Partial<PetMed>) => void;
+  onGiven: () => void;
+  onRemove: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const s = medStatus(m, today);
   const givenToday = m.last_given === today;
@@ -196,7 +246,10 @@ function MedRow({ m, today, onSave, onGiven, onRemove }: { m: PetMed; today: str
           <div className="font-semibold">{m.name}</div>
           <div className="text-sm">
             <span className="text-stone-500">{everyLabel(m.every_days)} · </span>
-            <span className={TONE[s.tone]}>{s.tone === "due" ? "⚠ " : ""}{s.text}</span>
+            <span className={TONE[s.tone]}>
+              {s.tone === "due" ? "⚠ " : ""}
+              {s.text}
+            </span>
             {m.doses_left !== null && (
               <span className={s.refill ? " font-semibold text-red-700 dark:text-red-400" : " text-stone-500"}>
                 {" "}
@@ -258,7 +311,9 @@ function MedRow({ m, today, onSave, onGiven, onRemove }: { m: PetMed; today: str
               onBlur={(e) => onSave({ refill_doses: e.target.value === "" ? null : Math.max(1, Math.round(+e.target.value)) })}
             />
           </label>
-          <p className="col-span-2 text-stone-500">When a dose is due it lands on Today as a Dog Care task. With 1 dose left you get a refill task.</p>
+          <p className="col-span-2 text-stone-500">
+            When a dose is due it lands on Today as a Dog Care task. With 1 dose left you get a refill task.
+          </p>
           <button className="btn-ghost col-span-2 min-h-10 justify-self-start px-3 text-red-600" onClick={onRemove}>
             Remove {m.name}
           </button>
@@ -273,12 +328,52 @@ function Vet({ h, onError }: Props) {
   const [time, setTime] = useState("");
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
+  const [cost, setCost] = useState("");
+  const [toMoney, setToMoney] = useState(true);
+  const [category, setCategory] = useState("");
   const [adding, setAdding] = useState(false);
+  const [charges, setCharges] = useState<Charge[]>([]);
   const { upcoming, past } = splitVisits(h.visits, h.today);
   const petName = h.pet?.name ?? "Hank";
+  const cat = category.trim() || vetCategory(h.pet?.money_category, h.categories);
+  const year = h.today.slice(0, 4);
+  const yearTotal = vetYearTotal(h.visits, year);
+  const linked = new Set(h.visits.map((v) => v.transaction_id).filter(Boolean) as string[]);
+
+  // Bank charges that could be a visit's bill, so a vet bill is never in Money twice.
+  const open = h.moneyOn ? h.visits.filter((v) => Number(v.cost ?? 0) > 0 && vetMoneyState(v) !== "card") : [];
+  const amounts = [...new Set(open.map((v) => (-Number(v.cost)).toFixed(2)))].join(",");
+  const dates = open.map((v) => v.visit_on).sort();
+  const from = dates.length ? chargeWindow(dates[0]).from : "";
+  const to = dates.length ? chargeWindow(dates[dates.length - 1]).to : "";
+  const supabase = h.supabase;
+  useEffect(() => {
+    if (!amounts) return;
+    let live = true;
+    (async () => {
+      const { data } = await supabase
+        .from("transactions")
+        .select("id, posted_on, description, amount, import_key")
+        .in("amount", amounts.split(","))
+        .gte("posted_on", from)
+        .lte("posted_on", to)
+        .limit(200);
+      if (live) setCharges(((data ?? []) as Charge[]).map((c) => ({ ...c, amount: Number(c.amount) })));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [supabase, amounts, from, to]);
+
+  const costToMoney = async (visitId: string, category?: string) => {
+    const { error } = await h.supabase.rpc("vet_cost_to_money", { p_visit: visitId, p_category: category ?? null });
+    if (error) onError(`Saved the visit, but couldn't add it to Money: ${error.message}`);
+  };
 
   const add = async () => {
     if (!day || !reason.trim() || !h.pet) return;
+    const amount = parseCost(cost);
+    if (amount === undefined) return onError("Enter the cost as a number, like 245.50.");
     let task_id: string | null = null;
     if (day >= h.today) {
       const { data, error } = await h.supabase
@@ -297,14 +392,26 @@ function Vet({ h, onError }: Props) {
       if (error) return onError(error.message);
       task_id = data.id;
     }
-    const { error } = await h.supabase
+    const { data: visit, error } = await h.supabase
       .from("pet_vet_visits")
-      .insert({ pet_id: h.pet.id, user_id: h.userId, visit_on: day, reason: reason.trim().slice(0, 200), notes: notes.trim() || null, task_id });
+      .insert({
+        pet_id: h.pet.id,
+        user_id: h.userId,
+        visit_on: day,
+        reason: reason.trim().slice(0, 200),
+        notes: notes.trim() || null,
+        task_id,
+        cost: amount,
+      })
+      .select("id")
+      .single();
     onError(error?.message ?? null);
+    if (visit && amount && h.moneyOn && toMoney) await costToMoney(visit.id, cat);
     setDay("");
     setTime("");
     setReason("");
     setNotes("");
+    setCost("");
     setAdding(false);
     await h.sync();
   };
@@ -315,8 +422,73 @@ function Vet({ h, onError }: Props) {
   };
   const saveNotes = async (v: VetVisit, text: string) => {
     if ((v.notes ?? "") === text.trim()) return;
-    await h.supabase.from("pet_vet_visits").update({ notes: text.trim() || null }).eq("id", v.id);
+    await h.supabase
+      .from("pet_vet_visits")
+      .update({ notes: text.trim() || null })
+      .eq("id", v.id);
     h.reload();
+  };
+  const saveCost = async (v: VetVisit, text: string) => {
+    const amount = parseCost(text);
+    if (amount === undefined) return onError("Enter the cost as a number, like 245.50.");
+    if (amount === (v.cost ?? null)) return;
+    const { error } = await h.supabase.from("pet_vet_visits").update({ cost: amount }).eq("id", v.id);
+    if (error) return onError(error.message);
+    onError(null);
+    if (vetMoneyState(v) === "app") await costToMoney(v.id);
+    h.reload();
+  };
+  const addToMoney = async (v: VetVisit) => {
+    await costToMoney(v.id, cat);
+    h.reload();
+  };
+  const linkCharge = async (v: VetVisit, c: Charge) => {
+    const { error } = await h.supabase.rpc("vet_link_charge", { p_visit: v.id, p_txn: c.id });
+    onError(error?.message ?? null);
+    h.reload();
+  };
+
+  const moneyLine = (v: VetVisit) => {
+    const state = vetMoneyState(v);
+    const match = h.moneyOn ? chargeMatches(v, charges, linked)[0] : undefined;
+    const label = `${v.reason}, ${prettyDate(v.visit_on, h.today)}`;
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <label className="flex items-center gap-1 text-stone-500">
+          <span>$</span>
+          <input
+            key={`${v.id}:${v.cost ?? ""}`}
+            className="tnum w-24 rounded-lg bg-transparent px-1 py-1 outline-none focus:bg-stone-50 dark:focus:bg-stone-900"
+            inputMode="decimal"
+            defaultValue={v.cost == null ? "" : Number(v.cost).toFixed(2)}
+            placeholder="Cost"
+            onBlur={(e) => saveCost(v, e.target.value)}
+            aria-label={`Cost of ${label}`}
+          />
+        </label>
+        {state === "app" && <span className="text-stone-500">In Money</span>}
+        {state === "card" && <span className="text-stone-500">In Money (card charge{v.txn ? `, ${shortDay(v.txn.posted_on)}` : ""})</span>}
+        {state === "none" && h.moneyOn && Number(v.cost ?? 0) > 0 && !match && (
+          <button className="btn-ghost min-h-9 px-2 text-sm" onClick={() => addToMoney(v)}>
+            Add to Money
+          </button>
+        )}
+        {match && (
+          <span className="flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-2 py-1 dark:bg-amber-950/40">
+            <span>
+              Card charge {shortDay(match.posted_on)}: {match.description} {money(match.amount)}
+            </span>
+            <button
+              className="btn-ghost min-h-9 px-2 text-sm font-medium"
+              onClick={() => linkCharge(v, match)}
+              aria-label={`Use the card charge for ${label}`}
+            >
+              {state === "app" ? "Use it instead" : "Use it"}
+            </button>
+          </span>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -327,6 +499,12 @@ function Vet({ h, onError }: Props) {
           {adding ? "Cancel" : "+ Add visit"}
         </button>
       </div>
+      {yearTotal.count > 0 && (
+        <p className="mb-3 text-stone-600 dark:text-stone-300">
+          Vet costs in {year}: <span className="tnum font-semibold">{money(yearTotal.total)}</span> across {yearTotal.count} visit
+          {yearTotal.count === 1 ? "" : "s"}
+        </p>
+      )}
       {adding && (
         <form
           className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
@@ -337,21 +515,73 @@ function Vet({ h, onError }: Props) {
         >
           <input type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Visit date" required />
           <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time (optional)" />
-          <input className="input col-span-2" placeholder="Reason (annual shots, limping…)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" required />
-          <textarea className="input col-span-2 min-h-16 sm:col-span-4" placeholder="Notes (optional): what the vet said, cost, next steps" value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Notes" />
+          <input
+            className="input col-span-2"
+            placeholder="Reason (annual shots, limping…)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            aria-label="Reason"
+            required
+          />
+          <input
+            className="input tnum"
+            inputMode="decimal"
+            placeholder="Cost (optional)"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+            aria-label="Cost"
+          />
+          {h.moneyOn && parseCost(cost) ? (
+            <div className="col-span-1 flex flex-wrap items-center gap-2 sm:col-span-3">
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={toMoney} onChange={(e) => setToMoney(e.target.checked)} />
+                Add to Money as
+              </label>
+              <input
+                className="input w-36"
+                list="vet-categories"
+                value={category}
+                placeholder={cat}
+                onChange={(e) => setCategory(e.target.value)}
+                disabled={!toMoney}
+                aria-label="Money category"
+              />
+              <datalist id="vet-categories">
+                {h.categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+          ) : (
+            <span className="col-span-1 sm:col-span-3" />
+          )}
+          <textarea
+            className="input col-span-2 min-h-16 sm:col-span-4"
+            placeholder="Notes (optional): what the vet said, next steps"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            aria-label="Notes"
+          />
           <button className="btn-primary col-span-2 justify-self-start sm:col-span-4">Save visit</button>
-          <p className="col-span-2 text-sm text-stone-500 sm:col-span-4">Upcoming visits go on your planner as a Dog Care task{time ? " with a reminder before it" : ""}.</p>
+          <p className="col-span-2 text-sm text-stone-500 sm:col-span-4">
+            Upcoming visits go on your planner as a Dog Care task{time ? " with a reminder before it" : ""}.
+            {h.moneyOn &&
+              " If the bill is paid by card, the app offers to use that charge once your bank import brings it in, so it isn't counted twice."}
+          </p>
         </form>
       )}
       {upcoming.length > 0 && (
         <ul className="mb-3 space-y-2">
           {upcoming.map((v) => (
-            <li key={v.id} className="flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-2 dark:bg-orange-950/40">
-              <span className="tnum w-28 shrink-0 whitespace-nowrap font-semibold">{prettyDate(v.visit_on, h.today)}</span>
-              <span className="min-w-0 flex-1">{v.reason}</span>
-              <button className="btn-ghost min-h-10 px-2 text-sm text-red-600" onClick={() => remove(v)}>
-                Cancel
-              </button>
+            <li key={v.id} className="rounded-xl bg-orange-50 px-3 py-2 dark:bg-orange-950/40">
+              <div className="flex items-center gap-3">
+                <span className="tnum w-28 shrink-0 whitespace-nowrap font-semibold">{prettyDate(v.visit_on, h.today)}</span>
+                <span className="min-w-0 flex-1">{v.reason}</span>
+                <button className="btn-ghost min-h-10 px-2 text-sm text-red-600" onClick={() => remove(v)}>
+                  Cancel
+                </button>
+              </div>
+              {v.visit_on === h.today && moneyLine(v)}
             </li>
           ))}
         </ul>
@@ -366,10 +596,15 @@ function Vet({ h, onError }: Props) {
               <div className="flex items-baseline gap-3">
                 <span className="tnum w-28 shrink-0 whitespace-nowrap text-stone-500">{prettyDate(v.visit_on, h.today)}</span>
                 <span className="flex-1 font-medium">{v.reason}</span>
-                <button className="btn-ghost min-h-9 px-2 text-xs text-stone-400" onClick={() => remove(v)} aria-label={`Delete ${v.reason}`}>
+                <button
+                  className="btn-ghost min-h-9 px-2 text-xs text-stone-400"
+                  onClick={() => remove(v)}
+                  aria-label={`Delete ${v.reason}`}
+                >
                   Delete
                 </button>
               </div>
+              {moneyLine(v)}
               <textarea
                 className="mt-1 w-full resize-none rounded-lg bg-transparent px-0 text-sm text-stone-600 outline-none focus:bg-stone-50 dark:text-stone-400 dark:focus:bg-stone-900"
                 rows={v.notes ? 2 : 1}
@@ -412,7 +647,8 @@ function Weights({ h, onError }: Props) {
             {w.change !== null && w.prev && (
               <>
                 {" · "}
-                {w.change === 0 ? "no change" : `${w.change > 0 ? "▲ up" : "▼ down"} ${Math.abs(w.change)} lb`} since {prettyDate(w.prev.day, h.today)}
+                {w.change === 0 ? "no change" : `${w.change > 0 ? "▲ up" : "▼ down"} ${Math.abs(w.change)} lb`} since{" "}
+                {prettyDate(w.prev.day, h.today)}
               </>
             )}
           </div>
@@ -424,8 +660,22 @@ function Weights({ h, onError }: Props) {
             add();
           }}
         >
-          <input className="input w-28" inputMode="decimal" placeholder="lb" value={lbs} onChange={(e) => setLbs(e.target.value)} aria-label="Weight in pounds" />
-          <input type="date" className="input w-[9.5rem]" value={day} max={h.today} onChange={(e) => setDay(e.target.value)} aria-label="Weigh-in date (default today)" />
+          <input
+            className="input w-28"
+            inputMode="decimal"
+            placeholder="lb"
+            value={lbs}
+            onChange={(e) => setLbs(e.target.value)}
+            aria-label="Weight in pounds"
+          />
+          <input
+            type="date"
+            className="input w-[9.5rem]"
+            value={day}
+            max={h.today}
+            onChange={(e) => setDay(e.target.value)}
+            aria-label="Weigh-in date (default today)"
+          />
           <button className="btn-primary">Log</button>
         </form>
       </div>
@@ -485,7 +735,14 @@ function WeightChart({ weights }: { weights: Weight[] }) {
         <polyline points={pts} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" />
         {weights.map((w, i) => (
           <g key={w.id}>
-            <circle cx={x(w.day)} cy={y(w.lbs)} r={hover === i ? 6 : 4} fill="currentColor" className="stroke-white dark:stroke-stone-900" strokeWidth={2} />
+            <circle
+              cx={x(w.day)}
+              cy={y(w.lbs)}
+              r={hover === i ? 6 : 4}
+              fill="currentColor"
+              className="stroke-white dark:stroke-stone-900"
+              strokeWidth={2}
+            />
             <circle
               cx={x(w.day)}
               cy={y(w.lbs)}

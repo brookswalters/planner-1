@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { NOT_SPENDING } from "@/lib/money";
 import { STARTER_CHECKLIST, STARTER_MEDS, type CareItem, type Pet, type PetMed, type VetVisit, type Weight } from "@/lib/hank";
 
 export type HankData = {
@@ -12,9 +13,23 @@ export type HankData = {
   meds: PetMed[];
   visits: VetVisit[];
   weights: Weight[];
+  /** Money is set up (page only): vet costs can go there. */
+  moneyOn: boolean;
+  /** Spending categories already used in Money, for the vet category picker. */
+  categories: string[];
 };
 
-const EMPTY: HankData = { loaded: false, pet: null, items: [], checked: new Set(), meds: [], visits: [], weights: [] };
+const EMPTY: HankData = {
+  loaded: false,
+  pet: null,
+  items: [],
+  checked: new Set(),
+  meds: [],
+  visits: [],
+  weights: [],
+  moneyOn: false,
+  categories: [],
+};
 
 /** Everything for the (first) dog. Reloads when the planner's tasks change, since finishing a dose task updates a med. */
 export function useHank({ full = false }: { full?: boolean } = {}) {
@@ -26,24 +41,37 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
   const load = useCallback(async () => {
     if (!userId) return;
     const n = ++seq.current;
-    const { data: pets } = await supabase.from("pets").select("id, name").order("created_at").limit(1);
+    const { data: pets } = await supabase
+      .from("pets")
+      .select(full ? "id, name, money_category" : "id, name")
+      .order("created_at")
+      .limit(1);
     const pet = (pets?.[0] as Pet | undefined) ?? null;
     if (!pet) {
       if (n === seq.current) setData({ ...EMPTY, loaded: true });
       return;
     }
-    const [itemsR, checksR, medsR, visitsR, weightsR] = await Promise.all([
+    const [itemsR, checksR, medsR, visitsR, weightsR, moneyR, catsR] = await Promise.all([
       supabase.from("pet_care_items").select("*").eq("pet_id", pet.id).eq("archived", false).order("sort"),
       supabase.from("pet_care_checks").select("item_id").eq("day", today),
       supabase.from("pet_meds").select("*").eq("pet_id", pet.id).eq("active", true).order("created_at"),
       supabase
         .from("pet_vet_visits")
-        .select("*")
+        .select(full ? "*, txn:transactions(import_key, description, posted_on)" : "*")
         .eq("pet_id", pet.id)
         .order("visit_on", { ascending: false })
         .limit(full ? 200 : 20),
       full ? supabase.from("pet_weights").select("*").eq("pet_id", pet.id).order("day").limit(400) : Promise.resolve({ data: [] }),
+      full ? supabase.from("money_settings").select("set_up_at").maybeSingle() : Promise.resolve({ data: null }),
+      full
+        ? supabase.from("transactions").select("category").lt("amount", 0).order("posted_on", { ascending: false }).limit(2000)
+        : Promise.resolve({ data: [] }),
     ]);
+    const categories = [
+      ...new Set(((catsR.data ?? []) as { category: string | null }[]).map((r) => r.category?.trim()).filter(Boolean) as string[]),
+    ]
+      .filter((c) => !NOT_SPENDING.has(c))
+      .sort((a, b) => a.localeCompare(b));
     if (n !== seq.current) return;
     setData({
       loaded: true,
@@ -51,8 +79,10 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
       items: (itemsR.data ?? []) as CareItem[],
       checked: new Set((checksR.data ?? []).map((c) => c.item_id as string)),
       meds: (medsR.data ?? []) as PetMed[],
-      visits: (visitsR.data ?? []) as VetVisit[],
+      visits: ((visitsR.data ?? []) as unknown as VetVisit[]).map((v) => ({ ...v, cost: v.cost == null ? null : Number(v.cost) })),
       weights: ((weightsR.data ?? []) as Weight[]).map((w) => ({ ...w, lbs: Number(w.lbs) })),
+      moneyOn: !!(moneyR.data as { set_up_at?: string | null } | null)?.set_up_at,
+      categories,
     });
   }, [supabase, userId, today, full]);
 
@@ -99,9 +129,15 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
   const setup = useCallback(
     async (name: string) => {
       if (!userId) return "Not signed in";
-      const { data: pet, error } = await supabase.from("pets").insert({ user_id: userId, name: name.trim() || "Hank" }).select("id").single();
+      const { data: pet, error } = await supabase
+        .from("pets")
+        .insert({ user_id: userId, name: name.trim() || "Hank" })
+        .select("id")
+        .single();
       if (error) return error.message;
-      const r1 = await supabase.from("pet_care_items").insert(STARTER_CHECKLIST.map((label, i) => ({ pet_id: pet.id, user_id: userId, label, sort: i })));
+      const r1 = await supabase
+        .from("pet_care_items")
+        .insert(STARTER_CHECKLIST.map((label, i) => ({ pet_id: pet.id, user_id: userId, label, sort: i })));
       const r2 = await supabase.from("pet_meds").insert(STARTER_MEDS.map((m) => ({ ...m, pet_id: pet.id, user_id: userId })));
       await load();
       return r1.error?.message ?? r2.error?.message ?? null;
