@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { todayCT } from "@/lib/time";
 import { guessColor, type ParsedSection } from "@/lib/lists";
 import type { ListItem, ListSection } from "@/lib/types";
 
@@ -14,7 +15,7 @@ type ListsCtx = {
   deleteSection: (id: string) => Promise<void>;
   moveSection: (id: string, dir: -1 | 1) => Promise<void>;
   addItem: (sectionId: string, text: string) => Promise<void>;
-  updateItem: (id: string, patch: Partial<Pick<ListItem, "text" | "section_id" | "remind_at" | "done" | "done_at" | "notified_at">>) => Promise<void>;
+  updateItem: (id: string, patch: Partial<Pick<ListItem, "text" | "section_id" | "remind_at" | "done" | "done_at" | "notified_at" | "repeat_days">>) => Promise<void>;
   setDone: (id: string, done: boolean) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   importSections: (parsed: ParsedSection[], colors?: Record<string, string>) => Promise<{ added: number; skipped: number }>;
@@ -38,7 +39,14 @@ export function ListsProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ListItem[]>([]);
   const [ready, setReady] = useState(false);
 
+  const revivedOn = useRef<string | null>(null);
   const load = useCallback(async () => {
+    // Once a day per open app: bring back repeating items that are due (the nightly job does it too).
+    const today = todayCT();
+    if (revivedOn.current !== today) {
+      revivedOn.current = today;
+      await supabase.rpc("revive_repeating", { p_today: today });
+    }
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const fetchItems = (cols: string) =>
       Promise.all([

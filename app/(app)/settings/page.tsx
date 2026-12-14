@@ -27,6 +27,7 @@ export default function SettingsPage() {
   const signOut = async () => {
     await unsubscribeDevice(); // this device stops getting this person's reminders
     await supabaseBrowser().auth.signOut();
+    (navigator as Navigator & { clearAppBadge?: () => Promise<void> }).clearAppBadge?.().catch(() => {});
     for (const k of Object.keys(localStorage)) if (k.startsWith("lifehub:")) localStorage.removeItem(k);
     router.replace("/login");
     router.refresh();

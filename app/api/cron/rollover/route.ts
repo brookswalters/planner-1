@@ -10,7 +10,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const today = todayCT();
-  const { data, error } = await supabaseAdmin().rpc("rollover_tasks", { p_today: today });
+  const admin = supabaseAdmin();
+  const { data, error } = await admin.rpc("rollover_tasks", { p_today: today });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ today, moved: data });
+  // Repeating list items whose time has come back (ignored if that SQL update hasn't run).
+  const revived = await admin.rpc("revive_repeating", { p_today: today });
+  return NextResponse.json({ today, moved: data, revived: revived.data ?? null });
 }

@@ -392,6 +392,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [supabase, userId],
   );
 
+  // Home Screen icon badge: what's still open on today's planner (installed app, iOS 16.4+).
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (!ready || !nav.setAppBadge) return;
+    const n = snap.tasks.filter((t) => t.plan_date === snap.today && (t.status === "todo" || t.status === "doing")).length;
+    (n ? nav.setAppBadge(n) : nav.clearAppBadge?.())?.catch(() => {});
+  }, [ready, snap.tasks, snap.today]);
+
   const value = useMemo<DataCtx>(
     () => ({
       ...snap,

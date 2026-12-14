@@ -100,6 +100,9 @@ export function ListsView() {
                   <li key={i.id} className="flex min-h-12 items-center gap-3 px-2">
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${colorOf(sec?.color).band}`} />
                     <span className="flex-1 text-stone-400 line-through">{i.text}</span>
+                    {i.repeat_days && i.done_at && (
+                      <span className="text-xs text-stone-400">↻ back {plannedLabel(addDays(ctDateOf(i.done_at), i.repeat_days), null)}</span>
+                    )}
                     <button className="btn-ghost min-h-9 px-3 text-sm" onClick={() => setDone(i.id, false)}>
                       Restore
                     </button>
@@ -256,6 +259,11 @@ function ItemRow({ item, color, leaving, onCheck, onEdit }: { item: ListItem; co
           {crossed && <IconCheck width={14} height={14} strokeWidth={3} />}
         </span>
         <span className={`flex-1 text-[17px] leading-snug transition ${crossed ? "text-stone-400 line-through" : ""}`}>{item.text}</span>
+        {item.repeat_days && !crossed && (
+          <span className="shrink-0 text-xs text-stone-400" title={repeatLabel(item.repeat_days)} aria-label={repeatLabel(item.repeat_days)}>
+            ↻
+          </span>
+        )}
         {item.task && item.task.status !== "done" && !crossed && (
           <span className="tnum shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
             📅 {plannedLabel(item.task.plan_date, item.task.start_at)}
@@ -274,6 +282,17 @@ function ItemRow({ item, color, leaving, onCheck, onEdit }: { item: ListItem; co
       )}
     </li>
   );
+}
+
+const REPEATS: { label: string; days: number | null }[] = [
+  { label: "Never", days: null },
+  { label: "Every day", days: 1 },
+  { label: "Every week", days: 7 },
+  { label: "Every 2 weeks", days: 14 },
+  { label: "Every month", days: 30 },
+];
+function repeatLabel(days: number) {
+  return REPEATS.find((r) => r.days === days)?.label ?? `Every ${days} days`;
 }
 
 function templateText() {
@@ -660,6 +679,7 @@ function ItemSheet({ item, onClose }: { item: ListItem; onClose: () => void }) {
   const [planDate, setPlanDate] = useState<string | null | undefined>(linked ? item.task!.plan_date : undefined); // undefined = not on planner
   const [planTime, setPlanTime] = useState(linked && item.task!.start_at ? toTimeInput(item.task!.start_at) : "");
   const [planErr, setPlanErr] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<number | null>(item.repeat_days ?? null);
   const [sectionId, setSectionId] = useState(item.section_id);
   const [remindAt, setRemindAt] = useState<string | null>(item.remind_at);
   const today = todayCT();
@@ -678,6 +698,7 @@ function ItemSheet({ item, onClose }: { item: ListItem; onClose: () => void }) {
     const patch: Partial<ListItem> = {};
     if (text.trim() && text.trim() !== item.text) patch.text = text.trim();
     if (sectionId !== item.section_id) patch.section_id = sectionId;
+    if (repeat !== (item.repeat_days ?? null)) patch.repeat_days = repeat;
     if (remindAt !== item.remind_at) {
       patch.remind_at = remindAt;
       patch.notified_at = null;
@@ -715,6 +736,20 @@ function ItemSheet({ item, onClose }: { item: ListItem; onClose: () => void }) {
                 </button>
               );
             })}
+          </div>
+        </div>
+        <div>
+          <div className="mb-2 text-sm text-stone-500">Repeat {repeat && <span className="text-xs">· comes back {repeat === 1 ? "the next day" : `${repeat} days`} after you check it off</span>}</div>
+          <div className="flex flex-wrap gap-2">
+            {REPEATS.map((r) => (
+              <button
+                key={r.label}
+                onClick={() => setRepeat(r.days)}
+                className={`min-h-10 rounded-full px-3 text-sm ${repeat === r.days ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
+              >
+                {r.label}
+              </button>
+            ))}
           </div>
         </div>
         <div>
