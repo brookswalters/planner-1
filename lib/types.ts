@@ -15,6 +15,7 @@ export type Task = {
   duration_min: number | null;
   due_at: string | null;
   rollover_count: number;
+  original_plan_date?: string | null; // first day it was planned for (set by the database; rollover leaves it alone)
   source: string | null;
   notion_page_id: string | null;
   completed_at: string | null;

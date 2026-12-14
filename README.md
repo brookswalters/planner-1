@@ -41,7 +41,7 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
 - **More** (phone): the tab bar keeps Today, Lists, Week and Goals; Weekly review, Memories, People, Hank and Settings live under More.
 
 ### Adding someone
-1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql`, `20261219000000_phase2_reminders_calendars.sql`, `20261220000000_weekly_review.sql`, `20261221000000_hank.sql`, `20261222000000_memories.sql` and `20261223000000_people.sql`, in the Supabase SQL editor (both safe to re-run).
+1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql`, then `20261215000000_notification_prefs.sql` `20261216000000_lists_planner_link.sql`, `20261217000000_capture_weather.sql` `20261218000000_repeating_items.sql`, `20261219000000_phase2_reminders_calendars.sql`, `20261220000000_weekly_review.sql`, `20261221000000_hank.sql`, `20261222000000_memories.sql`, `20261223000000_people.sql` and `20261224000000_task_original_plan_date.sql`, in the Supabase SQL editor (both safe to re-run).
 2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`) in Vercel, then redeploy. Generate keys with `npx web-push generate-vapid-keys`.
 3. Supabase → Authentication → Users → *Add user* (Auto Confirm). They sign in, add the app to their Home Screen, set their name/home in Settings, and turn on notifications.
 

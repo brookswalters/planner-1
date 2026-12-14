@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPriorities, computeMetrics, metricsForPrompt, MetricsSchema, planStreak, weekToReview } from "@/lib/review";
+import { cleanPriorities, computeMetrics, firstPlanDate, metricsForPrompt, MetricsSchema, planStreak, weekToReview } from "@/lib/review";
 import { ctToISO } from "@/lib/time";
 
 // Week of Mon 2026-12-07 … Sun 2026-12-13.
@@ -85,6 +85,40 @@ describe("computeMetrics", () => {
     expect(text).toContain("Tasks done: 3 of 4");
     expect(text).toContain("Goal days kept: 4 of 5");
     expect(text).not.toMatch(/[a-z]{2,}\s+(betting|drinking)/i);
+  });
+});
+
+describe("computeMetrics after rollover", () => {
+  // Reviewed Monday 12/14, after the rollover moved last week's undone tasks into this week.
+  const week = (tasks: Parameters<typeof computeMetrics>[0]["tasks"]) =>
+    computeMetrics({ weekStart: WS, today: "2026-12-14", tasks, dayPlans: [], goals: [], checkins: [] });
+  const doneThree = [done("a", "2026-12-07"), done("b", "2026-12-08"), done("c", "2026-12-11")];
+  const garage = { id: "garage", status: "todo", area: "personal", plan_date: "2026-12-14", completed_at: null, rollover_count: 1 };
+
+  it("counts a task that rolled out of the week as planned but not done there", () => {
+    const m = week([...doneThree, { ...garage, original_plan_date: "2026-12-10" }]);
+    expect(m.tasks_planned).toBe(4);
+    expect(m.tasks_done).toBe(3);
+    expect(metricsForPrompt(m)).toContain("Tasks done: 3 of 4 planned");
+  });
+
+  it("estimates the first day from rollover_count when original_plan_date isn't there yet", () => {
+    expect(firstPlanDate(garage)).toBe("2026-12-13");
+    expect(week([...doneThree, garage]).tasks_planned).toBe(4);
+    expect(week([...doneThree, { ...garage, original_plan_date: undefined, rollover_count: 0 }]).tasks_planned).toBe(3);
+  });
+
+  it("still counts it once it's done next week, and not if it was dropped", () => {
+    const later = { ...done("garage", "2026-12-15", "personal", "2026-12-15"), original_plan_date: "2026-12-10" };
+    const m = computeMetrics({ weekStart: WS, today: "2026-12-15", tasks: [...doneThree, later], dayPlans: [], goals: [], checkins: [] });
+    expect(m.tasks_planned).toBe(4);
+    expect(m.tasks_done).toBe(3);
+    expect(week([...doneThree, { ...garage, original_plan_date: "2026-12-10", status: "dropped" }]).tasks_planned).toBe(3);
+  });
+
+  it("counts it in the week it's in now as well", () => {
+    const next = computeMetrics({ weekStart: "2026-12-14", today: "2026-12-14", tasks: [{ ...garage, original_plan_date: "2026-12-10" }], dayPlans: [], goals: [], checkins: [] });
+    expect(next.tasks_planned).toBe(1);
   });
 });
 

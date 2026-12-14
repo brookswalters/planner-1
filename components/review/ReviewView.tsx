@@ -39,6 +39,25 @@ export function ReviewView() {
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
 
+  // Tasks planned for the week (now, or first planned for it and since rolled forward) or done in it.
+  const loadWeekTasks = useCallback(
+    async (ws: string, we: string, from: string, to: string) => {
+      const inWeek = `and(plan_date.gte.${ws},plan_date.lte.${we}),and(completed_at.gte."${from}",completed_at.lt."${to}")`;
+      const r = await supabase
+        .from("tasks")
+        .select("id, status, area, plan_date, completed_at, original_plan_date, rollover_count")
+        .or(`${inWeek},and(original_plan_date.gte.${ws},original_plan_date.lte.${we})`);
+      if (!r.error) return r;
+      // Before the original_plan_date SQL update runs: also read tasks that rolled past the week,
+      // and computeMetrics estimates their first day from rollover_count.
+      return supabase
+        .from("tasks")
+        .select("id, status, area, plan_date, completed_at, rollover_count")
+        .or(`${inWeek},and(plan_date.gt.${we},rollover_count.gte.1)`);
+    },
+    [supabase],
+  );
+
   const load = useCallback(
     async (ws: string) => {
       if (!userId) return;
@@ -47,10 +66,7 @@ export function ReviewView() {
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
       const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR] = await Promise.all([
-        supabase
-          .from("tasks")
-          .select("id, status, area, plan_date, completed_at")
-          .or(`and(plan_date.gte.${ws},plan_date.lte.${we}),and(completed_at.gte."${from}",completed_at.lt."${to}")`),
+        loadWeekTasks(ws, we, from, to),
         supabase.from("day_plans").select("plan_date, top3, shutdown_done").gte("plan_date", addDays(ws, -120)).lte("plan_date", we),
         supabase.from("goals").select("id, started_on, money_per_day").eq("archived", false),
         // Kept/slipped only: the review never reads Goals notes.
@@ -72,7 +88,7 @@ export function ReviewView() {
       const missing = [...new Set(dayPlans.filter((d) => d.plan_date >= ws).flatMap((d) => d.top3 ?? []))].filter((id) => !have.has(id));
       if (missing.length) {
         const { data } = await supabase.from("tasks").select("id, status, area, plan_date, completed_at").in("id", missing);
-        tasks.push(...((data ?? []) as ReviewTask[]).map((t) => ({ ...t, plan_date: null })));
+        tasks.push(...((data ?? []) as ReviewTask[]).map((t) => ({ ...t, plan_date: null, original_plan_date: null, rollover_count: 0 })));
       }
       if (n !== seq.current) return;
 
@@ -97,7 +113,7 @@ export function ReviewView() {
       setPlanSaved(next.length ? "saved" : null);
       setError(null);
     },
-    [supabase, userId, today],
+    [supabase, userId, today, loadWeekTasks],
   );
 
   useEffect(() => {

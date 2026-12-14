@@ -20,7 +20,23 @@ export const MetricsSchema = z.object({
 });
 export type ReviewMetrics = z.infer<typeof MetricsSchema>;
 
-export type ReviewTask = { id: string; status: string; area: string; plan_date: string | null; completed_at: string | null };
+export type ReviewTask = {
+  id: string;
+  status: string;
+  area: string;
+  plan_date: string | null;
+  completed_at: string | null;
+  original_plan_date?: string | null; // first day it was planned for; rollover leaves it alone
+  rollover_count?: number | null; // times it slid a day; used to estimate the first day when the column above is missing
+};
+
+/** The day a task was first planned for. Rollover moves plan_date but not original_plan_date; rows read
+ * before that column existed fall back to plan_date minus the days it rolled. */
+export function firstPlanDate(t: ReviewTask): string | null {
+  if (t.original_plan_date) return t.original_plan_date;
+  if (!t.plan_date) return null;
+  return t.rollover_count ? addDays(t.plan_date, -t.rollover_count) : t.plan_date;
+}
 export type ReviewDay = { plan_date: string; top3: string[] | null; shutdown_done: boolean | null };
 export type ReviewGoal = { id: string; started_on: string; money_per_day: number | null; archived?: boolean };
 export type ReviewCheckin = { goal_id: string; day: string; kept: boolean };
@@ -68,7 +84,11 @@ export function computeMetrics(args: {
   const days = weekDates(weekStart).filter((d) => d <= last);
 
   const doneInWeek = tasks.filter((t) => t.status === "done" && t.completed_at && inWeek(ctDateOf(t.completed_at)));
-  const planned = new Set(tasks.filter((t) => t.status !== "dropped" && inWeek(t.plan_date)).map((t) => t.id));
+  // Planned this week: on the plan now, or first planned for this week and since rolled out of it
+  // (so last week's undone tasks still count after rollover moved them into this week).
+  const planned = new Set(
+    tasks.filter((t) => t.status !== "dropped" && (inWeek(t.plan_date) || inWeek(firstPlanDate(t)))).map((t) => t.id),
+  );
   for (const t of doneInWeek) planned.add(t.id);
 
   const weekPlans = dayPlans.filter((d) => inWeek(d.plan_date) && d.plan_date <= last);
