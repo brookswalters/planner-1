@@ -72,3 +72,33 @@ export type DraftTask = {
   due_at: string | null;
   notes: string | null;
 };
+
+export type Profile = {
+  user_id: string;
+  display_name: string | null;
+  home: "today" | "lists" | string;
+  parse_hints: string | null;
+  digest_time: string | null; // "HH:MM:SS"
+};
+
+export type ListSection = {
+  id: string;
+  user_id: string;
+  title: string;
+  color: string;
+  sort: number;
+  created_at: string;
+};
+
+export type ListItem = {
+  id: string;
+  user_id: string;
+  section_id: string;
+  text: string;
+  done: boolean;
+  done_at: string | null;
+  sort: number;
+  remind_at: string | null;
+  notified_at: string | null;
+  created_at: string;
+};

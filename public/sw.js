@@ -1,6 +1,6 @@
 // Life Hub service worker: app-shell caching so the installed app opens fast and offline.
 // Data itself comes from Supabase (cross-origin, never intercepted here).
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL = `lifehub-shell-${VERSION}`;
 const STATIC = `lifehub-static-${VERSION}`;
 // Pages are NOT precached: they depend on being signed in, and caching a redirect to
@@ -94,4 +94,38 @@ self.addEventListener("fetch", (event) => {
         ),
     );
   }
+});
+
+// Push notifications (reminders, morning digest). iOS needs the app on the Home Screen.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "Life Hub", body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Life Hub", {
+      body: data.body || "",
+      tag: data.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if (w.url.startsWith(self.location.origin) && "focus" in w) {
+          return w.focus().then((f) => (f && "navigate" in f ? f.navigate(target) : f));
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
 });

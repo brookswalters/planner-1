@@ -2,23 +2,30 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { IconGoals, IconSettings, IconToday, IconWeek } from "./icons";
+import { useData } from "./DataProvider";
+import { IconGoals, IconList, IconSettings, IconToday, IconWeek } from "./icons";
 
-const NAV = [
-  { href: "/", label: "Today", Icon: IconToday },
+const TODAY = { href: "/today", label: "Today", Icon: IconToday };
+const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
+const REST = [
   { href: "/week", label: "Week", Icon: IconWeek },
   { href: "/goals", label: "Goals", Icon: IconGoals },
   { href: "/settings", label: "Settings", Icon: IconSettings },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const raw = usePathname();
+  const { profile } = useData();
+  const listsHome = profile?.home === "lists";
+  // Home screen goes first; "/" counts as the home tab.
+  const NAV = listsHome ? [LISTS, TODAY, ...REST] : [TODAY, LISTS, ...REST];
+  const path = raw === "/" ? (listsHome ? "/lists" : "/today") : raw;
   return (
     <div className="min-h-dvh pt-safe">
       {/* Top nav: iPad + desktop */}
       <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <span className="mr-4 font-semibold tracking-tight">Life Hub</span>
+          <span className="mr-4 font-semibold tracking-tight">{profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}</span>
           {NAV.map(({ href, label, Icon }) => {
             const active = path === href;
             return (
@@ -39,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Bottom tabs: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV.map(({ href, label, Icon }) => {
             const active = path === href;
             return (

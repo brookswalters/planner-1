@@ -8,16 +8,10 @@ import { prettyDate } from "@/lib/time";
 import type { Goal } from "@/lib/types";
 
 export function GoalsView() {
-  const { goals, checkins, today, checkin, saveGoal, ready } = useData();
+  const { goals, checkins, today, checkin, ready } = useData();
   const [slipFor, setSlipFor] = useState<Goal | null>(null);
   const [cravingFor, setCravingFor] = useState<Goal | null>(null);
   const [editing, setEditing] = useState<Partial<Goal> | null>(null);
-
-  const createStarters = async () => {
-    for (const name of ["No betting", "No weed"]) {
-      await saveGoal({ name, kind: "quit", started_on: today, swaps: DEFAULT_SWAPS });
-    }
-  };
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -30,9 +24,10 @@ export function GoalsView() {
 
       {ready && goals.length === 0 && (
         <div className="card p-6 text-center">
-          <p className="mb-4 text-stone-600 dark:text-stone-400">No goals yet.</p>
-          <button className="btn-primary" onClick={createStarters}>
-            Start “No betting” and “No weed” today
+          <p className="mb-1 text-stone-600 dark:text-stone-400">No goals yet.</p>
+          <p className="mb-4 text-sm text-stone-500">Track a habit you&apos;re quitting or building. Only you can see this page.</p>
+          <button className="btn-primary" onClick={() => setEditing({ name: "", kind: "quit", started_on: today, swaps: DEFAULT_SWAPS })}>
+            Add your first goal
           </button>
         </div>
       )}

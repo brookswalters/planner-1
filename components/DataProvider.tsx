@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, ctToISO, todayCT, weekDates } from "@/lib/time";
-import type { CalEvent, DayPlan, DraftTask, Goal, GoalCheckin, Task } from "@/lib/types";
+import type { CalEvent, DayPlan, DraftTask, Goal, GoalCheckin, Profile, Task } from "@/lib/types";
 
 type WeekDone = Pick<Task, "id" | "area" | "completed_at">;
 type PlannedDay = Pick<DayPlan, "plan_date" | "top3" | "shutdown_done">;
@@ -21,6 +21,8 @@ type Snapshot = {
 type DataCtx = Snapshot & {
   ready: boolean;
   userId: string | null;
+  profile: Profile | null;
+  saveProfile: (patch: Partial<Omit<Profile, "user_id">>) => Promise<string | null>;
   goals: Goal[];
   checkins: GoalCheckin[];
   someday: Task[];
@@ -47,6 +49,7 @@ export function useData() {
 }
 
 const CACHE_KEY = "lifehub:snapshot:v1";
+export const PROFILE_KEY = "lifehub:profile:v1";
 const empty = (today: string): Snapshot => ({
   today,
   tasks: [],
@@ -65,6 +68,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [checkins, setCheckins] = useState<GoalCheckin[]>([]);
   const [someday, setSomeday] = useState<Task[]>([]);
   const [ready, setReady] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const loadSeq = useRef(0);
   const snapRef = useRef(snap);
   useEffect(() => {
@@ -85,7 +89,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
 
       const week = weekDates(today);
-      const [tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR] = await Promise.all([
+      const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR] = await Promise.all([
+        supabase.from("profiles").select("user_id, display_name, home, parse_hints, digest_time").maybeSingle(),
         supabase.from("tasks").select("*").eq("plan_date", today).neq("status", "dropped").order("created_at"),
         supabase.from("day_plans").select("*").eq("plan_date", today).maybeSingle(),
         supabase
@@ -132,6 +137,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return;
       }
       setSnap(next);
+      if (profileR.data) {
+        setProfile(profileR.data as Profile);
+        try {
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(profileR.data));
+        } catch {}
+      }
       setGoals((goalsR.data as Goal[]) ?? []);
       setCheckins((checkR.data as GoalCheckin[]) ?? []);
       setSomeday((somedayR.data as Task[]) ?? []);
@@ -154,6 +165,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           // Paint from the last snapshot before the network answers (client-only storage).
           // eslint-disable-next-line react-hooks/set-state-in-effect
           setSnap(cached.snap);
+          const p = localStorage.getItem(PROFILE_KEY);
+          if (p) setProfile(JSON.parse(p) as Profile);
           setReady(true);
         }
       }
@@ -354,11 +367,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [supabase],
   );
 
+  const saveProfile = useCallback(
+    async (patch: Partial<Omit<Profile, "user_id">>) => {
+      if (!userId) return "Not signed in";
+      setProfile((p) => (p ? { ...p, ...patch } : p));
+      const { data, error } = await supabase
+        .from("profiles")
+        .upsert({ user_id: userId, ...patch }, { onConflict: "user_id" })
+        .select("user_id, display_name, home, parse_hints, digest_time")
+        .single();
+      if (error) return error.message;
+      setProfile(data as Profile);
+      try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
+      } catch {}
+      return null;
+    },
+    [supabase, userId],
+  );
+
   const value = useMemo<DataCtx>(
     () => ({
       ...snap,
       ready,
       userId,
+      profile,
+      saveProfile,
       goals,
       checkins,
       someday,
@@ -375,7 +409,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       checkin,
       saveGoal,
     }),
-    [snap, ready, userId, goals, checkins, someday, refresh, addTasks, updateTask, setDone, deleteTask, pushToTomorrow, moveToSomeday, bringToToday, setTop3, saveDayPlan, checkin, saveGoal],
+    [snap, ready, userId, profile, saveProfile, goals, checkins, someday, refresh, addTasks, updateTask, setDone, deleteTask, pushToTomorrow, moveToSomeday, bringToToday, setTop3, saveDayPlan, checkin, saveGoal],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -18,7 +18,8 @@ export async function POST(req: Request) {
 
   const today = todayCT();
   // Context for de-duplication and scheduling. Goals are never read here.
-  const [tasksRes, eventsRes] = await Promise.all([
+  const [profileRes, tasksRes, eventsRes] = await Promise.all([
+    supabase.from("profiles").select("display_name, parse_hints").maybeSingle(),
     supabase
       .from("tasks")
       .select("title, area, start_at")
@@ -44,6 +45,8 @@ export async function POST(req: Request) {
   try {
     const tasks = await parseBrainDump({
       text: body.data.text,
+      name: profileRes.data?.display_name?.trim() || "the user",
+      hints: profileRes.data?.parse_hints?.trim() || null,
       today,
       nowLocal,
       openTasks: tasksRes.data ?? [],

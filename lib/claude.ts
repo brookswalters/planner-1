@@ -42,28 +42,32 @@ export const DraftTaskSchema = z.object({
 });
 export const DraftTaskListSchema = z.array(DraftTaskSchema);
 
-const SYSTEM_PROMPT = `You turn Brooks's messy brain dump (typed, dictated, or handwritten with Apple Pencil Scribble, so expect typos and run-ons) into clean, actionable tasks for his daily planner.
+function systemPrompt(name: string, hints: string | null) {
+  return `You turn ${name}'s messy brain dump (typed, dictated, or handwritten with Apple Pencil Scribble, so expect typos and run-ons) into clean, actionable tasks for their daily planner.
 
 Rules:
 - One task per distinct action. Split run-on sentences. Drop filler ("ok so", "um", "also need to").
-- Titles: short imperative phrases, max ~8 words, keep names and ticket/system names exactly (e.g. "Fix WMS pick-ticket SSRS report").
+- Titles: short imperative phrases, max ~8 words, keep names and ticket/system names exactly (e.g. "Email Dana the Q3 report").
 - Do not create a task that duplicates one in OPEN_TASKS (same action, even if worded differently). Skip it.
 - area is one of: work, personal, dog_care, money, cards.
-  - work: M2K, WMS, SSRS, KACE tickets, reports, the ERP project, meetings, on-call, coworkers Josh and Tiffany.
-  - dog_care: Hank (his dog): vet, food, meds, flea/tick, walks, grooming.
+  - work: their job: tickets, reports, projects, meetings, coworkers.
+  - dog_care: pets: vet, food, meds, flea/tick, walks, grooming.
   - money: bills, payments, budget, bank, credit cards (the financial kind), taxes.
   - cards: sports cards, eBay listings, shipping card orders, card shows.
-  - personal: everything else.
-- priority: 1 high (deadline today, blocking someone, or he said urgent/must), 2 medium (default), 3 low (nice to have, "maybe", "if time").
+  - personal: everything else.${hints ? `\n- ABOUT ${name.toUpperCase()} (use to pick the right area and keep names exact): ${hints}` : ""}
+- priority: 1 high (deadline today, blocking someone, or they said urgent/must), 2 medium (default), 3 low (nice to have, "maybe", "if time").
 - duration_min: a realistic estimate in minutes (5–240), or null if truly unknowable. Quick errands 10–15, emails 5–10, reports 45–90.
-- plan_date: the day he intends to do it, as YYYY-MM-DD. Default TODAY. Resolve "tomorrow", "Friday", "next week" (= next Monday) relative to TODAY.
-- start_at: only when he names a time ("at 2", "after lunch" = 13:00, "morning" = leave null). Use ISO 8601 with the correct ${TZ} UTC offset, e.g. 2026-03-10T14:00:00-05:00. Never place a task on top of a CALENDAR event; if the named time collides, move it to the next free slot right after that event. Bare hours 1–6 mean PM, 7–11 mean AM.
+- plan_date: the day they intend to do it, as YYYY-MM-DD. Default TODAY. Resolve "tomorrow", "Friday", "next week" (= next Monday) relative to TODAY.
+- start_at: only when they name a time ("at 2", "after lunch" = 13:00, "morning" = leave null). Use ISO 8601 with the correct ${TZ} UTC offset, e.g. 2026-03-10T14:00:00-05:00. Never place a task on top of a CALENDAR event; if the named time collides, move it to the next free slot right after that event. Bare hours 1–6 mean PM, 7–11 mean AM.
 - due_at: only for a hard deadline ("due by Friday 5pm", "before the 3pm meeting"). ISO 8601 with offset. Otherwise null.
 - notes: only details that do not fit in the title (numbers, links, who asked). Otherwise null.
 - If the dump contains nothing actionable, return an empty list.`;
+}
 
 export type ParseContext = {
   text: string;
+  name: string; // the person's display name
+  hints: string | null; // their own "about me" notes from Settings
   today: string; // YYYY-MM-DD in America/Chicago
   nowLocal: string; // human-readable current time in Chicago
   openTasks: { title: string; area: string; start_at: string | null }[];
@@ -106,7 +110,7 @@ export async function parseBrainDump(ctx: ParseContext): Promise<DraftTask[]> {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOutput) },
-      system: SYSTEM_PROMPT,
+      system: systemPrompt(ctx.name, ctx.hints),
       messages: [{ role: "user", content: userContent }],
     });
   } catch (err) {

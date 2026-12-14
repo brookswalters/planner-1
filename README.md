@@ -18,6 +18,17 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
 
 **Someday** is stored as `plan_date = null`; those tasks live on the **Week** page with a "→ Today" button.
 
+## Lists, more people, and notifications
+
+- **More than one person.** Each account is fully private (row-level security). Settings → *You* sets your name, which screen the app opens to (Lists or Today planner), and "About you" notes the brain dump uses. Goals and Lists are never sent to Claude.
+- **Lists** (`/lists`): color-coded sections of simple checklist items, Apple Notes style. Tap an item to cross it out; it fades away (Undo for 5 s, "Show done this week" to restore). *Paste from Notes* turns a copied note into sections (plain lines = headings, bulleted lines = items); pasting again adds only new items. There's also a one-tap weekly template.
+- **Notifications** (web push): reminders on any list item (tap ⋯), plus an optional morning summary. On iPhone/iPad it works only from the Home Screen app (iOS 16.4+): Settings → Notifications → *Turn on*. At most 4 a day. `/api/cron/notify` runs every 5 minutes on Vercel.
+
+### Adding someone
+1. Run `supabase/migrations/20261214000000_profiles_lists_push.sql` in the Supabase SQL editor (safe to re-run).
+2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`) in Vercel, then redeploy. Generate keys with `npx web-push generate-vapid-keys`.
+3. Supabase → Authentication → Users → *Add user* (Auto Confirm). They sign in, add the app to their Home Screen, set their name/home in Settings, and turn on notifications.
+
 ## Setup
 
 ### 1. Supabase
