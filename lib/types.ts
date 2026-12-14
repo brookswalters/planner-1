@@ -18,6 +18,7 @@ export type Task = {
   source: string | null;
   notion_page_id: string | null;
   pencil_page_id?: string | null; // handwritten on the Pencil page
+  money_entry_id?: string | null; // a "Pay ..." task for a Money forecast entry
   completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -42,6 +43,8 @@ export type Goal = {
   why: string | null;
   swaps: string[];
   money_per_day: number | null;
+  /** Money category whose spending this goal watches (e.g. "Sports Betting"), shown on the Goals tile. */
+  money_category?: string | null;
   archived: boolean;
 };
 

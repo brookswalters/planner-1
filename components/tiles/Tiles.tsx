@@ -1,13 +1,43 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { grossSpent, type Txn } from "@/lib/money";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { goalStats } from "@/lib/goals";
 import { ctDateOf, weekDates } from "@/lib/time";
-import type { Task } from "@/lib/types";
+import type { Goal, Task } from "@/lib/types";
+
+// This month's actual spending in each goal's watched Money category (only for goals that set one).
+function useGoalSpend(goals: Goal[], today: string) {
+  const cats = [...new Set(goals.map((g) => g.money_category).filter((c): c is string => !!c))].sort().join("|");
+  const [spend, setSpend] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!cats) return;
+    const ym = today.slice(0, 7);
+    let live = true;
+    supabaseBrowser()
+      .from("transactions")
+      .select("category, amount, posted_on")
+      .in("category", cats.split("|"))
+      .gte("posted_on", `${ym}-01`)
+      .lte("posted_on", `${ym}-31`)
+      .then(({ data }) => {
+        if (!live || !data) return;
+        const txns = data.map((t) => ({ ...t, amount: Number(t.amount) })) as unknown as Txn[];
+        setSpend(Object.fromEntries(cats.split("|").map((c) => [c, grossSpent(txns, c, ym)])));
+      });
+    return () => {
+      live = false;
+    };
+  }, [cats, today]);
+  return spend;
+}
 
 export function GoalsTile() {
   const { goals, checkins, today, ready } = useData();
+  const spend = useGoalSpend(goals, today);
   return (
     <Link href="/goals" className="card block p-4 transition hover:border-stone-300 dark:hover:border-stone-700">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Goals</h2>
@@ -21,6 +51,12 @@ export function GoalsTile() {
               <div className="mt-1 text-sm text-stone-600 dark:text-stone-400">
                 {s.dayCount === 1 ? "day" : "days"} · {g.name}
               </div>
+              {s.savedSoFar !== null && <div className="tnum mt-1 text-xs text-stone-500">${s.savedSoFar.toLocaleString()} not spent</div>}
+              {g.money_category && spend[g.money_category] !== undefined && (
+                <div className="tnum text-xs text-stone-500">
+                  ${Math.round(spend[g.money_category]).toLocaleString()} spent this month
+                </div>
+              )}
               {!s.todayCheckin && <div className="mt-1 text-xs font-medium text-amber-600">Check in today</div>}
             </div>
           );

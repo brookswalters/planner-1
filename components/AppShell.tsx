@@ -3,17 +3,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useData } from "./DataProvider";
-import { IconGoals, IconList, IconMemories, IconMore, IconPaw, IconPeople, IconSettings, IconToday, IconWeek } from "./icons";
+import { MoneyPaidToast } from "./money/MoneyPaidToast";
+import { IconGoals, IconList, IconMemories, IconMoney, IconMore, IconPaw, IconPeople, IconSettings, IconToday, IconWeek } from "./icons";
 
 const TODAY = { href: "/today", label: "Today", Icon: IconToday };
 const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
 const WEEK = { href: "/week", label: "Week", Icon: IconWeek };
 const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 // iPad / desktop top bar has room for everything.
-const WIDE_REST = [WEEK, GOALS, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/people", label: "People", Icon: IconPeople }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
+const WIDE_REST = [WEEK, GOALS, { href: "/money", label: "Money", Icon: IconMoney }, { href: "/memories", label: "Memories", Icon: IconMemories }, { href: "/people", label: "People", Icon: IconPeople }, { href: "/hank", label: "Hank", Icon: IconPaw }, { href: "/settings", label: "Settings", Icon: IconSettings }];
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
-const UNDER_MORE = ["/more", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
+const UNDER_MORE = ["/more", "/money", "/pencil", "/review", "/memories", "/people", "/hank", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const raw = usePathname();
@@ -48,6 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10">{children}</main>
+      <MoneyPaidToast />
 
       {/* Bottom tabs: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">

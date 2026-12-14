@@ -17,7 +17,19 @@ export const MetricsSchema = z.object({
   goal_days_kept: z.number().int().min(0).max(1000),
   money_saved: z.number().min(0).max(1_000_000).nullable(),
   memories: z.number().int().min(0).max(1000).nullable().optional(), // weeks saved before Memories have none
+  // Money (null until Money is set up). Shown on the page only: never put in the prompt.
+  bills_due: z.number().int().min(0).max(1000).nullable().optional(),
+  bills_on_time: z.number().int().min(0).max(1000).nullable().optional(),
+  debt_paid: z.number().min(0).max(10_000_000).nullable().optional(),
 });
+/** The metrics Claude may see: everything except the Money numbers. */
+export function withoutMoney(m: ReviewMetrics): ReviewMetrics {
+  const { bills_due: _a, bills_on_time: _b, debt_paid: _c, ...rest } = m;
+  void _a;
+  void _b;
+  void _c;
+  return rest;
+}
 export type ReviewMetrics = z.infer<typeof MetricsSchema>;
 
 export type ReviewTask = { id: string; status: string; area: string; plan_date: string | null; completed_at: string | null };
@@ -60,6 +72,7 @@ export function computeMetrics(args: {
   goals: ReviewGoal[];
   checkins: ReviewCheckin[];
   memories?: number | null; // memories logged with a date in this week
+  money?: { bills_due: number; bills_on_time: number; debt_paid: number } | null; // null until Money is set up
 }): ReviewMetrics {
   const { weekStart, today, tasks, dayPlans, goals, checkins } = args;
   const weekEnd = addDays(weekStart, 6);
@@ -119,6 +132,9 @@ export function computeMetrics(args: {
     goal_days_kept,
     money_saved: anyMoney ? Math.round(money * 100) / 100 : null,
     memories: args.memories ?? null,
+    bills_due: args.money?.bills_due ?? null,
+    bills_on_time: args.money?.bills_on_time ?? null,
+    debt_paid: args.money?.debt_paid ?? null,
   };
 }
 
@@ -138,7 +154,8 @@ export function cleanPriorities(raw: unknown): Priority[] {
 }
 
 /** The plain-text facts handed to Claude. Numbers only. */
-export function metricsForPrompt(m: ReviewMetrics) {
+export function metricsForPrompt(full: ReviewMetrics) {
+  const m = withoutMoney(full);
   const lines = [
     `Week of ${m.week_start} (${m.days_in} of 7 days so far)`,
     `Tasks done: ${m.tasks_done} of ${m.tasks_planned} planned (${m.work_done} were work)`,

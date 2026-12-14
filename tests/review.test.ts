@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPriorities, computeMetrics, metricsForPrompt, MetricsSchema, planStreak, weekToReview } from "@/lib/review";
+import { cleanPriorities, computeMetrics, metricsForPrompt, MetricsSchema, planStreak, weekToReview, withoutMoney } from "@/lib/review";
 import { ctToISO } from "@/lib/time";
 
 // Week of Mon 2026-12-07 … Sun 2026-12-13.
@@ -85,6 +85,18 @@ describe("computeMetrics", () => {
     expect(text).toContain("Tasks done: 3 of 4");
     expect(text).toContain("Goal days kept: 4 of 5");
     expect(text).not.toMatch(/[a-z]{2,}\s+(betting|drinking)/i);
+  });
+
+  it("keeps Money numbers on the page and out of the prompt", () => {
+    const m = computeMetrics({ ...base, money: { bills_due: 4, bills_on_time: 3, debt_paid: 612.5 } });
+    expect(m.bills_due).toBe(4);
+    expect(m.debt_paid).toBe(612.5);
+    expect(MetricsSchema.safeParse(m).success).toBe(true);
+    const sent = withoutMoney(m);
+    expect(sent).not.toHaveProperty("debt_paid");
+    expect(sent).not.toHaveProperty("bills_due");
+    expect(metricsForPrompt(m)).not.toMatch(/612|bill|debt/i);
+    expect(computeMetrics(base).bills_due).toBeNull();
   });
 });
 

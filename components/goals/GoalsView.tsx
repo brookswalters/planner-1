@@ -190,6 +190,7 @@ function GoalForm({ goal, onClose }: { goal: Partial<Goal>; onClose: () => void 
   const [why, setWhy] = useState(goal.why ?? "");
   const [swaps, setSwaps] = useState((goal.swaps ?? []).join("\n"));
   const [money, setMoney] = useState(goal.money_per_day != null ? String(goal.money_per_day) : "");
+  const [category, setCategory] = useState(goal.money_category ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const save = async (archived = false) => {
@@ -205,6 +206,7 @@ function GoalForm({ goal, onClose }: { goal: Partial<Goal>; onClose: () => void 
       why: why.trim() || null,
       swaps: swaps.split("\n").map((s) => s.trim()).filter(Boolean),
       money_per_day: money ? Number(money) : null,
+      money_category: category.trim() || null,
       archived,
     });
     if (err) setError(err);
@@ -233,6 +235,10 @@ function GoalForm({ goal, onClose }: { goal: Partial<Goal>; onClose: () => void 
         <label className="block text-sm">
           <span className="mb-1 block text-stone-500">Money per day it used to cost (optional)</span>
           <input type="number" inputMode="decimal" min={0} className="input tnum" value={money} onChange={(e) => setMoney(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block text-stone-500">Spending category to watch in Money (optional)</span>
+          <input className="input" placeholder="e.g. Sports Betting" value={category} onChange={(e) => setCategory(e.target.value)} />
         </label>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="btn-primary w-full" onClick={() => save(false)}>

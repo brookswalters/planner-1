@@ -19,5 +19,14 @@ export async function GET(req: Request) {
   const pet = await admin.rpc("pet_due_tasks", { p_today: today });
   // Birthdays and anniversaries coming up (People) become planning tasks.
   const people = await admin.rpc("people_date_tasks", { p_today: today });
-  return NextResponse.json({ today, moved: data, revived: revived.data ?? null, pet_tasks: pet.data ?? null, people_tasks: people.data ?? null });
+  // Bills coming due (not autopay) become Money tasks; Sundays get the money check-in.
+  const money = await admin.rpc("money_tasks", { p_today: today });
+  return NextResponse.json({
+    today,
+    moved: data,
+    revived: revived.data ?? null,
+    pet_tasks: pet.data ?? null,
+    people_tasks: people.data ?? null,
+    money_tasks: money.data ?? null,
+  });
 }

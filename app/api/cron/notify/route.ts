@@ -205,7 +205,26 @@ async function todaySummary(admin: Admin, uid: string, today: string) {
   if (meetings) parts.push(`${meetings} meeting${meetings === 1 ? "" : "s"}`);
   if (count) parts.push(`${count} task${count === 1 ? "" : "s"}`);
   parts.push(top ? `${top} in your Top 3` : "Top 3 not set");
-  return `${parts.join(", ")}. Tap to plan.`;
+  const autopay = await autopaysTomorrow(admin, uid, today);
+  return `${parts.join(", ")}. Tap to plan.${autopay ? ` ${autopay}` : ""}`;
+}
+
+// "Netflix autopays tomorrow, $17": a heads-up the day before an autopay bill hits checking.
+async function autopaysTomorrow(admin: Admin, uid: string, today: string) {
+  const { data } = await admin
+    .from("money_entries")
+    .select("name, amount, money_recurring!inner(autopay)")
+    .eq("user_id", uid)
+    .eq("on_date", addDays(today, 1))
+    .eq("done", false)
+    .eq("settled", false)
+    .lt("amount", 0)
+    .eq("money_recurring.autopay", true);
+  if (!data?.length) return "";
+  const total = data.reduce((s, e) => s + Math.abs(Number(e.amount)), 0);
+  const usd = `$${total.toLocaleString("en-US", { minimumFractionDigits: total % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  const who = data.length === 1 ? data[0].name : data.length === 2 ? `${data[0].name} and ${data[1].name}` : `${data.length} bills`;
+  return `${who} autopay${data.length === 1 ? "s" : ""} tomorrow, ${usd}.`;
 }
 
 async function weekSummary(admin: Admin, uid: string, today: string) {

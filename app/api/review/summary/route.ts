@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ParseError } from "@/lib/claude";
-import { MetricsSchema } from "@/lib/review";
+import { MetricsSchema, withoutMoney } from "@/lib/review";
 import { writeWeeklySummary } from "@/lib/review-summary";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
 
   const { data: profile } = await supabase.from("profiles").select("display_name").maybeSingle();
   try {
-    const out = await writeWeeklySummary(metrics, profile?.display_name || "This person");
+    const out = await writeWeeklySummary(withoutMoney(metrics), profile?.display_name || "This person");
     const { error } = await supabase
       .from("weekly_reviews")
       .upsert({ user_id: userId, week_start: metrics.week_start, metrics, ...out }, { onConflict: "user_id,week_start" });

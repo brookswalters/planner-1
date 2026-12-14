@@ -16,6 +16,7 @@ import {
   type ReviewTask,
 } from "@/lib/review";
 import { addDays, ctToISO } from "@/lib/time";
+import { moneyWeek, money as usd, type Account, type Entry } from "@/lib/money";
 
 type Saved = { week_start: string; metrics: ReviewMetrics; summary: string | null; try_next: string | null };
 
@@ -46,7 +47,7 @@ export function ReviewView() {
       const we = addDays(ws, 6);
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
-      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR] = await Promise.all([
+      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR] = await Promise.all([
         supabase
           .from("tasks")
           .select("id, status, area, plan_date, completed_at")
@@ -59,6 +60,10 @@ export function ReviewView() {
         supabase.from("week_plans").select("priorities").eq("week_start", addDays(ws, 7)).maybeSingle(),
         // Count only (no titles); errors before the Memories SQL update runs, which leaves it blank.
         supabase.from("memories").select("id", { count: "exact", head: true }).gte("happened_on", ws).lte("happened_on", we),
+        // Money: bills due this week and what cleared (owner-only rows; numbers stay on this page).
+        supabase.from("money_settings").select("set_up_at").maybeSingle(),
+        supabase.from("money_entries").select("kind, amount, on_date, done, cleared_on, account_id").or(`and(on_date.gte.${ws},on_date.lte.${we}),and(cleared_on.gte.${ws},cleared_on.lte.${we})`),
+        supabase.from("accounts").select("id, kind"),
       ]);
       if (n !== seq.current) return;
       if (tasksR.error) {
@@ -80,7 +85,7 @@ export function ReviewView() {
       const mine = saved.find((r) => r.week_start === ws);
       // A week freezes once it's been over for a day and has been saved; until then it's counted live.
       const frozen = !!mine && we < addDays(today, -1);
-      const m = frozen ? mine!.metrics : computeMetrics({ weekStart: ws, today, tasks, dayPlans, goals: (goalsR.data ?? []) as ReviewGoal[], checkins: (checkR.data ?? []) as ReviewCheckin[], memories: memR.error ? null : (memR.count ?? 0) });
+      const m = frozen ? mine!.metrics : computeMetrics({ weekStart: ws, today, tasks, dayPlans, goals: (goalsR.data ?? []) as ReviewGoal[], checkins: (checkR.data ?? []) as ReviewCheckin[], memories: memR.error ? null : (memR.count ?? 0), money: msetR.data?.set_up_at ? moneyWeek((entR.data ?? []) as Entry[], (acctR.data ?? []) as Account[], ws) : null });
       if (!frozen && ws <= today) {
         const empty = m.tasks_planned === 0 && m.days_planned === 0 && m.goal_days === 0;
         if (!empty || mine) {
@@ -201,8 +206,20 @@ export function ReviewView() {
           sub={m && !m.goal_days ? "No goals running" : "across your goals"}
         />
         <Stat label="Money not spent" value={m?.money_saved != null ? `$${Math.round(m.money_saved)}` : "–"} sub={m?.money_saved != null ? "from goal days kept" : "Add $/day to a goal"} />
-        <Stat label="Debt paid down" value="–" sub="Comes with Money" muted />
-        <Stat label="Bills on time" value="–" sub="Comes with Money" muted />
+        {m?.debt_paid != null ? (
+          <Link href="/money" className="contents">
+            <Stat label="Debt paid down" value={usd(m.debt_paid)} sub="card and loan payments" />
+          </Link>
+        ) : (
+          <Stat label="Debt paid down" value="–" sub="Set up Money" muted />
+        )}
+        {m?.bills_due != null ? (
+          <Link href="/money" className="contents">
+            <Stat label="Bills on time" value={m.bills_due ? `${m.bills_on_time}/${m.bills_due}` : "–"} sub={m.bills_due ? "paid by their due date" : "No bills due"} />
+          </Link>
+        ) : (
+          <Stat label="Bills on time" value="–" sub="Set up Money" muted />
+        )}
         {m?.memories != null ? (
           <Link href="/memories" className="contents">
             <Stat label="Memories made" value={String(m.memories)} sub={m.memories ? "games, trips, nights out" : "Log one in Memories"} />

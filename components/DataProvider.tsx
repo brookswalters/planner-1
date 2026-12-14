@@ -105,6 +105,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!error) localStorage.setItem(peopleKey, today);
       }
 
+      // Bills coming due become "Pay ..." Money tasks, plus the Sunday check-in (no-op before Money is set up).
+      const moneyKey = `lifehub:money-due:${uid}`;
+      if (localStorage.getItem(moneyKey) !== today) {
+        const { error } = await supabase.rpc("money_tasks", { p_today: today });
+        if (!error) localStorage.setItem(moneyKey, today);
+      }
+
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([
         // Newer columns may not exist until their SQL update runs: fall back to the basics.
@@ -289,8 +296,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const setDone = useCallback(
-    (id: string, done: boolean) =>
-      updateTask(id, done ? { status: "done", completed_at: new Date().toISOString() } : { status: "todo", completed_at: null }),
+    async (id: string, done: boolean) => {
+      await updateTask(id, done ? { status: "done", completed_at: new Date().toISOString() } : { status: "todo", completed_at: null });
+      // A finished "Pay ..." task offers to log the payment (MoneyPaidToast listens).
+      const t = snapRef.current.tasks.find((x) => x.id === id) ?? snapRef.current.slipping.find((x) => x.id === id);
+      if (done && t?.money_entry_id) window.dispatchEvent(new CustomEvent("lifehub:bill-paid", { detail: { entryId: t.money_entry_id } }));
+    },
     [updateTask],
   );
 
