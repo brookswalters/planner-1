@@ -49,6 +49,7 @@ export function useData() {
 }
 
 const CACHE_KEY = "lifehub:snapshot:v1";
+const PROFILE_COLS = "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time";
 export const PROFILE_KEY = "lifehub:profile:v1";
 const empty = (today: string): Snapshot => ({
   today,
@@ -90,7 +91,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR] = await Promise.all([
-        supabase.from("profiles").select("user_id, display_name, home, parse_hints, digest_time").maybeSingle(),
+        supabase.from("profiles").select(PROFILE_COLS).maybeSingle(),
         supabase.from("tasks").select("*").eq("plan_date", today).neq("status", "dropped").order("created_at"),
         supabase.from("day_plans").select("*").eq("plan_date", today).maybeSingle(),
         supabase
@@ -374,7 +375,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase
         .from("profiles")
         .upsert({ user_id: userId, ...patch }, { onConflict: "user_id" })
-        .select("user_id, display_name, home, parse_hints, digest_time")
+        .select(PROFILE_COLS)
         .single();
       if (error) return error.message;
       setProfile(data as Profile);

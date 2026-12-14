@@ -1,9 +1,8 @@
 import "server-only";
 import * as webpush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { clampCap } from "./notify-rules";
 import { todayCT } from "./time";
-
-export const DAILY_PUSH_CAP = 4;
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
@@ -46,14 +45,14 @@ export async function sendToUser(admin: SupabaseClient, userId: string, payload:
 }
 
 /**
- * Reserve one of today's pushes for this person (at most DAILY_PUSH_CAP per Chicago day).
+ * Reserve one of today's pushes for this person (their daily cap, 1–4 per Chicago day).
  * Returns false when today's budget is used up.
  */
 export async function takePushSlot(admin: SupabaseClient, userId: string): Promise<boolean> {
   const today = todayCT();
-  const { data: p } = await admin.from("profiles").select("notif_day, notif_count").eq("user_id", userId).maybeSingle();
+  const { data: p } = await admin.from("profiles").select("notif_day, notif_count, daily_cap").eq("user_id", userId).maybeSingle();
   const count = p?.notif_day === today ? (p.notif_count ?? 0) : 0;
-  if (count >= DAILY_PUSH_CAP) return false;
+  if (count >= clampCap(p?.daily_cap)) return false;
   await admin.from("profiles").upsert({ user_id: userId, notif_day: today, notif_count: count + 1 }, { onConflict: "user_id" });
   return true;
 }

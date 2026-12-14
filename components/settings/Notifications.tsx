@@ -5,6 +5,15 @@ import { useData } from "@/components/DataProvider";
 type State = "loading" | "unsupported" | "needs-install" | "denied" | "off" | "on";
 
 const DIGEST_TIMES = [null, "07:00", "07:30", "08:00", "08:30", "09:00"] as const;
+const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]; // index = weekly_day
+const WEEKLY_TIMES = ["09:00", "10:00", "12:00", "17:00", "19:00"] as const;
+const QUIET = [
+  { label: "Off", start: null, end: null },
+  { label: "9p–7a", start: "21:00", end: "07:00" },
+  { label: "10p–7a", start: "22:00", end: "07:00" },
+  { label: "10p–8a", start: "22:00", end: "08:00" },
+  { label: "11p–8a", start: "23:00", end: "08:00" },
+] as const;
 
 function b64ToBytes(b64: string) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -30,7 +39,7 @@ export async function unsubscribeDevice() {
 }
 
 export function NotificationsCard() {
-  const { profile, saveProfile } = useData();
+  const { profile } = useData();
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -89,7 +98,6 @@ export function NotificationsCard() {
     setMsg(res.ok ? "Sent. It should pop up in a few seconds." : (j.error ?? "Test failed."));
   };
 
-  const digest = profile?.digest_time?.slice(0, 5) ?? null;
 
   return (
     <section className="card p-4">
@@ -124,21 +132,8 @@ export function NotificationsCard() {
               Turn off
             </button>
           </div>
-          <div>
-            <div className="mb-2 text-sm text-stone-500">Morning summary</div>
-            <div className="flex flex-wrap gap-2">
-              {DIGEST_TIMES.map((t) => (
-                <button
-                  key={t ?? "off"}
-                  onClick={() => saveProfile({ digest_time: t })}
-                  className={`tnum min-h-10 rounded-full px-3 text-sm ${digest === t ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
-                >
-                  {t ? fmt(t) : "Off"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="text-xs text-stone-400">Set reminders on any list item (tap ⋯). At most 4 notifications a day.</p>
+          <NotificationPrefs />
+          <p className="text-xs text-stone-400">Set a reminder on any list item: tap ⋯ next to it.</p>
         </div>
       )}
       {msg && <p className="mt-3 text-sm text-stone-600 dark:text-stone-400">{msg}</p>}
@@ -149,4 +144,84 @@ export function NotificationsCard() {
 function fmt(hhmm: string) {
   const [h, m] = hhmm.split(":").map(Number);
   return `${h > 12 ? h - 12 : h}:${String(m).padStart(2, "0")}${h >= 12 ? "p" : "a"}`;
+}
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className={`tnum min-h-10 rounded-full px-3 text-sm ${on ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="border-t border-stone-100 pt-3 dark:border-stone-800">
+      <div className="mb-2 text-sm font-medium">{title}</div>
+      <div className="flex flex-wrap gap-2">{children}</div>
+      {hint && <p className="mt-1.5 text-xs text-stone-400">{hint}</p>}
+    </div>
+  );
+}
+
+function NotificationPrefs() {
+  const { profile, saveProfile } = useData();
+  if (!profile) return null;
+  const hm = (t: string | null) => t?.slice(0, 5) ?? null;
+  const digest = hm(profile.digest_time);
+  const qs = hm(profile.quiet_start);
+  const qe = hm(profile.quiet_end);
+  const cap = profile.daily_cap ?? 4;
+  const remindersOn = profile.reminders_on !== false;
+
+  return (
+    <div className="space-y-3">
+      <Row title="Item reminders" hint="The ones you set on list items.">
+        <Chip on={remindersOn} onClick={() => saveProfile({ reminders_on: true })}>On</Chip>
+        <Chip on={!remindersOn} onClick={() => saveProfile({ reminders_on: false })}>Off</Chip>
+      </Row>
+      <Row title="Morning summary" hint="What's on your lists (or your day), once each morning.">
+        {DIGEST_TIMES.map((t) => (
+          <Chip key={t ?? "off"} on={digest === t} onClick={() => saveProfile({ digest_time: t })}>
+            {t ? fmt(t) : "Off"}
+          </Chip>
+        ))}
+      </Row>
+      <Row title="Weekly planning nudge" hint={profile.weekly_day === null ? "A once-a-week reminder to update your lists, e.g. Sunday morning." : undefined}>
+        <Chip on={profile.weekly_day === null} onClick={() => saveProfile({ weekly_day: null })}>Off</Chip>
+        {[6, 0, 1, 2, 3, 4, 5].map((d) => (
+          <Chip key={d} on={profile.weekly_day === d} onClick={() => saveProfile({ weekly_day: d, weekly_time: profile.weekly_time ?? "10:00" })}>
+            {WEEK_DAYS[d]}
+          </Chip>
+        ))}
+      </Row>
+      {profile.weekly_day !== null && (
+        <div className="-mt-1 flex flex-wrap gap-2">
+          {WEEKLY_TIMES.map((t) => (
+            <Chip key={t} on={(hm(profile.weekly_time) ?? "10:00") === t} onClick={() => saveProfile({ weekly_time: t })}>
+              {fmt(t)}
+            </Chip>
+          ))}
+        </div>
+      )}
+      <Row title="Quiet hours" hint={qs ? "Nothing buzzes then. Reminders that come due wait until quiet hours end." : "No quiet hours."}>
+        {QUIET.map((q) => (
+          <Chip key={q.label} on={qs === q.start && qe === q.end} onClick={() => saveProfile({ quiet_start: q.start, quiet_end: q.end })}>
+            {q.label}
+          </Chip>
+        ))}
+      </Row>
+      <Row title="Daily limit" hint={`At most ${cap} notification${cap === 1 ? "" : "s"} a day. Extra reminders are skipped.`}>
+        {[1, 2, 3, 4].map((n) => (
+          <Chip key={n} on={cap === n} onClick={() => saveProfile({ daily_cap: n })}>
+            {n}
+          </Chip>
+        ))}
+      </Row>
+    </div>
+  );
 }

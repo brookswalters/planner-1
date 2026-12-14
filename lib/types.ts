@@ -79,6 +79,12 @@ export type Profile = {
   home: "today" | "lists" | string;
   parse_hints: string | null;
   digest_time: string | null; // "HH:MM:SS"
+  reminders_on: boolean;
+  quiet_start: string | null; // "HH:MM:SS"
+  quiet_end: string | null;
+  daily_cap: number; // 1–4
+  weekly_day: number | null; // 0 = Mon … 6 = Sun
+  weekly_time: string | null;
 };
 
 export type ListSection = {
