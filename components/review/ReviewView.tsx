@@ -16,6 +16,7 @@ import {
   type ReviewTask,
 } from "@/lib/review";
 import { addDays, ctToISO } from "@/lib/time";
+import { useHydrated } from "@/lib/useHydrated";
 
 type Saved = { week_start: string; metrics: ReviewMetrics; summary: string | null; try_next: string | null };
 
@@ -38,6 +39,8 @@ export function ReviewView() {
   const [busy, setBusy] = useState<"summary" | "plan" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
+  // Week labels depend on the device date; the prerendered HTML was built on another day.
+  const hydrated = useHydrated();
 
   const load = useCallback(
     async (ws: string) => {
@@ -158,7 +161,7 @@ export function ReviewView() {
 
   const m = metrics;
   const isCurrent = week === thisMonday;
-  const nextLabel = nextWeek === thisMonday ? "this week" : nextWeek < thisMonday ? `the week of ${md(nextWeek)}` : "next week";
+  const nextLabel = !hydrated ? "next week" : nextWeek === thisMonday ? "this week" : nextWeek < thisMonday ? `the week of ${md(nextWeek)}` : "next week";
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -169,8 +172,8 @@ export function ReviewView() {
           </Link>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Weekly review</h1>
           <p className="text-stone-500">
-            {range(week)}
-            {isCurrent && " · so far"}
+            {hydrated ? range(week) : "\u00a0"}
+            {hydrated && isCurrent && " · so far"}
           </p>
         </div>
         <div className="flex gap-2">
@@ -180,7 +183,7 @@ export function ReviewView() {
           <button
             className="btn-outline min-h-11 px-3 disabled:opacity-40"
             onClick={() => setWeek(addDays(week, 7))}
-            disabled={week >= thisMonday}
+            disabled={!hydrated || week >= thisMonday}
             aria-label="Next week"
           >
             ›
@@ -247,7 +250,7 @@ export function ReviewView() {
       {/* Plan next week */}
       <section className="card p-4" aria-label="Plan next week">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Plan {nextLabel}</h2>
-        <p className="mb-3 mt-1 text-stone-500">Pick 3 priorities. They show on Today from Monday {md(nextWeek)}.</p>
+        <p className="mb-3 mt-1 text-stone-500">Pick 3 priorities. They show on Today from {hydrated ? `Monday ${md(nextWeek)}` : "Monday"}.</p>
         <div className="space-y-2">
           {plan.map((p, i) => (
             <div key={i} className="flex items-center gap-3">

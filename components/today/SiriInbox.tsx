@@ -16,12 +16,14 @@ export function SiriInbox({ onUse }: { onUse: (text: string) => void }) {
 
   useEffect(() => {
     let ch: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
     // Load once, then follow new captures live.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     supabase.auth.getSession().then(({ data }) => {
       const uid = data.session?.user.id;
-      if (!uid) return;
+      // Unmounted first (e.g. BrainDump moving columns on iPad): don't open a channel nobody removes.
+      if (!uid || cancelled) return;
       ch = supabase
         .channel(`captures-${uid}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "captures", filter: `user_id=eq.${uid}` }, () => load())
@@ -30,6 +32,7 @@ export function SiriInbox({ onUse }: { onUse: (text: string) => void }) {
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
       if (ch) supabase.removeChannel(ch);
     };

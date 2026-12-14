@@ -9,6 +9,7 @@ import { PeopleTile } from "@/components/people/PeopleTile";
 import { WeatherStrip } from "@/components/weather/WeatherStrip";
 import { ctMinutesOf, longDate } from "@/lib/time";
 import type { Task } from "@/lib/types";
+import { useHydrated } from "@/lib/useHydrated";
 import { BrainDump } from "./BrainDump";
 import { FocusMode } from "./FocusMode";
 import { Shutdown } from "./Shutdown";
@@ -37,6 +38,8 @@ export function TodayView() {
   const [shutdown, setShutdown] = useState(false);
   const [evening, setEvening] = useState(false);
   const wide = useMediaQuery("(min-width: 1024px)");
+  // The static HTML was built on another day: show the date only once on the device.
+  const hydrated = useHydrated();
 
   useEffect(() => {
     const check = () => setEvening(ctMinutesOf(new Date()) >= 16 * 60 + 30);
@@ -53,7 +56,7 @@ export function TodayView() {
       <header className="mb-4 flex items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Today</h1>
-          <p className="text-stone-500">{longDate(today)}</p>
+          <p className="text-stone-500">{hydrated ? longDate(today) : "\u00a0"}</p>
         </div>
         <div className="flex gap-2">
           <button className="btn-outline" onClick={() => setFocus(true)} aria-label="Focus mode">

@@ -5,6 +5,7 @@ import { AREA_META } from "@/lib/areas";
 import { goalStats } from "@/lib/goals";
 import { ctDateOf, weekDates } from "@/lib/time";
 import type { Task } from "@/lib/types";
+import { useHydrated } from "@/lib/useHydrated";
 
 export function GoalsTile() {
   const { goals, checkins, today, ready } = useData();
@@ -36,6 +37,7 @@ export { planStreak };
 
 export function WeekTile() {
   const { weekDone, plannedDays, today } = useData();
+  const hydrated = useHydrated(); // no "today" highlight in the prerendered HTML (built on another day)
   const days = weekDates(today);
   const counts = days.map((d) => {
     const done = weekDone.filter((t) => t.completed_at && ctDateOf(t.completed_at) === d);
@@ -65,7 +67,7 @@ export function WeekTile() {
                 <div className={AREA_META.personal.bar} style={{ height: `${(c.other / max) * 100}%` }} />
                 <div className={AREA_META.work.bar} style={{ height: `${(c.work / max) * 100}%` }} />
               </div>
-              <span className={`text-xs ${c.d === today ? "font-bold" : "text-stone-500"}`}>{"MTWTFSS"[i]}</span>
+              <span className={`text-xs ${hydrated && c.d === today ? "font-bold" : "text-stone-500"}`}>{"MTWTFSS"[i]}</span>
             </div>
           );
         })}

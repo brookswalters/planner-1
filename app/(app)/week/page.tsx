@@ -6,10 +6,12 @@ import { TaskSheet } from "@/components/today/TaskSheet";
 import { SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { AREA_META } from "@/lib/areas";
 import { weekdayIndex } from "@/lib/time";
+import { useHydrated } from "@/lib/useHydrated";
 
 export default function WeekPage() {
   const { someday, bringToToday, deleteTask, slipping, today } = useData();
-  const sunday = weekdayIndex(today) === 6;
+  const hydrated = useHydrated(); // the prerendered HTML was built on another day
+  const sunday = hydrated && weekdayIndex(today) === 6;
   const [openId, setOpenId] = useState<string | null>(null);
   const openTask = openId ? (someday.find((t) => t.id === openId) ?? slipping.find((t) => t.id === openId) ?? null) : null;
 
