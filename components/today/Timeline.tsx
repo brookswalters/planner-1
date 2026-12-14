@@ -1,4 +1,5 @@
 "use client";
+import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { useData } from "@/components/DataProvider";
@@ -95,7 +96,10 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
     <section className="card p-3" aria-label="Timeline">
       <div className="mb-2 flex items-baseline justify-between px-1">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Timeline</h2>
-        <span className="text-xs text-stone-400">Tap an empty slot to schedule · drag to move</span>
+        <span className="flex items-center gap-2 text-xs text-stone-400">
+          <span className="hidden sm:inline">Tap an empty slot to schedule · drag to move</span>
+          <ScreenshotImportButton className="rounded-lg px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800" label="📷 Add meetings" />
+        </span>
       </div>
       {allDay.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1 pl-12">

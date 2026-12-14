@@ -30,7 +30,7 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind v4 · Supabase (Postgres,
 - **Apple Notes export** (Lists → Apple Notes): share the open lists or a blank template to Notes; exports paste back in the same way.
 
 ### Phase 2
-- **Calendars** (Settings → Calendars): paste a private ICS link: Outlook on the web → Settings → Calendar → Shared calendars → Publish (work), or Google Calendar → Settings → Integrate calendar → Secret address in iCal format (personal). Events show as grey blocks on the timeline and refresh every 15 minutes (`/api/cron/calendars`) and on app open. Links are stored only for their owner and never shown again.
+- **Calendars** (Settings → Calendars): paste a private ICS link: Outlook on the web → Settings → Calendar → Shared calendars → Publish (work), or Google Calendar → Settings → Integrate calendar → Secret address in iCal format (personal). Events show as grey blocks on the timeline and refresh every 15 minutes (`/api/cron/calendars`) and on app open. Links are stored only for their owner and never shown again. If work blocks publishing, **📷 Add meetings** (on the timeline, or Settings → Calendars) reads an Outlook screenshot with Claude; you review the events before they're saved, and re-uploading a day replaces it.
 - **Reminders** (Settings → Notifications): a heads-up 5–30 minutes before timed tasks / deadlines (moving a task re-arms it), the morning brief ("3 meetings, 5 tasks, Top 3 not set"), and a workday shutdown nudge. Same quiet hours and 4-a-day cap.
 
 ### Adding someone

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Feed = { id: string; calendar: string; label: string | null; last_fetched_at: string | null; last_error: string | null; event_count: number | null };
@@ -74,6 +75,12 @@ export function CalendarsCard() {
         </div>
       )}
 
+      {!adding && (
+        <div className="mt-2">
+          <ScreenshotImportButton className="btn-ghost w-full text-sm" label="📷 Work calendar from a screenshot" />
+        </div>
+      )}
+
       {adding && (
         <div className="space-y-3 rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-950">
           {adding === "work" ? (
@@ -88,7 +95,7 @@ export function CalendarsCard() {
               <li>
                 Copy the <strong>ICS</strong> link and paste it below.
               </li>
-              <li className="text-stone-500">If there&apos;s no Publish option, your work account has it turned off. Tell me and we&apos;ll try another way.</li>
+              <li className="text-stone-500">No Publish option? Your work account has it turned off. Use a screenshot instead (button below the calendars).</li>
             </ol>
           ) : (
             <ol className="list-decimal space-y-1 pl-5 text-stone-700 dark:text-stone-300">

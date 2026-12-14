@@ -81,7 +81,7 @@ export class ParseError extends Error {
 }
 
 let client: Anthropic | null = null;
-function getClient() {
+export function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) throw new ParseError("ANTHROPIC_API_KEY is not set on the server.", 500);
   client ??= new Anthropic(); // reads ANTHROPIC_API_KEY
   return client;
