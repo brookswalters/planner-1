@@ -13,6 +13,13 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-15-someday-hold",
+    date: "2026-12-15",
+    title: "Tidier Someday",
+    items: ["Someday no longer shows a Delete button on every task. Press and hold a task (or swipe it left) to delete it, or tap Edit to show Delete on all of them."],
+    href: "/week",
+  },
+  {
     id: "2026-12-15-ship-delete",
     date: "2026-12-15",
     title: "Fix: deleting a Ship reminder",

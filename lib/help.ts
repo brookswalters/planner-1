@@ -72,6 +72,7 @@ export const HELP: HelpTopic[] = [
     what: "How the week is going, plus Someday: tasks with no day yet.",
     steps: [
       "Someday: tasks you parked. Tap → Today when you're ready for one, or tap a task to open it.",
+      "To delete one, press and hold it (or swipe it left) and Delete shows up. Edit at the top shows Delete on all of them; tap Done to hide it again.",
       "Keeps slipping: tasks that have moved day after day, so you can decide what to do with them.",
       "Calendar and Weekly review are linked at the top. To move a task to another day, use the Calendar.",
     ],
