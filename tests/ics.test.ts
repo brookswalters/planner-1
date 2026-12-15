@@ -51,7 +51,7 @@ DTEND;TZID=Central Standard Time:20261214T140000
 END:VEVENT
 BEGIN:VEVENT
 UID:one-1
-SUMMARY:1:1 with Josh
+SUMMARY:1:1 with Sam
 DTSTART:20261214T200000Z
 DTEND:20261214T203000Z
 END:VEVENT
@@ -66,7 +66,7 @@ describe("parseFeed", () => {
     ]);
   });
   it("keeps one-offs, drops cancelled, handles all-day", () => {
-    expect(ev.find((e) => e.title === "1:1 with Josh")?.start_at).toBe("2026-12-14T20:00:00.000Z");
+    expect(ev.find((e) => e.title === "1:1 with Sam")?.start_at).toBe("2026-12-14T20:00:00.000Z");
     expect(ev.some((e) => e.title === "Cancelled sync")).toBe(false);
     const pto = ev.find((e) => e.title === "PTO")!;
     expect(pto.all_day).toBe(true);

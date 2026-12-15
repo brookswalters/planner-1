@@ -39,6 +39,14 @@ export function TodayView() {
   const [shutdown, setShutdown] = useState(false);
   const [evening, setEvening] = useState(false);
   const wide = useMediaQuery("(min-width: 1024px)");
+  const reflect = (
+    <>
+      <OnThisDayTile />
+      <GoalsTile />
+      <WeekTile />
+      <SlippingTile onOpen={(t) => setOpenId(t.id)} />
+    </>
+  );
 
   useEffect(() => {
     const check = () => setEvening(ctMinutesOf(new Date()) >= 16 * 60 + 30);
@@ -53,11 +61,22 @@ export function TodayView() {
   return (
     <div>
       <header className="mb-4 flex items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Today</h1>
-          <p className="text-stone-500">{longDate(today)}</p>
+          {/* Phones get the short date so it stays on one line beside the buttons. */}
+          <p className="truncate text-stone-500">
+            <span className="sm:hidden">
+              {new Date(today + "T12:00:00Z").toLocaleDateString("en-US", {
+                timeZone: "UTC",
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+            <span className="hidden sm:inline">{longDate(today)}</span>
+          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <button className="btn-outline" onClick={() => setFocus(true)} aria-label="Focus mode">
             <IconFocus width={18} height={18} />
             <span className="hidden sm:inline">Focus</span>
@@ -79,6 +98,8 @@ export function TodayView() {
           <WeekPriorities />
           {!wide && <BrainDump />}
           <Timeline onOpen={open} />
+          {/* Wide screens: the reflective tiles sit under the timeline so the columns stay even. */}
+          {wide && reflect}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           {wide && <BrainDump />}
@@ -88,10 +109,7 @@ export function TodayView() {
           <HankTile />
           <PlayTile />
           <CardsTile />
-          <OnThisDayTile />
-          <GoalsTile />
-          <WeekTile />
-          <SlippingTile onOpen={open} />
+          {!wide && reflect}
         </div>
       </div>
 

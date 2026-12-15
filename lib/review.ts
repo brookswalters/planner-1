@@ -40,7 +40,25 @@ export function withoutMoney(m: ReviewMetrics): ReviewMetrics {
 }
 export type ReviewMetrics = z.infer<typeof MetricsSchema>;
 
-export type ReviewTask = { id: string; status: string; area: string; plan_date: string | null; completed_at: string | null };
+export type ReviewTask = {
+  id: string;
+  status: string;
+  area: string;
+  plan_date: string | null;
+  completed_at: string | null;
+  /** Planned in this week but since rolled (or slid) out of it: still counts as planned. */
+  missed?: boolean;
+};
+
+/** Rollover moves an unfinished task forward one day per run, so a task rolled N times last sat N days back.
+ *  True when that puts its original day inside the week (and it's not finished inside the week). */
+export function rolledOutOf(t: { plan_date: string | null; rollover_count: number | null }, weekStart: string): boolean {
+  if (!t.plan_date || !t.rollover_count) return false;
+  const weekEnd = addDays(weekStart, 6);
+  if (t.plan_date <= weekEnd) return false;
+  const from = addDays(t.plan_date, -t.rollover_count);
+  return from <= weekEnd && from >= addDays(weekStart, -60);
+}
 export type ReviewDay = { plan_date: string; top3: string[] | null; shutdown_done: boolean | null };
 export type ReviewGoal = { id: string; started_on: string; money_per_day: number | null; archived?: boolean };
 export type ReviewCheckin = { goal_id: string; day: string; kept: boolean };
@@ -92,7 +110,7 @@ export function computeMetrics(args: {
   const days = weekDates(weekStart).filter((d) => d <= last);
 
   const doneInWeek = tasks.filter((t) => t.status === "done" && t.completed_at && inWeek(ctDateOf(t.completed_at)));
-  const planned = new Set(tasks.filter((t) => t.status !== "dropped" && inWeek(t.plan_date)).map((t) => t.id));
+  const planned = new Set(tasks.filter((t) => t.status !== "dropped" && (inWeek(t.plan_date) || t.missed)).map((t) => t.id));
   for (const t of doneInWeek) planned.add(t.id);
   const homePlanned = [...planned].filter((id) => tasks.find((t) => t.id === id)?.area === "home").length;
 

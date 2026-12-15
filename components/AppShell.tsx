@@ -38,11 +38,13 @@ const WIDE_REST = [
   { href: "/home", label: "Home", Icon: IconHome, also: ["/house"] },
   { href: "/meals", label: "Meals", Icon: IconMeals },
   { href: "/play", label: "Play", Icon: IconPlay },
-  { href: "/memories", label: "Memories", Icon: IconMemories },
-  { href: "/people", label: "People", Icon: IconPeople },
-  { href: "/pets", label: "Pets", Icon: IconPaw, also: ["/hank"] },
-  { href: "/settings", label: "Settings", Icon: IconSettings },
+  { href: "/memories", label: "Memories", Icon: IconMemories, roomy: true },
+  { href: "/people", label: "People", Icon: IconPeople, roomy: true },
+  { href: "/pets", label: "Pets", Icon: IconPaw, also: ["/hank"], roomy: true },
+  { href: "/settings", label: "Settings", Icon: IconSettings, roomy: true },
 ];
+// Below lg (iPad portrait) the "roomy" links fold into More so the bar fits.
+const ROOMY = WIDE_REST.filter((n) => "roomy" in n).flatMap((n) => [n.href, ...("also" in n ? (n.also ?? []) : [])]);
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
 const UNDER_MORE = [
@@ -84,19 +86,37 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="mr-2 hidden shrink-0 font-semibold tracking-tight lg:inline xl:mr-4">
             {profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}
           </span>
-          {NAV.map(({ href, label, Icon, also }: { href: string; label: string; Icon: typeof IconToday; also?: string[] }) => {
-            const active = [href, ...(also ?? [])].some((h) => path === h || path.startsWith(h + "/"));
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`btn flex-col gap-0 px-2 text-xs xl:flex-row xl:gap-2 xl:px-3 xl:text-base ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
-              >
-                <Icon width={18} height={18} />
-                {label}
-              </Link>
-            );
-          })}
+          {[...NAV, { ...MORE, narrow: true }].map(
+            ({
+              href,
+              label,
+              Icon,
+              also,
+              roomy,
+              narrow,
+            }: {
+              href: string;
+              label: string;
+              Icon: typeof IconToday;
+              also?: string[];
+              roomy?: boolean;
+              narrow?: boolean;
+            }) => {
+              const active = narrow
+                ? ["/more", ...ROOMY].some((h) => path === h || path.startsWith(h + "/"))
+                : [href, ...(also ?? [])].some((h) => path === h || path.startsWith(h + "/"));
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`${roomy ? "max-lg:hidden" : narrow ? "lg:hidden" : ""} btn flex-col gap-0 px-2 text-xs xl:flex-row xl:gap-2 xl:px-3 xl:text-base ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
+                >
+                  <Icon width={18} height={18} />
+                  {label}
+                </Link>
+              );
+            },
+          )}
         </div>
       </nav>
 

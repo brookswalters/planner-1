@@ -1,4 +1,5 @@
 "use client";
+import { todayCT } from "@/lib/time";
 import { useState, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import {
@@ -313,7 +314,7 @@ function AccountForm({ api, account, onClose }: { api: MoneyApi; account: Partia
       name: name.trim(),
       kind,
       balance: Number(balance.replace(/[$,\s]/g, "")) || 0,
-      as_of: new Date().toISOString().slice(0, 10),
+      as_of: todayCT(), // Chicago day, not UTC (after 6pm UTC is already tomorrow)
       due_day: due ? Math.min(31, Math.max(1, parseInt(due) || 1)) : null,
       apr: orNum(apr),
       promo_apr_ends: promo || null,

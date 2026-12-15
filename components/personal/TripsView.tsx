@@ -322,7 +322,7 @@ function Packing({ t, trip, items, progress }: { t: TripsApi; trip: Trip; items:
                 <input type="checkbox" className="h-5 w-5" checked={i.done} onChange={() => toggle(i)} aria-label={i.title} />
                 <span className={`flex-1 ${i.done ? "text-stone-400 line-through" : ""}`}>{i.title}</span>
                 <button
-                  className="text-stone-400 hover:text-red-600"
+                  className="-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-stone-800"
                   aria-label={`Remove ${i.title}`}
                   onClick={async () => {
                     await t.supabase.from("trip_items").delete().eq("id", i.id);
@@ -402,7 +402,7 @@ function Todos({ t, trip, items, progress }: { t: TripsApi; trip: Trip; items: T
               )}
             </span>
             <button
-              className="text-stone-400 hover:text-red-600"
+              className="-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-stone-800"
               aria-label={`Remove ${i.title}`}
               onClick={async () => {
                 await t.supabase.from("trip_items").delete().eq("id", i.id);

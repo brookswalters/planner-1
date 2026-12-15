@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { cleanPriorities, computeMetrics, metricsForPrompt, MetricsSchema, planStreak, weekToReview, withoutMoney } from "@/lib/review";
+import {
+  cleanPriorities,
+  computeMetrics,
+  metricsForPrompt,
+  MetricsSchema,
+  planStreak,
+  rolledOutOf,
+  weekToReview,
+  withoutMoney,
+} from "@/lib/review";
 import { ctToISO } from "@/lib/time";
 
 // Week of Mon 2026-12-07 … Sun 2026-12-13.
@@ -133,5 +142,33 @@ describe("cleanPriorities", () => {
       { text: "a", done: false },
     ]);
     expect(cleanPriorities(null)).toEqual([]);
+  });
+});
+
+describe("rolledOutOf", () => {
+  // Week of Mon Dec 7 – Sun Dec 13.
+  it("counts a task that rolled forward out of the week", () => {
+    expect(rolledOutOf({ plan_date: "2026-12-14", rollover_count: 4 }, "2026-12-07")).toBe(true); // was Dec 10
+    expect(rolledOutOf({ plan_date: "2026-12-14", rollover_count: 1 }, "2026-12-07")).toBe(true); // was Dec 13
+  });
+  it("ignores tasks that started after the week or never rolled", () => {
+    expect(rolledOutOf({ plan_date: "2026-12-16", rollover_count: 1 }, "2026-12-07")).toBe(false); // was Dec 15
+    expect(rolledOutOf({ plan_date: "2026-12-14", rollover_count: 0 }, "2026-12-07")).toBe(false);
+    expect(rolledOutOf({ plan_date: "2026-12-10", rollover_count: 3 }, "2026-12-07")).toBe(false); // still in the week
+  });
+  it("counts missed tasks as planned", () => {
+    const m = computeMetrics({
+      weekStart: "2026-12-07",
+      today: "2026-12-14",
+      tasks: [
+        { id: "a", status: "done", area: "work", plan_date: "2026-12-08", completed_at: "2026-12-08T18:00:00Z" },
+        { id: "b", status: "todo", area: "personal", plan_date: null, completed_at: null, missed: true },
+      ],
+      dayPlans: [],
+      goals: [],
+      checkins: [],
+    });
+    expect(m.tasks_planned).toBe(2);
+    expect(m.tasks_done).toBe(1);
   });
 });

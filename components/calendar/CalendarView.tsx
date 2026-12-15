@@ -182,13 +182,13 @@ export function CalendarView() {
     <div className="mx-auto max-w-6xl space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold tracking-tight md:text-3xl">{monthTitle(month)}</h1>
-        <button className="btn-ghost min-h-11 px-3" onClick={() => go(-1)} aria-label="Previous month">
+        <button className="btn-ghost w-11 px-0 text-xl" onClick={() => go(-1)} aria-label="Previous month">
           ‹
         </button>
         <button className="btn-outline min-h-11 px-3" onClick={jumpToday}>
           Today
         </button>
-        <button className="btn-ghost min-h-11 px-3" onClick={() => go(1)} aria-label="Next month">
+        <button className="btn-ghost w-11 px-0 text-xl" onClick={() => go(1)} aria-label="Next month">
           ›
         </button>
       </div>
@@ -314,7 +314,7 @@ export function CalendarView() {
                   <span className="tnum min-w-9 shrink-0 text-sm text-stone-500">{it.min != null ? formatClock(it.min) : ""}</span>
                   {it.taskId ? (
                     <button
-                      className={`min-w-0 flex-1 basis-32 truncate text-left ${it.done ? "text-stone-400 line-through" : ""}`}
+                      className={`min-h-11 min-w-0 flex-1 basis-32 truncate text-left ${it.done ? "text-stone-400 line-through" : ""}`}
                       onClick={() => fullTask(it.taskId!)}
                     >
                       {it.title}

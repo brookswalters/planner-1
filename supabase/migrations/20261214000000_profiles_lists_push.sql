@@ -37,7 +37,7 @@ select id from auth.users
 on conflict do nothing;
 
 update profiles p set display_name = 'Brooks',
-  parse_hints = 'Work: M2K, WMS, SSRS, KACE tickets, reports, the ERP project, meetings, on-call, coworkers Josh and Tiffany. '
+  parse_hints = 'Work: M2K, WMS, SSRS, KACE tickets, reports, the ERP project, meetings, on-call. '
     || 'Dog care: Hank (vet, food, meds, flea/tick, walks). Money: bills, budget. Cards: sports cards, eBay listings, shipping card orders.'
 where p.user_id = (select id from auth.users order by created_at limit 1)
   and p.display_name is null and p.parse_hints is null;

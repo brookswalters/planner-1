@@ -122,7 +122,7 @@ function Editor({
   return (
     <section className="card space-y-3 p-4" aria-label="Entry">
       <div className="flex items-center gap-1">
-        <button className="btn-ghost px-3" onClick={() => onDay(addDays(day, -1))} aria-label="Day before">
+        <button className="btn-ghost w-11 px-0" onClick={() => onDay(addDays(day, -1))} aria-label="Day before">
           ‹
         </button>
         <h2 className="flex-1 text-center font-semibold">
@@ -130,7 +130,7 @@ function Editor({
             ? `Today · ${longDate(day)}`
             : longDate(day) + (day.slice(0, 4) !== today.slice(0, 4) ? `, ${day.slice(0, 4)}` : "")}
         </h2>
-        <button className="btn-ghost px-3" onClick={() => onDay(addDays(day, 1))} disabled={day >= today} aria-label="Day after">
+        <button className="btn-ghost w-11 px-0" onClick={() => onDay(addDays(day, 1))} disabled={day >= today} aria-label="Day after">
           ›
         </button>
       </div>

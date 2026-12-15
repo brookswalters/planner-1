@@ -98,7 +98,7 @@ export function TodayGames({ d, compact }: { d: DailyApi; compact?: boolean }) {
                 </span>
               ) : (
                 <button
-                  className="shrink-0 rounded-lg px-2 text-sm text-stone-500 underline-offset-2 hover:underline"
+                  className="min-h-11 shrink-0 rounded-lg px-3 text-sm text-stone-500 underline-offset-2 hover:bg-stone-100 hover:underline dark:hover:bg-stone-800"
                   onClick={() => setPaste(g)}
                   aria-label={`Paste ${g.name} result`}
                 >

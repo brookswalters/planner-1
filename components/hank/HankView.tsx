@@ -254,7 +254,7 @@ function Checklist({ h, onError }: Props) {
     <section className="card p-4" aria-label="Daily checklist">
       <div className="mb-2 flex items-baseline justify-between">
         <H2>Today</H2>
-        <button className="btn-ghost min-h-9 px-3 text-sm" onClick={() => setEditing(!editing)}>
+        <button className="btn-ghost px-3 text-sm" onClick={() => setEditing(!editing)}>
           {editing ? "Done" : "Edit"}
         </button>
       </div>
@@ -267,11 +267,16 @@ function Checklist({ h, onError }: Props) {
                 onClick={() => h.toggle(i.id)}
                 aria-pressed={on}
                 aria-label={`${i.label} ${on ? "done" : "not done"}`}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-orange-500 bg-orange-500 text-white" : "border-stone-300 dark:border-stone-600"}`}
+                className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
               >
-                {on && "✓"}
+                <span
+                  aria-hidden
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-orange-500 bg-orange-500 text-white" : "border-stone-300 dark:border-stone-600"}`}
+                >
+                  {on && "✓"}
+                </span>
+                <span className={`min-w-0 flex-1 text-lg ${on ? "text-stone-400 line-through" : ""}`}>{i.label}</span>
               </button>
-              <span className={`flex-1 text-lg ${on ? "text-stone-400 line-through" : ""}`}>{i.label}</span>
               {editing && (
                 <button className="btn-ghost min-h-10 px-3 text-sm text-red-600" onClick={() => remove(i.id)}>
                   Remove

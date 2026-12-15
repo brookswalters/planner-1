@@ -5,7 +5,7 @@ describe("screenshot events", () => {
   it("keeps good events, fixes missing ends, drops junk", () => {
     const out = validateShotEvents([
       { title: " WMS standup ", date: "2026-12-15", start: "09:00", end: "09:15", all_day: false },
-      { title: "1:1 Josh", date: "2026-12-15", start: "14:00", end: null, all_day: false },
+      { title: "1:1 Sam", date: "2026-12-15", start: "14:00", end: null, all_day: false },
       { title: "Backwards", date: "2026-12-15", start: "15:00", end: "14:00", all_day: false },
       { title: "PTO", date: "2026-12-24", start: null, end: null, all_day: true },
       { title: "bad time", date: "2026-12-15", start: "9am", end: null, all_day: false },
@@ -14,7 +14,7 @@ describe("screenshot events", () => {
     ]);
     expect(out).toEqual([
       { title: "WMS standup", date: "2026-12-15", start: "09:00", end: "09:15", all_day: false },
-      { title: "1:1 Josh", date: "2026-12-15", start: "14:00", end: "14:30", all_day: false },
+      { title: "1:1 Sam", date: "2026-12-15", start: "14:00", end: "14:30", all_day: false },
       { title: "Backwards", date: "2026-12-15", start: "15:00", end: "15:30", all_day: false },
       { title: "PTO", date: "2026-12-24", start: null, end: null, all_day: true },
     ]);

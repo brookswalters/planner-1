@@ -259,7 +259,7 @@ function ResumeCard({ w, picking, onPick }: { w: WorkApi; picking: boolean; onPi
             <li key={b.id} className="flex items-start gap-2">
               <span className="flex-1">• {b.text}</span>
               <button
-                className="text-stone-400 hover:text-red-600"
+                className="-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-stone-800"
                 aria-label={`Delete bullet: ${b.text}`}
                 onClick={() => w.deleteBullet(b.id)}
               >

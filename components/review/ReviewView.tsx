@@ -9,6 +9,7 @@ import {
   computeMetrics,
   mondayOf,
   pct,
+  rolledOutOf,
   weekToReview,
   type ReviewCheckin,
   type ReviewDay,
@@ -50,12 +51,21 @@ export function ReviewView() {
       const we = addDays(ws, 6);
       const from = ctToISO(ws, 0);
       const to = ctToISO(addDays(we, 1), 0);
-      const [tasksR, plansR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR, playR, journalR] = await Promise.all([
+      const [tasksR, plansR, rolledR, goalsR, checkR, reviewsR, nextR, memR, msetR, entR, acctR, homeR, playR, journalR] = await Promise.all([
         supabase
           .from("tasks")
           .select("id, status, area, plan_date, completed_at")
           .or(`and(plan_date.gte.${ws},plan_date.lte.${we}),and(completed_at.gte."${from}",completed_at.lt."${to}")`),
         supabase.from("day_plans").select("plan_date, top3, shutdown_done").gte("plan_date", addDays(ws, -120)).lte("plan_date", we),
+        // Unfinished tasks that rolled forward out of the week: they were planned in it and missed.
+        supabase
+          .from("tasks")
+          .select("id, status, area, plan_date, completed_at, rollover_count")
+          .gt("plan_date", we)
+          .gt("rollover_count", 0)
+          .lt("created_at", to)
+          .neq("status", "dropped")
+          .limit(500),
         supabase.from("goals").select("id, started_on, money_per_day").eq("archived", false),
         // Kept/slipped only: the review never reads Goals notes.
         supabase.from("goal_checkins").select("goal_id, day, kept").gte("day", ws).lte("day", we),
@@ -87,13 +97,20 @@ export function ReviewView() {
         return;
       }
       const tasks = (tasksR.data ?? []) as ReviewTask[];
+      const seen = new Set(tasks.map((t) => t.id));
+      for (const t of (rolledR.data ?? []) as (ReviewTask & { rollover_count: number | null })[]) {
+        if (seen.has(t.id) || !rolledOutOf(t, ws)) continue;
+        // Finished after the week still means missed in the week.
+        tasks.push({ id: t.id, status: t.status === "done" ? "todo" : t.status, area: t.area, plan_date: null, completed_at: null, missed: true });
+        seen.add(t.id);
+      }
       const dayPlans = (plansR.data ?? []) as ReviewDay[];
       // Top 3 picks that later slid out of the week still count toward the hit rate.
       const have = new Set(tasks.map((t) => t.id));
       const missing = [...new Set(dayPlans.filter((d) => d.plan_date >= ws).flatMap((d) => d.top3 ?? []))].filter((id) => !have.has(id));
       if (missing.length) {
         const { data } = await supabase.from("tasks").select("id, status, area, plan_date, completed_at").in("id", missing);
-        tasks.push(...((data ?? []) as ReviewTask[]).map((t) => ({ ...t, plan_date: null })));
+        tasks.push(...((data ?? []) as ReviewTask[]).map((t) => ({ ...t, plan_date: null, missed: true })));
       }
       if (n !== seq.current) return;
 
@@ -493,7 +510,7 @@ function Trend({ history, selected, onPick }: { history: Saved[]; selected: stri
                       </span>
                     </div>
                   </div>
-                  <span className={`text-[11px] ${on ? "font-bold" : "text-stone-500"}`}>{md(w.week_start)}</span>
+                  <span className={`text-xs ${on ? "font-bold" : "text-stone-500"}`}>{md(w.week_start)}</span>
                 </button>
               );
             })}
@@ -516,7 +533,7 @@ function Trend({ history, selected, onPick }: { history: Saved[]; selected: stri
             {[...weeks].reverse().map((w) => (
               <tr key={w.week_start} className="border-t border-stone-100 dark:border-stone-800">
                 <td className="py-1.5">
-                  <button className="underline-offset-2 hover:underline" onClick={() => onPick(w.week_start)}>
+                  <button className="min-h-10 underline-offset-2 hover:underline" onClick={() => onPick(w.week_start)}>
                     {md(w.week_start)}
                   </button>
                 </td>
