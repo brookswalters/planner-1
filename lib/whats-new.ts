@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-15-gym-apple",
+    date: "2026-12-15",
+    title: "Gym ⌚ Apple Fitness",
+    items: [
+      "Workouts from your Apple Watch or iPhone can show up in Gym by themselves, with minutes, miles, calories and heart rate.",
+      "If you already logged it, Apple's numbers are added to yours. A strength workout on a routine day checks off that day's Gym task.",
+      "Set it up in Gym → Log → Apple Fitness.",
+    ],
+    href: "/gym",
+  },
+  {
     id: "2026-12-15-gym",
     date: "2026-12-15",
     title: "Gym",

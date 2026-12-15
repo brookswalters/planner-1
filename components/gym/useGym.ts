@@ -10,13 +10,15 @@ type Data = {
   /** False until the Gym SQL update has run. */
   ready: boolean;
   goal: number;
+  /** When Apple Fitness last sent a workout. */
+  appleLast: string | null;
   exercises: Exercise[];
   routines: Routine[];
   workouts: Workout[];
   sets: GymSet[];
   bill: GymBill | null;
 };
-const EMPTY: Data = { loaded: false, ready: true, goal: 3, exercises: [], routines: [], workouts: [], sets: [], bill: null };
+const EMPTY: Data = { loaded: false, ready: true, goal: 3, appleLast: null, exercises: [], routines: [], workouts: [], sets: [], bill: null };
 
 /** Everything on the Gym page. Owner-only; never sent to Claude. Reloads when the planner's tasks change (finishing a Gym task logs the workout). */
 export function useGym({ full = true }: { full?: boolean } = {}) {
@@ -30,10 +32,10 @@ export function useGym({ full = true }: { full?: boolean } = {}) {
     const n = ++seq.current;
     const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
     const [gR, eR, rR, wR, sR, bR] = await Promise.all([
-      supabase.from("gym_settings").select("weekly_goal").maybeSingle(),
+      supabase.from("gym_settings").select("*").maybeSingle(),
       supabase.from("gym_exercises").select("id, name, kind").order("name"),
       supabase.from("gym_routines").select("id, name, weekdays, start_time, exercise_ids, active, sort").order("sort").order("created_at"),
-      supabase.from("gym_workouts").select("id, day, routine_id, kind, title, minutes, distance_mi, feel, notes").gte("day", full ? since : "1900-01-01").order("day", { ascending: false }).order("created_at", { ascending: false }).limit(full ? 1000 : 60),
+      supabase.from("gym_workouts").select("*").gte("day", full ? since : "1900-01-01").order("day", { ascending: false }).order("created_at", { ascending: false }).limit(full ? 1000 : 60),
       full ? supabase.from("gym_sets").select("id, workout_id, exercise_id, sort, reps, weight_lbs").order("sort").limit(20000) : Promise.resolve({ data: [], error: null }),
       // The gym bill, if Money has one (Money is owner-only; this is the same person).
       full ? supabase.from("money_recurring").select("name, amount, share, split_with, category").eq("active", true).eq("kind", "bill") : Promise.resolve({ data: [], error: null }),
@@ -45,6 +47,7 @@ export function useGym({ full = true }: { full?: boolean } = {}) {
       loaded: true,
       ready: true,
       goal: (gR.data as { weekly_goal?: number } | null)?.weekly_goal ?? 3,
+      appleLast: (gR.data as { apple_last_at?: string | null } | null)?.apple_last_at ?? null,
       exercises: (eR.data ?? []) as Exercise[],
       routines: ((rR.data ?? []) as Routine[]).map((r) => ({ ...r, start_time: r.start_time ? r.start_time.slice(0, 5) : null })),
       workouts: ((wR.data ?? []) as Workout[]).map((w) => ({ ...w, distance_mi: w.distance_mi == null ? null : Number(w.distance_mi) })),

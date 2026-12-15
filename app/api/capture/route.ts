@@ -18,10 +18,10 @@ export async function POST(req: Request) {
   const admin = supabaseAdmin();
   const { data: tok } = await admin
     .from("api_tokens")
-    .select("id, user_id")
+    .select("*")
     .eq("token_hash", createHash("sha256").update(token).digest("hex"))
     .maybeSingle();
-  if (!tok) return reply("That token doesn't work anymore. Make a new one in Life Hub → Settings.", 401);
+  if (!tok || tok.scope === "fitness") return reply("That token doesn't work anymore. Make a new one in Life Hub → Settings.", 401);
 
   // Text: JSON {text} (or {input}), form field, or a raw body.
   const raw = await req.text();

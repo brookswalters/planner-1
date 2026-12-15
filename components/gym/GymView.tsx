@@ -20,6 +20,7 @@ import {
   type WorkoutKind,
 } from "@/lib/gym";
 import { formatClock, prettyDate } from "@/lib/time";
+import { AppleFitnessCard } from "./AppleFitnessCard";
 import { useGym, type GymApi } from "./useGym";
 
 type Tab = "log" | "routines" | "progress";
@@ -191,7 +192,14 @@ function LogTab({ g, onError, openId, setOpenId }: { g: GymApi; onError: OnError
                   {workoutKindOf(w.kind).emoji}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{w.title}</span>
+                  <span className="block truncate font-medium">
+                    {w.title}
+                    {w.ext_id ? (
+                      <span className="ml-1 text-xs font-normal text-stone-400" title="From Apple Fitness">
+                        ⌚
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="block truncate text-sm text-stone-500">
                     {prettyDate(w.day, g.today)}
                     {workoutLine(w, g.sets) ? ` · ${workoutLine(w, g.sets)}` : ""}
@@ -212,6 +220,7 @@ function LogTab({ g, onError, openId, setOpenId }: { g: GymApi; onError: OnError
           </button>
         )}
       </section>
+      <AppleFitnessCard g={g} />
     </div>
   );
 }
@@ -220,6 +229,7 @@ function workoutLine(w: Workout, sets: GymSet[]): string {
   const parts: string[] = [];
   if (w.minutes) parts.push(`${w.minutes} min`);
   if (w.distance_mi) parts.push(`${w.distance_mi} mi`);
+  if (w.calories) parts.push(`${w.calories} cal`);
   const mine = sets.filter((s) => s.workout_id === w.id);
   if (mine.length) {
     const ex = new Set(mine.map((s) => s.exercise_id)).size;
@@ -364,6 +374,14 @@ function WorkoutEditor({ g, w, onError, onClose }: { g: GymApi; w: Workout; onEr
         </div>
       </div>
 
+      {w.ext_id && (
+        <p className="text-sm text-stone-500">
+          ⌚ From Apple Fitness
+          {w.start_at ? ` · started ${new Date(w.start_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" })}` : ""}
+          {w.calories ? ` · ${w.calories} cal` : ""}
+          {w.avg_hr ? ` · avg ${w.avg_hr} bpm` : ""}
+        </p>
+      )}
       {(w.kind === "lift" || exIds.length > 0) && (
         <div className="space-y-4">
           {exIds.map((id) => {

@@ -34,6 +34,12 @@ export type Workout = {
   distance_mi: number | null;
   feel: number | null;
   notes: string | null;
+  /** From Apple Fitness (after that SQL update): where it came from, calories and average heart rate. */
+  source?: string;
+  ext_id?: string | null;
+  start_at?: string | null;
+  calories?: number | null;
+  avg_hr?: number | null;
 };
 export type GymSet = { id: string; workout_id: string; exercise_id: string; sort: number; reps: number | null; weight_lbs: number | null };
 

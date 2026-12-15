@@ -215,11 +215,14 @@ export const HELP: HelpTopic[] = [
       "For runs, walks, rides and swims, fill in minutes and miles. Tap a face for how it felt, and add notes.",
       "Checking off a Gym task on Today counts as a workout too. Open it on the Log tab later to add sets.",
       "Progress: pick your goal (days a week), see the last 8 weeks and your streak, and tap an exercise for its progress line.",
+      "Apple Fitness (bottom of Log) → Connect: save the token, then follow the steps to have the Health Auto Export app on your iPhone send each workout here. They show with a ⌚.",
     ],
     tips: [
       "A workout you skip isn't carried over: yesterday's Gym task just disappears.",
       "Membership: add the gym as a bill in Money with “gym” in the name. If you split it, set your share there and Gym shows it plus what each visit costs you this month.",
       "Two workouts on the same day count once toward the weekly goal.",
+      "Already logged it here? An Apple workout of the same type that day adds its minutes, calories and heart rate to yours instead of making a second one. A strength workout on a routine day counts as that routine and checks off its Gym task.",
+      "Apple Fitness has its own token; Turn off stops it right away. Siri quick-add keeps working.",
     ],
   },
   {

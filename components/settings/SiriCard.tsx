@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-function Copy({ value, label }: { value: string; label: string }) {
+export function Copy({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="flex items-center gap-2">
@@ -40,6 +40,7 @@ export function SiriCard() {
     supabaseBrowser()
       .from("api_tokens")
       .select("last_used_at")
+      .or('label.is.null,label.neq."Apple Fitness"')
       .limit(1)
       .then(({ data, error }) => {
         if (error) return setState("none");
