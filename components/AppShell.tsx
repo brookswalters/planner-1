@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
 import {
+  IconCalendar,
   IconGoals,
   IconHome,
   IconMeals,
@@ -29,6 +30,7 @@ const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 // iPad / desktop top bar has room for everything.
 const WIDE_REST = [
   WEEK,
+  { href: "/calendar", label: "Calendar", Icon: IconCalendar },
   GOALS,
   { href: "/work", label: "Work", Icon: IconWork },
   { href: "/journal", label: "Personal", Icon: IconPersonal, also: ["/media", "/trips"] },
@@ -45,6 +47,7 @@ const WIDE_REST = [
 const MORE = { href: "/more", label: "More", Icon: IconMore };
 const UNDER_MORE = [
   "/more",
+  "/calendar",
   "/work",
   "/journal",
   "/media",

@@ -19,6 +19,9 @@ export const IconToday = (p: SVGProps<SVGSVGElement>) => (
 export const IconWeek = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M3 3v18h18" /><path d="M7 16v-4M12 16V8M17 16v-7" /></svg>
 );
+export const IconCalendar = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+);
 export const IconGoals = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M12 21s-7-4.5-7-11a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 6.5-7 11-7 11z" /></svg>
 );

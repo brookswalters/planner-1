@@ -3,6 +3,7 @@ import Link from "next/link";
 export const metadata = { title: "More · Life Hub" };
 
 const LINKS = [
+  { href: "/calendar", emoji: "🗓️", label: "Calendar", sub: "The month: tasks, events, trips, birthdays, bills" },
   { href: "/review", emoji: "📈", label: "Weekly review", sub: "How the week went, and next week's 3" },
   { href: "/work", emoji: "💼", label: "Work", sub: "Wins for your 1:1, on-call runbook, BA project, learning" },
   { href: "/journal", emoji: "📝", label: "Journal", sub: "One line a night, plus on this day in past years" },
@@ -26,9 +27,9 @@ const CARD_VAULT = process.env.NEXT_PUBLIC_CARD_VAULT_URL;
 export default function MorePage() {
   const links = CARD_VAULT
     ? [
-        ...LINKS.slice(0, 2),
+        ...LINKS.slice(0, 3),
         { href: CARD_VAULT, emoji: "🃏", label: "Sports cards", sub: "Opens Card Vault: collection, selling, shipping" },
-        ...LINKS.slice(2),
+        ...LINKS.slice(3),
       ]
     : LINKS;
   return (

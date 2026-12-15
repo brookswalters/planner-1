@@ -17,9 +17,14 @@ export default function WeekPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Week</h1>
-        <Link href="/review" className={sunday ? "btn-primary" : "btn-outline"}>
-          Weekly review
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/calendar" className="btn-outline">
+            Calendar
+          </Link>
+          <Link href="/review" className={sunday ? "btn-primary" : "btn-outline"}>
+            Weekly review
+          </Link>
+        </div>
       </div>
       <WeekTile />
       <SlippingTile onOpen={(t) => setOpenId(t.id)} />
