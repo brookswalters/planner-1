@@ -180,8 +180,8 @@ export function CalendarView() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-bold tracking-tight md:text-3xl">{monthTitle(month)}</h1>
+      <div className="flex items-center gap-1 sm:gap-2">
+        <h1 className="mr-auto min-w-0 truncate text-xl font-bold tracking-tight sm:text-2xl md:text-3xl">{monthTitle(month)}</h1>
         <button className="btn-ghost w-11 px-0 text-xl" onClick={() => go(-1)} aria-label="Previous month">
           ‹
         </button>

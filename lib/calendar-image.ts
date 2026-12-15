@@ -1,4 +1,4 @@
-// Read meetings off a calendar screenshot (Outlook day/week view, etc.) with Claude.
+// Read events off a calendar screenshot (Outlook, Apple Calendar, Google; day/week/list views) with Claude.
 // Server-only. Called only when the person uploads a screenshot.
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
@@ -18,13 +18,15 @@ const ClaudeOut = z.object({ events: z.array(ClaudeEvent) });
 
 export type ShotEvent = { title: string; date: string; start: string | null; end: string | null; all_day: boolean };
 
-const SYSTEM = `You read calendar screenshots (usually Outlook: day, work week, week, or month view; sometimes a phone calendar) and list every event you can see.
+const SYSTEM = `You read calendar screenshots (Outlook, Apple Calendar on iPhone/iPad/Mac, or Google Calendar: day, week, month or list view) and list every event you can see.
 
 Rules:
 - One entry per event block. Use the title exactly as shown (keep names, ticket and system names). If a block shows no title, use "Busy".
-- date: YYYY-MM-DD. Use the dates printed in the column headers. If only weekday names are visible, use the week that contains TODAY (Monday–Sunday). If the year isn't visible, use TODAY's year (or next year if that puts the date more than 2 months in the past).
+- date: YYYY-MM-DD. Use the dates printed in the column headers, the day title (Apple Calendar's day view shows the date above the hours), or the date headings of a list view. If only weekday names are visible, use the week that contains TODAY (Monday–Sunday). If the year isn't visible, use TODAY's year (or next year if that puts the date more than 2 months in the past).
 - start / end: 24-hour "HH:MM" local time (${TZ}). Read them from the time printed in the block, or line the block up against the hour labels on the left. Round to the nearest 5 minutes. If the end isn't readable, assume 30 minutes.
 - all_day: true for banners at the top of a day (all-day events, OOO, holidays); then start and end are null.
+- Apple Calendar list view: each row is one event, with its time (or "all-day") next to it under a date heading.
+- A month view that shows only dots for a day has no readable events for it: skip those days.
 - Skip things that aren't events: the current-time line, "Free" slots, working-hours shading, the mini month calendar, and the sidebar.
 - If the image isn't a calendar, return an empty list.`;
 
@@ -56,16 +58,21 @@ export function validateShotEvents(raw: unknown[]): ShotEvent[] {
   return out.sort((a, b) => (a.date + (a.start ?? "")).localeCompare(b.date + (b.start ?? "")));
 }
 
-/** Event rows for events_cache (work calendar, from a screenshot). */
-export function shotRows(userId: string, events: ShotEvent[]) {
+export type ShotCalendar = "work" | "personal";
+
+/** events_cache id prefix for one person's screenshot events of one calendar on one day ("%" for all days). */
+export const shotPrefix = (userId: string, calendar: ShotCalendar, date: string) => `${calendar === "work" ? "shot" : "shotp"}|${userId}|${date}|`;
+
+/** Event rows for events_cache, from a screenshot of the work or personal calendar. */
+export function shotRows(userId: string, events: ShotEvent[], calendar: ShotCalendar = "work") {
   const toMin = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
   return events.map((e) => {
     const start_at = e.all_day ? ctToISO(e.date, 0) : ctToISO(e.date, toMin(e.start!));
     const end_at = e.all_day ? ctToISO(e.date, 24 * 60) : ctToISO(e.date, toMin(e.end!));
     return {
-      id: `shot|${userId}|${e.date}|${e.start ?? "allday"}|${e.title}`.slice(0, 500),
+      id: `${shotPrefix(userId, calendar, e.date)}${e.start ?? "allday"}|${e.title}`.slice(0, 500),
       user_id: userId,
-      calendar: "work",
+      calendar,
       title: e.title,
       start_at,
       end_at,

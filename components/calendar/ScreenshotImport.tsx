@@ -30,19 +30,31 @@ async function prepare(file: File): Promise<{ data: string; mediaType: "image/jp
 }
 
 
-export function ScreenshotImportButton({ className = "btn-outline", label = "📷 From a screenshot" }: { className?: string; label?: string }) {
+type Cal = "work" | "apple";
+
+export function ScreenshotImportButton({
+  className = "btn-outline",
+  label = "📷 From a screenshot",
+  calendar = "work",
+}: {
+  className?: string;
+  label?: string;
+  /** work: Outlook meetings on the work calendar. apple: Apple Calendar events on the personal calendar. */
+  calendar?: Cal;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className={className} onClick={() => setOpen(true)}>
         {label}
       </button>
-      {open && <ScreenshotSheet onClose={() => setOpen(false)} />}
+      {open && <ScreenshotSheet calendar={calendar} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ScreenshotSheet({ onClose }: { onClose: () => void }) {
+function ScreenshotSheet({ calendar, onClose }: { calendar: Cal; onClose: () => void }) {
+  const apple = calendar === "apple";
   const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<"pick" | "reading" | "review" | "saving" | "done">("pick");
   const [events, setEvents] = useState<Ev[]>([]);
@@ -70,7 +82,7 @@ function ScreenshotSheet({ onClose }: { onClose: () => void }) {
 
   const save = async () => {
     setStage("saving");
-    const res = await fetch("/api/calendar/screenshot", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ events }) });
+    const res = await fetch("/api/calendar/screenshot", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ events, calendar: apple ? "personal" : "work" }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
       setErr(j.error ?? "Couldn't save.");
@@ -85,13 +97,28 @@ function ScreenshotSheet({ onClose }: { onClose: () => void }) {
   const days = [...new Set(events.map((e) => e.date))];
 
   return (
-    <Sheet open onClose={onClose} title="Work calendar from a screenshot" wide>
+    <Sheet open onClose={onClose} title={apple ? "Apple Calendar from a screenshot" : "Work calendar from a screenshot"} wide>
       {(stage === "pick" || stage === "reading") && (
         <div className="space-y-3">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700 dark:text-stone-300">
-            <li>Open Outlook (phone, Teams or computer) in <strong>Day</strong> or <strong>Work week</strong> view.</li>
-            <li>Take a screenshot where the meeting titles are readable.</li>
-            <li>Pick it below. Claude reads the meetings; you check them before anything is saved.</li>
+            {apple ? (
+              <>
+                <li>
+                  Open the Calendar app in <strong>Day</strong> view, or tap the list button (☰) to see days as a list. On iPad or Mac,{" "}
+                  <strong>Week</strong> works too. Month view on iPhone only shows dots, so it won&apos;t work.
+                </li>
+                <li>Take a screenshot where the event names and times are readable. Several days? Do one screenshot at a time.</li>
+                <li>Pick it below. Claude reads the events; you check them before anything is saved.</li>
+              </>
+            ) : (
+              <>
+                <li>
+                  Open Outlook (phone, Teams or computer) in <strong>Day</strong> or <strong>Work week</strong> view.
+                </li>
+                <li>Take a screenshot where the meeting titles are readable.</li>
+                <li>Pick it below. Claude reads the meetings; you check them before anything is saved.</li>
+              </>
+            )}
           </ol>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => {
               const f = e.target.files?.[0];
@@ -101,7 +128,10 @@ function ScreenshotSheet({ onClose }: { onClose: () => void }) {
           <button className="btn-primary w-full" disabled={stage === "reading"} onClick={() => fileRef.current?.click()}>
             {stage === "reading" ? "Reading your calendar…" : "Choose screenshot"}
           </button>
-          <p className="text-xs text-stone-400">The picture is sent to Claude only to read it, and isn&apos;t stored. Uploading the same days again replaces what was there.</p>
+          <p className="text-xs text-stone-400">
+            The picture is sent to Claude only to read it, and isn&apos;t stored. Uploading the same days again replaces what was there
+            {apple ? " (only events from Apple Calendar screenshots)" : ""}.
+          </p>
           {err && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{err}</p>}
         </div>
       )}

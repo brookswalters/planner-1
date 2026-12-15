@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shotRows, validateShotEvents } from "@/lib/calendar-image";
+import { shotPrefix, shotRows, validateShotEvents } from "@/lib/calendar-image";
 
 describe("screenshot events", () => {
   it("keeps good events, fixes missing ends, drops junk", () => {
@@ -26,5 +26,12 @@ describe("screenshot events", () => {
     ]);
     expect(a).toMatchObject({ id: "shot|u1|2026-12-15|09:00|Standup", calendar: "work", start_at: "2026-12-15T15:00:00.000Z", end_at: "2026-12-15T15:15:00.000Z" });
     expect(b).toMatchObject({ all_day: true, start_at: "2026-12-24T06:00:00.000Z", end_at: "2026-12-25T06:00:00.000Z" });
+  });
+  it("keeps Apple Calendar screenshots on the personal calendar, apart from work ones", () => {
+    const [a] = shotRows("u1", [{ title: "Vet: cats", date: "2026-12-16", start: "17:30", end: "18:00", all_day: false }], "personal");
+    expect(a).toMatchObject({ id: "shotp|u1|2026-12-16|17:30|Vet: cats", calendar: "personal" });
+    // Re-uploading one calendar's day must not clear the other's.
+    expect(a.id.startsWith(shotPrefix("u1", "work", "2026-12-16"))).toBe(false);
+    expect(a.id.startsWith(shotPrefix("u1", "personal", "2026-12-16"))).toBe(true);
   });
 });
