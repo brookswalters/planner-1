@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { useData } from "@/components/DataProvider";
 import { IconStar } from "@/components/icons";
@@ -9,24 +9,61 @@ import type { Task } from "@/lib/types";
 import { CheckCircle } from "./TaskRow";
 
 export function Top3({ onOpen }: { onOpen: (t: Task) => void }) {
-  const { tasks, dayPlan, setTop3, setDone } = useData();
+  const { tasks, dayPlan, setTop3, setDone, today } = useData();
   const [picking, setPicking] = useState(false);
   const ids = dayPlan?.top3 ?? [];
   const chosen = ids.map((id) => tasks.find((t) => t.id === id)).filter(Boolean) as Task[];
   const candidates = tasks.filter((t) => t.status !== "done");
   const doneCount = chosen.filter((t) => t.status === "done").length;
+  const allDone = chosen.length > 0 && doneCount === chosen.length;
+
+  // Celebrate the moment the last pick is checked off (seen open earlier this visit), once a day.
+  const seenOpen = useRef(new Set<string>());
+  const [party, setParty] = useState(false);
+  useEffect(() => {
+    for (const t of chosen) if (t.status !== "done") seenOpen.current.add(t.id);
+    if (!allDone || !chosen.some((t) => seenOpen.current.has(t.id))) return;
+    const key = `lifehub:top3-party:${today}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+    navigator.vibrate?.([12, 40, 12]);
+    const on = setTimeout(() => setParty(true), 0);
+    const off = setTimeout(() => setParty(false), 4500);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, [chosen, allDone, today]);
 
   return (
     <section aria-label="Top 3">
       <div className="mb-2 flex items-baseline justify-between px-1">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-          Top 3 {chosen.length > 0 && <span className="tnum normal-case">· {doneCount}/{chosen.length}</span>}
+          Top 3{" "}
+          {chosen.length > 0 && (
+            <span className="tnum normal-case">
+              · {doneCount}/{chosen.length}
+            </span>
+          )}
         </h2>
-        <button className="btn-ghost min-h-9 px-3 text-sm" onClick={() => setPicking(true)}>
+        <button className="btn-ghost px-3 text-sm" onClick={() => setPicking(true)}>
           {chosen.length ? "Change" : "Pick"}
         </button>
       </div>
 
+      {party && (
+        <div
+          className="top3-party card relative mb-2 overflow-hidden border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/40"
+          role="status"
+        >
+          <span aria-hidden className="confetti">
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ "--i": i } as React.CSSProperties} />
+            ))}
+          </span>
+          <p className="relative font-semibold text-amber-900 dark:text-amber-200">🎉 Top 3 done. Today&apos;s a win.</p>
+        </div>
+      )}
       {chosen.length === 0 ? (
         <button
           onClick={() => setPicking(true)}

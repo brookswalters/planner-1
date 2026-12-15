@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MissingTabs } from "@/components/more/MissingTabs";
 
 export const metadata = { title: "More · Life Hub" };
 
@@ -35,6 +36,7 @@ export default function MorePage() {
   return (
     <div className="mx-auto max-w-xl space-y-3">
       <h1 className="text-2xl font-bold tracking-tight">More</h1>
+      <MissingTabs />
       <ul className="card divide-y divide-stone-100 dark:divide-stone-800">
         {links.map((l) => (
           <li key={l.href}>

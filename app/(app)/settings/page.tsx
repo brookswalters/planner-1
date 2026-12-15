@@ -7,6 +7,7 @@ import { SiriCard } from "@/components/settings/SiriCard";
 import { CalendarsCard } from "@/components/settings/CalendarsCard";
 import { WeatherCard } from "@/components/settings/WeatherCard";
 import { NotionCard } from "@/components/settings/NotionCard";
+import { PhoneTabsCard } from "@/components/settings/PhoneTabsCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme, type Theme } from "@/lib/theme";
 
@@ -40,6 +41,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Settings</h1>
 
       <ProfileCard />
+      <PhoneTabsCard />
       <NotificationsCard />
       <CalendarsCard />
       <NotionCard />

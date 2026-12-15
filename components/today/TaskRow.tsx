@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
+import { showUndo } from "@/components/UndoToast";
 import { IconCheck, IconStar } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
 import type { Task } from "@/lib/types";
@@ -9,10 +10,12 @@ const REVEAL = 168; // px of actions behind a swiped row
 
 export function CheckCircle({ done, onToggle, size = "md" }: { done: boolean; onToggle: () => void; size?: "md" | "lg" }) {
   const dim = size === "lg" ? "h-9 w-9" : "h-7 w-7";
+  const [popped, setPopped] = useState(false); // only animate a check the person just made
   return (
     <button
       onClick={(e) => {
         e.stopPropagation();
+        setPopped(!done);
         onToggle();
       }}
       aria-label={done ? "Mark not done" : "Mark done"}
@@ -21,7 +24,7 @@ export function CheckCircle({ done, onToggle, size = "md" }: { done: boolean; on
     >
       <span
         className={`flex ${dim} items-center justify-center rounded-full border-2 transition ${
-          done ? "border-green-600 bg-green-600 text-white" : "border-stone-400 dark:border-stone-500"
+          done ? `${popped ? "check-pop " : ""}border-green-600 bg-green-600 text-white` : "border-stone-400 dark:border-stone-500"
         }`}
       >
         {done && <IconCheck width={16} height={16} strokeWidth={3} />}
@@ -30,24 +33,50 @@ export function CheckCircle({ done, onToggle, size = "md" }: { done: boolean; on
   );
 }
 
-/** A task row: tap circle = done, tap text = edit, swipe left or long-press = actions. */
+/** A task row: tap circle = done, tap text = edit. Swipe right = done, short swipe left = actions,
+ *  long swipe left = tomorrow (both with Undo). Long-press = edit. */
 export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => void }) {
-  const { setDone, pushToTomorrow, deleteTask, moveToSomeday, dayPlan } = useData();
+  const { setDone, pushToTomorrow, deleteTask, moveToSomeday, dayPlan, updateTask, refresh } = useData();
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
   const [tracking, setTracking] = useState(false);
-  const start = useRef<{ x: number; y: number; base: number; horizontal: boolean | null } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const rowRef = useRef<HTMLLIElement>(null);
+  const start = useRef<{ x: number; y: number; base: number; horizontal: boolean | null; w: number } | null>(null);
   const longPress = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fired = useRef(false);
+  const dragged = useRef(false);
+  const buzzed = useRef<"done" | "tomorrow" | null>(null);
 
   const done = task.status === "done";
   const inTop3 = dayPlan?.top3?.includes(task.id);
+  const [w, setW] = useState(360); // row width, measured when a swipe starts
+  const doneAt = Math.max(90, w * 0.3); // swipe right this far = done
+  const tomorrowAt = Math.max(REVEAL + 50, w * 0.6); // swipe left this far = tomorrow
+
+  const finish = async () => {
+    const was = done;
+    await setDone(task.id, !was);
+    showUndo(was ? "Marked not done" : "Done", () => setDone(task.id, was));
+  };
+  const tomorrow = async () => {
+    const prev = { plan_date: task.plan_date, start_at: task.start_at, rollover_count: task.rollover_count };
+    await pushToTomorrow(task.id);
+    showUndo("Moved to tomorrow", async () => {
+      await updateTask(task.id, prev);
+      await refresh();
+    });
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    start.current = { x: e.clientX, y: e.clientY, base: open ? -REVEAL : 0, horizontal: null };
+    const width = rowRef.current?.offsetWidth ?? 360;
+    setW(width);
+    start.current = { x: e.clientX, y: e.clientY, base: open ? -REVEAL : 0, horizontal: null, w: width };
     setTracking(true);
     fired.current = false;
+    dragged.current = false;
+    buzzed.current = null;
     longPress.current = setTimeout(() => {
       fired.current = true;
       start.current = null;
@@ -62,7 +91,13 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => voi
     const my = e.clientY - s.y;
     if (Math.abs(mx) > 6 || Math.abs(my) > 6) clearTimeout(longPress.current);
     if (s.horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s.horizontal = Math.abs(mx) > Math.abs(my);
-    if (s.horizontal) setDx(Math.min(0, Math.max(-REVEAL - 30, s.base + mx)));
+    if (!s.horizontal) return;
+    const next = Math.min(s.w * 0.6, Math.max(-s.w, s.base + mx));
+    setDx(next);
+    // A tick when a release would act, so it's clear before letting go.
+    const zone = next >= Math.max(90, s.w * 0.3) ? "done" : next <= -Math.max(REVEAL + 50, s.w * 0.6) ? "tomorrow" : null;
+    if (zone && buzzed.current !== zone) navigator.vibrate?.(8);
+    buzzed.current = zone;
   };
   const onPointerUp = () => {
     clearTimeout(longPress.current);
@@ -70,23 +105,55 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => voi
     start.current = null;
     setTracking(false);
     if (!s || !s.horizontal) return;
+    dragged.current = true; // swallow the click that follows a drag
+    if (dx >= doneAt) {
+      setDx(0);
+      setOpen(false);
+      void finish();
+      return;
+    }
+    if (dx <= -tomorrowAt) {
+      setLeaving(true);
+      setDx(-w);
+      setTimeout(() => void tomorrow(), 160);
+      return;
+    }
     const shouldOpen = dx < -REVEAL / 2;
     setOpen(shouldOpen);
     setDx(shouldOpen ? -REVEAL : 0);
   };
 
   const meta = AREA_META[task.area];
+  const pastDone = dx >= doneAt;
+  const pastTomorrow = dx <= -tomorrowAt;
   return (
-    <li className="relative overflow-hidden rounded-xl">
-      {/* actions revealed by swipe */}
-      <div className={`absolute inset-y-0 right-0 flex ${dx < 0 ? "" : "invisible"}`} style={{ width: REVEAL }}>
-        <button className="flex-1 bg-amber-500 text-sm font-semibold text-white" onClick={() => pushToTomorrow(task.id)}>
-          Tomorrow
-        </button>
-        <button className="flex-1 bg-red-600 text-sm font-semibold text-white" onClick={() => deleteTask(task.id)}>
-          Delete
-        </button>
-      </div>
+    <li ref={rowRef} className={`relative overflow-hidden rounded-xl ${leaving ? "opacity-0 transition-opacity duration-200" : ""}`}>
+      {/* swipe right: done */}
+      {dx > 0 && (
+        <div
+          aria-hidden
+          className={`absolute inset-0 flex items-center pl-5 text-sm font-semibold text-white transition-colors ${pastDone ? "bg-green-600" : "bg-green-600/60"}`}
+        >
+          <IconCheck width={20} height={20} strokeWidth={3} className={`mr-2 transition-transform ${pastDone ? "scale-125" : ""}`} />
+          {done ? "Not done" : "Done"}
+        </div>
+      )}
+      {/* swipe left: actions, or all the way for tomorrow */}
+      {dx < 0 &&
+        (pastTomorrow ? (
+          <div aria-hidden className="absolute inset-0 flex items-center justify-end bg-amber-500 pr-5 text-sm font-semibold text-white">
+            Tomorrow →
+          </div>
+        ) : (
+          <div className="absolute inset-y-0 right-0 flex" style={{ width: REVEAL }}>
+            <button className="flex-1 bg-amber-500 text-sm font-semibold text-white" onClick={() => void tomorrow()}>
+              Tomorrow
+            </button>
+            <button className="flex-1 bg-red-600 text-sm font-semibold text-white" onClick={() => deleteTask(task.id)}>
+              Delete
+            </button>
+          </div>
+        ))}
 
       <div
         className="relative flex min-h-14 select-none items-center gap-3 bg-white px-3 py-2 transition-transform dark:bg-stone-900"
@@ -95,12 +162,19 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => voi
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onClickCapture={(e) => {
+          if (dragged.current) {
+            dragged.current = false;
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           onOpen(task);
         }}
       >
-        <CheckCircle done={done} onToggle={() => setDone(task.id, !done)} />
+        <CheckCircle done={done} onToggle={() => void finish()} />
         <button
           className="min-w-0 flex-1 text-left"
           onClick={() => {

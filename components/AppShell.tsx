@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
+import { UndoToast } from "./UndoToast";
+import { TAB_EVENT, TAB_KEY, TAB_OPTIONS, phoneTabs, readTabs } from "./phoneTabs";
 import {
   IconCalendar,
   IconGoals,
@@ -75,9 +77,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Home screen goes first; "/" counts as the home tab.
   const homes = listsHome ? [LISTS, TODAY] : [TODAY, LISTS];
   const NAV = [...homes, ...WIDE_REST];
-  const TABS = [...homes, WEEK, GOALS, MORE];
+  // Phone tabs: home first, three the person picked (Settings → Phone tabs), then More.
+  const [saved, setSaved] = useState<string[] | null>(null);
+  useEffect(() => {
+    const load = () => setSaved(readTabs());
+    const t = setTimeout(load, 0);
+    const onStorage = (e: StorageEvent) => e.key === TAB_KEY && load();
+    window.addEventListener(TAB_EVENT, load);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener(TAB_EVENT, load);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+  const byHref = new Map([TODAY, LISTS, ...WIDE_REST].map((n) => [n.href, n]));
+  const picks = phoneTabs(homes[0].href, saved);
+  const TABS = [homes[0], ...picks.map((h) => byHref.get(h)!).filter(Boolean), MORE];
   const path = raw === "/" ? (listsHome ? "/lists" : "/today") : raw;
-  const tabActive = (href: string) => (href === "/more" ? UNDER_MORE.some((h) => path === h || path.startsWith(h + "/")) : path === href);
+  const under = (h: string) => path === h || path.startsWith(h + "/");
+  const tabPaths = (href: string) => [href, ...(TAB_OPTIONS.find((o) => o.href === href)?.also ?? [])];
+  const inTabs = new Set(TABS.flatMap((t) => (t.href === "/more" ? [] : tabPaths(t.href))));
+  const tabActive = (href: string) =>
+    href === "/more"
+      ? UNDER_MORE.filter((h) => !inTabs.has(h)).some(under) ||
+        ["/lists", "/today", "/week", "/goals", "/review"].filter((h) => !inTabs.has(h)).some(under)
+      : tabPaths(href).some(under);
   return (
     <div className="min-h-dvh pt-safe">
       {/* Top nav: iPad + desktop */}
@@ -122,6 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10">{children}</main>
       <MoneyPaidToast />
+      <UndoToast />
 
       {/* Bottom tabs: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">

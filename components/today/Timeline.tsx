@@ -77,6 +77,17 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
   const [drag, setDrag] = useState<{ id: string; startY: number; orig: number; minutes: number; moved: boolean } | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Compact (default): a window of a few hours that opens at "now". Whole day: every hour at once.
+  const [whole, setWhole] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWhole(localStorage.getItem("lifehub:timeline-whole") === "1"), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const toggleWhole = () => {
+    localStorage.setItem("lifehub:timeline-whole", whole ? "0" : "1");
+    setWhole(!whole);
+  };
 
   const pxPerMin = hourPx / 60;
   const height = ((DAY_END - DAY_START) / 60) * hourPx;
@@ -84,6 +95,19 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
   const isToday = today === todayCT();
   const unscheduled = tasks.filter((t) => !t.start_at && t.status !== "done");
   const allDay = events.filter((e) => e.all_day);
+
+  // Open the compact window an hour before now (or before the first thing on the day).
+  const anchor = isToday && now !== null ? now - 60 : (items[0]?.start ?? 8 * 60) - 30;
+  const anchored = useRef(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || whole || anchored.current || (isToday && now === null)) return;
+    anchored.current = true;
+    el.scrollTop = Math.max(0, (Math.min(Math.max(anchor, DAY_START), DAY_END) - DAY_START) * pxPerMin);
+  }, [anchor, whole, isToday, now, pxPerMin]);
+  useEffect(() => {
+    anchored.current = false;
+  }, [whole]);
 
   const onGridClick = (e: React.MouseEvent) => {
     if (e.target !== gridRef.current) return; // only empty space
@@ -98,7 +122,17 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Timeline</h2>
         <span className="flex items-center gap-2 text-xs text-stone-400">
           <span className="hidden sm:inline">Tap an empty slot to schedule · drag to move</span>
-          <ScreenshotImportButton className="rounded-lg px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800" label="📷 Add meetings" />
+          <ScreenshotImportButton
+            className="min-h-10 rounded-lg px-2 text-xs font-medium text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+            label="📷 Add meetings"
+          />
+          <button
+            className="min-h-10 rounded-lg px-2 text-xs font-medium text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+            onClick={toggleWhole}
+            aria-pressed={whole}
+          >
+            {whole ? "Compact" : "Whole day"}
+          </button>
         </span>
       </div>
       {allDay.length > 0 && (
@@ -110,91 +144,106 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
           ))}
         </div>
       )}
-      <div className="relative" style={{ height }}>
-        {/* hour lines */}
-        {Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => {
-          const m = DAY_START + i * 60;
-          return (
-            <div key={m} className="pointer-events-none absolute inset-x-0 flex items-start" style={{ top: y(m) }}>
-              <span className="tnum -mt-2 w-11 pr-2 text-right text-xs text-stone-400">{formatClock(m)}</span>
-              <span className="flex-1 border-t border-stone-200 dark:border-stone-800" />
-            </div>
-          );
-        })}
-
-        <div ref={gridRef} className="absolute inset-y-0 left-12 right-0 cursor-pointer" onClick={onGridClick}>
-          {items.map((it) => {
-            const pos = lanes.get(it.kind + it.id) ?? { lane: 0, lanes: 1 };
-            const dragging = drag?.id === it.id && it.kind === "task";
-            const start = dragging ? drag.minutes : it.start;
-            const dur = it.end - it.start;
-            if (start + dur <= DAY_START || start >= DAY_END) return null;
-            const top = y(start);
-            const h = Math.max(y(start + dur) - top, 26);
-            const short = h < 40;
-            const style = {
-              top,
-              height: h,
-              left: `calc(${(pos.lane / pos.lanes) * 100}% + 2px)`,
-              width: `calc(${100 / pos.lanes}% - 4px)`,
-            };
-            if (it.kind === "event") {
-              return (
-                <div
-                  key={"e" + it.id}
-                  style={style}
-                  className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300`}
-                >
-                  <div className="truncate font-medium">{it.title}</div>
-                  {!short && <div className="tnum text-xs opacity-70">{formatClock(it.start)}–{formatClock(it.end)}</div>}
-                </div>
-              );
-            }
-            const t = it.task;
-            const done = t.status === "done";
+      <div
+        ref={scrollRef}
+        className={whole ? "" : "max-h-[19rem] overflow-y-auto overscroll-contain lg:max-h-[28rem]"}
+        style={
+          whole
+            ? undefined
+            : { maskImage: "linear-gradient(to bottom, transparent 0, black 12px, black calc(100% - 12px), transparent 100%)" }
+        }
+        data-testid="timeline-window"
+      >
+        <div className="relative" style={{ height, marginTop: 8, marginBottom: 8 }}>
+          {/* hour lines */}
+          {Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => {
+            const m = DAY_START + i * 60;
             return (
-              <div
-                key={"t" + it.id}
-                style={{ ...style, touchAction: "none", zIndex: dragging ? 20 : 10 }}
-                className={`absolute select-none overflow-hidden rounded-lg border px-2 text-sm leading-tight shadow-sm ${short ? "flex items-center py-0" : "py-1"} ${AREA_META[t.area].block} ${
-                  done ? "opacity-50" : ""
-                } ${dragging ? "cursor-grabbing ring-2 ring-stone-900 dark:ring-white" : "cursor-grab"}`}
-                onPointerDown={(e) => {
-                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                  setDrag({ id: t.id, startY: e.clientY, orig: it.start, minutes: it.start, moved: false });
-                }}
-                onPointerMove={(e) => {
-                  if (!drag || drag.id !== t.id) return;
-                  const delta = (e.clientY - drag.startY) / pxPerMin;
-                  const minutes = Math.min(Math.max(Math.round((drag.orig + delta) / SNAP) * SNAP, DAY_START), DAY_END - SNAP);
-                  setDrag({ ...drag, minutes, moved: drag.moved || Math.abs(e.clientY - drag.startY) > 6 });
-                }}
-                onPointerUp={() => {
-                  if (!drag || drag.id !== t.id) return;
-                  const d = drag;
-                  setDrag(null);
-                  if (!d.moved) onOpen(t);
-                  else if (d.minutes !== d.orig) updateTask(t.id, { start_at: ctToISO(today, d.minutes) });
-                }}
-                onPointerCancel={() => setDrag(null)}
-              >
-                <div className={`truncate font-semibold ${done ? "line-through" : ""}`}>{t.title}</div>
-                {!short && (
-                  <div className="tnum text-xs opacity-90">
-                    {formatClock(start)}–{formatClock(start + dur)}
-                  </div>
-                )}
+              <div key={m} className="pointer-events-none absolute inset-x-0 flex items-start" style={{ top: y(m) }}>
+                <span className="tnum -mt-2 w-11 pr-2 text-right text-xs text-stone-400">{formatClock(m)}</span>
+                <span className="flex-1 border-t border-stone-200 dark:border-stone-800" />
               </div>
             );
           })}
-        </div>
 
-        {isToday && now !== null && now >= DAY_START && now <= DAY_END && (
-          <div className="pointer-events-none absolute left-10 right-0 z-30 flex items-center" style={{ top: y(now) }}>
-            <span className="-ml-1 h-2.5 w-2.5 rounded-full bg-red-500" />
-            <span className="h-0.5 flex-1 bg-red-500" />
+          <div ref={gridRef} className="absolute inset-y-0 left-12 right-0 cursor-pointer" onClick={onGridClick}>
+            {items.map((it) => {
+              const pos = lanes.get(it.kind + it.id) ?? { lane: 0, lanes: 1 };
+              const dragging = drag?.id === it.id && it.kind === "task";
+              const start = dragging ? drag.minutes : it.start;
+              const dur = it.end - it.start;
+              if (start + dur <= DAY_START || start >= DAY_END) return null;
+              const top = y(start);
+              const h = Math.max(y(start + dur) - top, 26);
+              const short = h < 40;
+              const style = {
+                top,
+                height: h,
+                left: `calc(${(pos.lane / pos.lanes) * 100}% + 2px)`,
+                width: `calc(${100 / pos.lanes}% - 4px)`,
+              };
+              if (it.kind === "event") {
+                return (
+                  <div
+                    key={"e" + it.id}
+                    style={style}
+                    className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300`}
+                  >
+                    <div className="truncate font-medium">{it.title}</div>
+                    {!short && (
+                      <div className="tnum text-xs opacity-70">
+                        {formatClock(it.start)}–{formatClock(it.end)}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              const t = it.task;
+              const done = t.status === "done";
+              return (
+                <div
+                  key={"t" + it.id}
+                  style={{ ...style, touchAction: "none", zIndex: dragging ? 20 : 10 }}
+                  className={`absolute select-none overflow-hidden rounded-lg border px-2 text-sm leading-tight shadow-sm ${short ? "flex items-center py-0" : "py-1"} ${AREA_META[t.area].block} ${
+                    done ? "opacity-50" : ""
+                  } ${dragging ? "cursor-grabbing ring-2 ring-stone-900 dark:ring-white" : "cursor-grab"}`}
+                  onPointerDown={(e) => {
+                    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                    setDrag({ id: t.id, startY: e.clientY, orig: it.start, minutes: it.start, moved: false });
+                  }}
+                  onPointerMove={(e) => {
+                    if (!drag || drag.id !== t.id) return;
+                    const delta = (e.clientY - drag.startY) / pxPerMin;
+                    const minutes = Math.min(Math.max(Math.round((drag.orig + delta) / SNAP) * SNAP, DAY_START), DAY_END - SNAP);
+                    setDrag({ ...drag, minutes, moved: drag.moved || Math.abs(e.clientY - drag.startY) > 6 });
+                  }}
+                  onPointerUp={() => {
+                    if (!drag || drag.id !== t.id) return;
+                    const d = drag;
+                    setDrag(null);
+                    if (!d.moved) onOpen(t);
+                    else if (d.minutes !== d.orig) updateTask(t.id, { start_at: ctToISO(today, d.minutes) });
+                  }}
+                  onPointerCancel={() => setDrag(null)}
+                >
+                  <div className={`truncate font-semibold ${done ? "line-through" : ""}`}>{t.title}</div>
+                  {!short && (
+                    <div className="tnum text-xs opacity-90">
+                      {formatClock(start)}–{formatClock(start + dur)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
+
+          {isToday && now !== null && now >= DAY_START && now <= DAY_END && (
+            <div className="pointer-events-none absolute left-10 right-0 z-30 flex items-center" style={{ top: y(now) }}>
+              <span className="-ml-1 h-2.5 w-2.5 rounded-full bg-red-500" />
+              <span className="h-0.5 flex-1 bg-red-500" />
+            </div>
+          )}
+        </div>
       </div>
 
       <Sheet open={slot !== null} onClose={() => setSlot(null)} title={slot !== null ? `Schedule at ${formatClock(slot)}` : ""}>
