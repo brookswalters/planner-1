@@ -9,8 +9,8 @@ export async function parseContext(supabase: SupabaseClient): Promise<Omit<Parse
   const today = todayCT();
   const [profileRes, tasksRes, eventsRes] = await Promise.all([
     supabase.from("profiles").select("display_name, parse_hints").maybeSingle(),
-    // Money tasks ("Pay Rent ($900)") stay out: Money data is never sent to Claude.
-    supabase.from("tasks").select("title, area, start_at").eq("plan_date", today).neq("area", "money").in("status", ["todo", "doing"]).limit(100),
+    // Money tasks ("Pay Rent ($900)") and Health tasks stay out: that data is never sent to Claude.
+    supabase.from("tasks").select("title, area, start_at").eq("plan_date", today).not("area", "in", "(money,health)").in("status", ["todo", "doing"]).limit(100),
     supabase
       .from("events_cache")
       .select("title, start_at, end_at, all_day")

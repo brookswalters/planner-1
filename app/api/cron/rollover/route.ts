@@ -33,6 +33,8 @@ export async function GET(req: Request) {
   const trips = await admin.rpc("trip_tasks", { p_today: today });
   // House-hunting checklist steps with a date that came due become Personal tasks.
   const house = await admin.rpc("house_tasks", { p_today: today });
+  // Health: med doses, refills and checkups that came due become Health tasks.
+  const health = await admin.rpc("health_due_tasks", { p_today: today });
   // New Letterboxd diary entries (public RSS) for everyone who added a username.
   let films = 0;
   const { data: lb } = await admin.from("media_settings").select("user_id, letterboxd_user").not("letterboxd_user", "is", null);
@@ -72,6 +74,7 @@ export async function GET(req: Request) {
     learning_tasks: learning.data ?? null,
     trip_tasks: trips.data ?? null,
     house_tasks: house.data ?? null,
+    health_tasks: health.data ?? null,
     letterboxd_films: films,
   });
 }

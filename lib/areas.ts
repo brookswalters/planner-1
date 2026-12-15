@@ -1,6 +1,6 @@
 import type { Area } from "./types";
 
-// Work blue, Personal green, Pet care orange, Money teal, Cards purple, Home rose, Meals amber.
+// Work blue, Personal green, Pet care orange, Money teal, Cards purple, Home rose, Meals amber, Health sky.
 // Full class strings so Tailwind can see them.
 export const AREA_META: Record<Area, { label: string; dot: string; block: string; chip: string; bar: string }> = {
   work: {
@@ -51,5 +51,12 @@ export const AREA_META: Record<Area, { label: string; dot: string; block: string
     block: "bg-amber-700 text-white border-amber-800",
     chip: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
     bar: "bg-amber-500",
+  },
+  health: {
+    label: "Health",
+    dot: "bg-sky-600",
+    block: "bg-sky-700 text-white border-sky-800",
+    chip: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+    bar: "bg-sky-600",
   },
 };

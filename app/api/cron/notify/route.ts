@@ -70,7 +70,7 @@ export async function GET(req: Request) {
   const stale = new Date(now.getTime() - 15 * 60_000).toISOString(); // don't remind about the past
   const { data: timed } = await admin
     .from("tasks")
-    .select("id, user_id, title, start_at, due_at")
+    .select("id, user_id, title, area, start_at, due_at")
     .in("user_id", people)
     .in("status", ["todo", "doing"])
     .is("reminded_at", null)
@@ -83,7 +83,9 @@ export async function GET(req: Request) {
     const when = t.start_at ?? t.due_at;
     const at = new Date(when).getTime();
     if (at - lead * 60_000 > now.getTime()) continue; // not yet
-    const line = t.start_at ? `${formatTimeOf(t.start_at)}: ${t.title}` : `Due ${formatTimeOf(t.due_at)}: ${t.title}`;
+    // Health task titles stay off the lock screen.
+    const title = t.area === "health" ? "Health appointment" : t.title;
+    const line = t.start_at ? `${formatTimeOf(t.start_at)}: ${title}` : `Due ${formatTimeOf(t.due_at)}: ${title}`;
     dueTasks.set(t.user_id, [...(dueTasks.get(t.user_id) ?? []), { id: t.id, line, at }]);
   }
   for (const [uid, list] of dueTasks) {

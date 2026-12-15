@@ -61,6 +61,9 @@ export const IconMemories = (p: SVGProps<SVGSVGElement>) => (
 export const IconPaw = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="6" cy="10" r="1.8" /><circle cx="10" cy="6" r="1.8" /><circle cx="14" cy="6" r="1.8" /><circle cx="18" cy="10" r="1.8" /><path d="M8 17c0-2.8 1.8-5 4-5s4 2.2 4 5c0 1.7-1.3 3-3 3h-2c-1.7 0-3-1.3-3-3z" /></svg>
 );
+export const IconHealth = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z" /><path d="M9 12.5h1.8l1-2 1.5 4 1-2H16" /></svg>
+);
 export const IconMoney = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9.5v5M18 9.5v5" /></svg>
 );

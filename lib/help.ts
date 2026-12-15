@@ -186,6 +186,22 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "health",
+    title: "Health",
+    emoji: "🩺",
+    paths: ["/health"],
+    what: "Your doctors and appointments, meds and vitamins, a log of how you feel, and a medical info card. Private to you and never sent to Claude.",
+    steps: [
+      "Doctors & visits → + Add doctor: name, kind, phone, patient portal, and how often you need a checkup (dentist every 6 months, doctor every year).",
+      "+ Add visit: pick the doctor, date and time. Upcoming visits go on Today as a Health task with a reminder. After a visit, write what the doctor said in its notes.",
+      "When a checkup is due and nothing is booked, “Book a checkup” shows up on Today (at most once a month).",
+      "Meds → + Add: name, dose and how often. When a dose is due it shows on Today; check it off there or tap Took it here. Add doses left to get a refill reminder.",
+      "Log: pick Symptom, Sick, Injury, How I feel or Numbers, write a line and save. Anything still going stays at the top until you tap It's gone, so you can tell a doctor how long it's been.",
+      "Info card: allergies, conditions, blood type, insurance and emergency contacts. Copy as text pastes it into a form.",
+    ],
+    tips: ["Reminders on your lock screen just say “Health appointment”, not what it's for.", "Health tasks are left out of what the brain dump sends to Claude."],
+  },
+  {
     id: "personal",
     title: "Journal, Watch & read, Trips",
     emoji: "📝",

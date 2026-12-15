@@ -13,6 +13,19 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-15-health",
+    date: "2026-12-15",
+    title: "Health",
+    items: [
+      "Doctors & visits: appointments go on Today with a reminder, and “Book a checkup” shows up when one is due.",
+      "Meds & vitamins: doses on Today, Took it, and a refill reminder when you're running low.",
+      "Log: symptoms, sick days, injuries, mood and numbers like weight or blood pressure, with how long things lasted.",
+      "Info card: allergies, conditions, insurance and emergency contacts in one place.",
+      "Private to you and never sent to Claude.",
+    ],
+    href: "/health",
+  },
+  {
     id: "2026-12-15-help",
     date: "2026-12-15",
     title: "Help, What's new, and the Fridge tab",

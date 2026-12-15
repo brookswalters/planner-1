@@ -140,6 +140,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("trip_tasks", { p_today: today });
         if (!error) localStorage.setItem(tripKey, today);
       }
+      // Health: doses, refills and checkups that came due (no-op before that SQL update runs).
+      const healthKey = `lifehub:health-due:${uid}`;
+      if (localStorage.getItem(healthKey) !== today) {
+        const { error } = await supabase.rpc("health_due_tasks", { p_today: today });
+        if (!error) localStorage.setItem(healthKey, today);
+      }
       // House-hunting checklist steps with a date that came due become Personal tasks.
       const houseKey = `lifehub:house-due:${uid}`;
       if (localStorage.getItem(houseKey) !== today) {

@@ -11,6 +11,7 @@ import { TAB_EVENT, TAB_KEY, TAB_OPTIONS, phoneTabs, readTabs } from "./phoneTab
 import {
   IconCalendar,
   IconGoals,
+  IconHealth,
   IconHome,
   IconMeals,
   IconList,
@@ -45,6 +46,7 @@ const WIDE_REST = [
   { href: "/memories", label: "Memories", Icon: IconMemories, roomy: true },
   { href: "/people", label: "People", Icon: IconPeople, roomy: true },
   { href: "/pets", label: "Pets", Icon: IconPaw, also: ["/hank"], roomy: true },
+  { href: "/health", label: "Health", Icon: IconHealth, roomy: true },
   { href: "/settings", label: "Settings", Icon: IconSettings, roomy: true },
 ];
 // Below lg (iPad portrait) the "roomy" links fold into More so the bar fits.
@@ -69,6 +71,7 @@ const UNDER_MORE = [
   "/people",
   "/hank",
   "/pets",
+  "/health",
   "/settings",
   "/help",
   "/whats-new",
@@ -112,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Top nav: iPad + desktop */}
       <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <span className="mr-2 hidden shrink-0 font-semibold tracking-tight lg:inline xl:mr-4">
+          <span className="mr-4 hidden shrink-0 font-semibold tracking-tight xl:inline">
             {profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}
           </span>
           {[...NAV, { ...MORE, narrow: true }].map(
