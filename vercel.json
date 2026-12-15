@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/calendars",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/notion",
+      "schedule": "* * * * *"
     }
   ]
 }

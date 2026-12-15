@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import {
+  fieldsToProps,
+  missingProps,
+  notionWins,
+  pageToFields,
+  patchFromNotion,
+  pushAction,
+  sameFields,
+  taskFromNotion,
+  taskToFields,
+  type NotionPage,
+  type SyncTask,
+} from "@/lib/notion";
+
+const task = (p: Partial<SyncTask> = {}): SyncTask => ({
+  id: "t1",
+  title: "Write BRD",
+  notes: null,
+  area: "work",
+  status: "todo",
+  priority: 2,
+  plan_date: "2026-12-15",
+  due_at: null,
+  notion_page_id: "pg1",
+  updated_at: "2026-12-15T15:00:00.000Z",
+  notion_synced_at: "2026-12-15T15:00:00.000Z",
+  ...p,
+});
+
+const rt = (s: string) => (s ? [{ plain_text: s }] : []);
+const page = (
+  p: {
+    title?: string;
+    status?: string;
+    priority?: string | null;
+    due?: string | null;
+    notes?: string;
+    someday?: boolean;
+    area?: string;
+    edited?: string;
+  } = {},
+): NotionPage => ({
+  id: "pg1",
+  last_edited_time: p.edited ?? "2026-12-15T16:00:00.000Z",
+  in_trash: false,
+  properties: {
+    Name: { type: "title", title: rt(p.title ?? "Write BRD") },
+    Area: { type: "select", select: { name: p.area ?? "Work" } },
+    Status: { type: "status", status: { name: p.status ?? "To Do" } },
+    Priority: { type: "status", status: p.priority === null ? null : { name: p.priority ?? "Medium" } },
+    Due: { type: "date", date: p.due === null ? null : { start: p.due ?? "2026-12-15", end: null } },
+    Description: { type: "rich_text", rich_text: rt(p.notes ?? "") },
+    "Smart List": { type: "select", select: p.someday ? { name: "Someday" } : null },
+  },
+});
+
+describe("notion mapping", () => {
+  it("maps a task out", () => {
+    expect(taskToFields(task({ priority: 1, status: "doing", notes: " ask Ken " }))).toEqual({
+      title: "Write BRD",
+      status: "Doing",
+      priority: "High",
+      due: "2026-12-15",
+      notes: "ask Ken",
+      someday: false,
+    });
+    expect(taskToFields(task({ due_at: "2026-12-18T23:00:00+00:00" })).due).toBe("2026-12-18T23:00:00.000Z");
+    expect(taskToFields(task({ plan_date: null })).someday).toBe(true);
+  });
+
+  it("builds properties, skipping fields the database lacks", () => {
+    const props = fieldsToProps(taskToFields(task({ notes: "x".repeat(4500) }))) as Record<string, { rich_text?: unknown[] }>;
+    expect(props.Area).toEqual({ select: { name: "Work" } });
+    expect(props.Due).toEqual({ date: { start: "2026-12-15" } });
+    expect(props.Description.rich_text).toHaveLength(3);
+    const bare = fieldsToProps(taskToFields(task({ plan_date: null })), new Set());
+    expect(Object.keys(bare).sort()).toEqual(["Area", "Due", "Name", "Status"]);
+    expect(bare.Due).toEqual({ date: null });
+  });
+
+  it("reads a page back to the same fields (no echo)", () => {
+    const t = task({ priority: 1, notes: "ask Ken" });
+    expect(sameFields(taskToFields(t), pageToFields(page({ priority: "High", notes: "ask Ken" })))).toBe(true);
+    const timed = task({ due_at: "2026-12-18T23:00:00.000Z" });
+    expect(sameFields(taskToFields(timed), pageToFields(page({ due: "2026-12-18T17:00:00.000-06:00" })))).toBe(true);
+  });
+
+  it("patches only what changed in Notion", () => {
+    const now = "2026-12-15T16:00:00.000Z";
+    expect(patchFromNotion(task(), pageToFields(page({ title: "Write BRD v2", status: "Done" })), now)).toEqual({
+      title: "Write BRD v2",
+      status: "done",
+      completed_at: now,
+    });
+    expect(patchFromNotion(task(), pageToFields(page({ due: "2026-12-17" })), now)).toEqual({ plan_date: "2026-12-17" });
+    expect(patchFromNotion(task(), pageToFields(page({ due: null, someday: true })), now)).toEqual({ plan_date: null });
+    // A deadline moved to another day keeps its time of day (5pm CT).
+    const dl = task({ plan_date: "2026-12-15", due_at: "2026-12-18T23:00:00.000Z" });
+    expect(patchFromNotion(dl, pageToFields(page({ due: "2026-12-19" })), now)).toEqual({
+      due_at: "2026-12-19T23:00:00.000Z",
+      plan_date: "2026-12-15",
+    });
+    expect(patchFromNotion(dl, pageToFields(page({ due: "2026-12-12" })), now)).toEqual({
+      due_at: "2026-12-12T23:00:00.000Z",
+      plan_date: "2026-12-12",
+    });
+    // A dropped task doesn't come back to life just because Notion still says To Do.
+    expect(patchFromNotion(task({ status: "dropped" }), pageToFields(page()), now)).toEqual({});
+  });
+
+  it("makes tasks from new Notion pages", () => {
+    const now = "2026-12-15T16:00:00.000Z";
+    expect(taskFromNotion(pageToFields(page({ due: null })), "2026-12-15", now)).toMatchObject({
+      plan_date: "2026-12-15",
+      area: "work",
+      source: "notion",
+    });
+    expect(taskFromNotion(pageToFields(page({ due: null, someday: true })), "2026-12-15", now).plan_date).toBeNull();
+    expect(taskFromNotion(pageToFields(page({ due: "2026-12-01" })), "2026-12-15", now).plan_date).toBe("2026-12-15");
+    expect(taskFromNotion(pageToFields(page({ due: "2026-12-20T15:00:00.000Z", priority: "Low" })), "2026-12-15", now)).toMatchObject({
+      plan_date: "2026-12-20",
+      due_at: "2026-12-20T15:00:00.000Z",
+      priority: 3,
+    });
+  });
+
+  it("decides what to push", () => {
+    expect(pushAction(task({ notion_page_id: null }))).toBe("create");
+    expect(pushAction(task({ notion_page_id: null, area: "personal" }))).toBe("skip");
+    expect(pushAction(task({ notion_page_id: null, status: "done" }))).toBe("skip");
+    expect(pushAction(task())).toBe("skip");
+    expect(pushAction(task({ updated_at: "2026-12-15T15:05:00.000Z" }))).toBe("update");
+    expect(pushAction(task({ updated_at: "2026-12-15T15:05:00.000Z", status: "dropped" }))).toBe("trash");
+    expect(pushAction(task({ updated_at: "2026-12-15T15:05:00.000Z", area: "money" }))).toBe("trash");
+  });
+
+  it("latest edit wins a conflict", () => {
+    const pending = task({ updated_at: "2026-12-15T15:30:00.000Z" });
+    expect(notionWins(task(), "2026-12-15T15:10:00.000Z")).toBe(true);
+    expect(notionWins(pending, "2026-12-15T15:20:00.000Z")).toBe(false);
+    expect(notionWins(pending, "2026-12-15T15:40:00.000Z")).toBe(true);
+  });
+
+  it("checks the database has what the sync needs", () => {
+    expect(missingProps({ Name: { type: "title" }, Area: { type: "select" }, Status: { type: "status" }, Due: { type: "date" } })).toEqual(
+      [],
+    );
+    expect(missingProps({ Name: { type: "title" }, Status: { type: "select" } })).toEqual([
+      "Area (select)",
+      "Status (status)",
+      "Due (date)",
+    ]);
+  });
+});

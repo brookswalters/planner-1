@@ -6,6 +6,7 @@ import { isStandalone, NotificationsCard, unsubscribeDevice } from "@/components
 import { SiriCard } from "@/components/settings/SiriCard";
 import { CalendarsCard } from "@/components/settings/CalendarsCard";
 import { WeatherCard } from "@/components/settings/WeatherCard";
+import { NotionCard } from "@/components/settings/NotionCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme, type Theme } from "@/lib/theme";
 
@@ -41,6 +42,7 @@ export default function SettingsPage() {
       <ProfileCard />
       <NotificationsCard />
       <CalendarsCard />
+      <NotionCard />
       <SiriCard />
       <WeatherCard />
 

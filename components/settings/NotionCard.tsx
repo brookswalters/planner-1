@@ -1,0 +1,162 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useData } from "@/components/DataProvider";
+
+type Source = { id: string; name: string; missing: string[] };
+type Settings = {
+  enabled: boolean;
+  data_source_id: string | null;
+  data_source_name: string | null;
+  last_push_at: string | null;
+  last_pull_at: string | null;
+  last_error: string | null;
+  last_error_at: string | null;
+  pushed: number;
+  pulled: number;
+};
+type Status = { configured: boolean; settings: Settings | null; takenByOther: boolean; sources?: Source[]; error?: string };
+
+function ago(iso: string | null) {
+  if (!iso) return "not yet";
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `${h} hr ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** Two-way sync of Work tasks with the Notion Tasks database (only Work; nothing else goes to Notion). */
+export function NotionCard() {
+  const { refresh } = useData();
+  const [status, setStatus] = useState<Status | null>(null);
+  const [pick, setPick] = useState<string>("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = useCallback(async (sources = false) => {
+    const r = await fetch(`/api/notion${sources ? "?sources=1" : ""}`);
+    if (!r.ok) return;
+    const j = (await r.json()) as Status;
+    setStatus(j);
+    if (j.sources?.length) {
+      const best = j.sources.find((s) => !s.missing.length && /tasks/i.test(s.name)) ?? j.sources.find((s) => !s.missing.length);
+      setPick((p) => p || best?.id || "");
+    }
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => load(), 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const act = async (action: "enable" | "disable" | "sync", label: string) => {
+    setBusy(label);
+    setMsg(null);
+    try {
+      const r = await fetch("/api/notion", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, data_source_id: pick }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setMsg(j.error ?? "Something went wrong.");
+      else if (j.results?.[0]?.error) setMsg(j.results[0].error);
+      else if (j.results?.[0]) setMsg(`Synced: ${j.results[0].pushed} sent to Notion, ${j.results[0].pulled} brought in.`);
+      await load();
+      await refresh();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const s = status?.settings;
+  const on = !!s?.enabled;
+  return (
+    <section className="card p-4" aria-label="Notion">
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">Notion</h2>
+      {!status ? (
+        <p className="text-stone-500">Loading…</p>
+      ) : !status.configured ? (
+        <p className="text-stone-600 dark:text-stone-400">
+          Add <code>NOTION_TOKEN</code> (your Notion integration&apos;s secret) in Vercel and redeploy to sync your Work tasks with Notion.
+        </p>
+      ) : status.takenByOther && !on ? (
+        <p className="text-stone-600 dark:text-stone-400">Notion sync is on for another account.</p>
+      ) : on ? (
+        <div className="space-y-2">
+          <p className="text-stone-600 dark:text-stone-400">
+            Work tasks sync with <strong>{s.data_source_name ?? "your Notion tasks"}</strong>: new and changed ones go to Notion within a
+            minute, and Work tasks you add or change in Notion come in every 15 minutes. Other areas never go to Notion.
+          </p>
+          <p className="text-sm text-stone-500">
+            Last sent {ago(s.last_push_at)} · last checked Notion {ago(s.last_pull_at)}
+          </p>
+          {s.last_error && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300" role="alert">
+              {s.last_error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-outline" disabled={!!busy} onClick={() => act("sync", "sync")}>
+              {busy === "sync" ? "Syncing…" : "Sync now"}
+            </button>
+            <button className="btn-ghost text-stone-500" disabled={!!busy} onClick={() => act("disable", "off")}>
+              Turn off
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-stone-600 dark:text-stone-400">
+            Sync your <strong>Work</strong> tasks with your Notion Tasks database, both ways. Personal, Dog Care, Money and the rest stay in
+            the app.
+          </p>
+          {!status.sources ? (
+            <button
+              className="btn-outline"
+              disabled={!!busy}
+              onClick={async () => {
+                setBusy("find");
+                await load(true);
+                setBusy(null);
+              }}
+            >
+              {busy === "find" ? "Looking…" : "Connect Notion"}
+            </button>
+          ) : status.sources.length === 0 ? (
+            <p className="text-sm text-stone-600 dark:text-stone-400">
+              {status.error ??
+                "Notion didn't share any databases yet. In Notion, open your Tasks database → ⋯ → Connections → add Life Hub, then try again."}
+            </p>
+          ) : (
+            <fieldset className="space-y-1">
+              <legend className="mb-1 text-sm text-stone-500">Which Notion database?</legend>
+              {status.sources.map((src) => (
+                <label key={src.id} className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="notion-db"
+                    value={src.id}
+                    checked={pick === src.id}
+                    disabled={!!src.missing.length}
+                    onChange={() => setPick(src.id)}
+                  />
+                  <span>{src.name}</span>
+                  {src.missing.length > 0 && <span className="text-sm text-stone-400">(needs {src.missing.join(", ")})</span>}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {status.sources && status.sources.length > 0 && (
+            <button className="btn-primary" disabled={!pick || !!busy} onClick={() => act("enable", "enable")}>
+              {busy === "enable" ? "Turning on…" : "Turn on Work sync"}
+            </button>
+          )}
+          {s && !s.enabled && s.data_source_name && (
+            <p className="text-sm text-stone-500">Was syncing with {s.data_source_name}; turning it back on picks up where it left off.</p>
+          )}
+        </div>
+      )}
+      {msg && <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">{msg}</p>}
+    </section>
+  );
+}
