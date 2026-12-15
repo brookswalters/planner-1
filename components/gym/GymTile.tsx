@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { goalStreak, weekCounts, weekdayOf } from "@/lib/gym";
+import { goalStreak, recoveryIn, weekCounts, weekdayOf } from "@/lib/gym";
 import { formatClock } from "@/lib/time";
 import { useGym } from "./useGym";
 
@@ -13,6 +13,7 @@ export function GymTile() {
   const wd = weekdayOf(g.today);
   const todays = g.routines.filter((r) => r.active && r.weekdays.includes(wd));
   const done = new Set(g.workouts.filter((w) => w.day === g.today).map((w) => w.routine_id));
+  const rec = recoveryIn(g.workouts, history[history.length - 1].start, g.today);
   const pct = Math.min(100, Math.round((thisWeek / g.goal) * 100));
   return (
     <section className="card space-y-2 p-4" aria-label="Gym this week">
@@ -23,6 +24,7 @@ export function GymTile() {
         <span className="tnum text-sm text-stone-500">
           {thisWeek} of {g.goal} this week{thisWeek >= g.goal ? " ✅" : ""}
           {streak > 1 ? ` · ${streak}-wk streak` : ""}
+          {rec.sessions ? ` · 🧖 ${rec.sessions}` : ""}
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800" role="progressbar" aria-label="Weekly gym goal" aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(thisWeek, g.goal)}>

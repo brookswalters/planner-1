@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysLabel, goalStreak, isGymBill, lastTime, newBests, oneRepMax, personalBests, progressLine, setsSummary, weekCounts, weekdayOf, type GymSet, type Workout } from "@/lib/gym";
+import { daysLabel, goalStreak, isGymBill, isRecovery, recoveryIn, lastTime, newBests, oneRepMax, personalBests, progressLine, setsSummary, weekCounts, weekdayOf, type GymSet, type Workout } from "@/lib/gym";
 
 const W = (id: string, day: string, o: Partial<Workout> = {}): Workout => ({ id, day, routine_id: null, kind: "lift", title: "Push", minutes: null, distance_mi: null, feel: null, notes: null, ...o });
 let n = 0;
@@ -54,5 +54,22 @@ describe("gym", () => {
     expect(isGymBill({ name: "Planet Fitness", category: null })).toBe(true);
     expect(isGymBill({ name: "Membership", category: "Gym" })).toBe(true);
     expect(isGymBill({ name: "Rent", category: "Housing" })).toBe(false);
+  });
+
+  it("sauna and the like count on their own, not toward the goal", () => {
+    const ws = [
+      W("a", "2026-12-14", { kind: "sauna", minutes: 15 }),
+      W("b", "2026-12-15", { kind: "lift" }),
+      W("c", "2026-12-15", { kind: "steam", minutes: 10 }),
+      W("d", "2026-12-16", { kind: "sauna", minutes: 20 }),
+      W("e", "2026-12-07", { kind: "cold", minutes: 3 }),
+    ];
+    expect(weekCounts(ws, "2026-12-16", 1).thisWeek).toBe(1);
+    const r = recoveryIn(ws, "2026-12-14", "2026-12-20");
+    expect(r.sessions).toBe(3);
+    expect(r.minutes).toBe(45);
+    expect(r.byKind.get("sauna")).toEqual({ sessions: 2, minutes: 35 });
+    expect(isRecovery("hottub")).toBe(true);
+    expect(isRecovery("run")).toBe(false);
   });
 });

@@ -12,8 +12,9 @@ export type Routine = {
   active: boolean;
   sort: number;
 };
-export type WorkoutKind = "lift" | "run" | "walk" | "bike" | "swim" | "class" | "sport" | "other";
-export const WORKOUT_KINDS: { id: WorkoutKind; label: string; emoji: string; distance: boolean }[] = [
+export type WorkoutKind = "lift" | "run" | "walk" | "bike" | "swim" | "class" | "sport" | "other" | "sauna" | "steam" | "cold" | "hottub";
+/** `recovery`: sauna and the like. Logged and counted on their own, not toward the weekly workout goal. */
+export const WORKOUT_KINDS: { id: WorkoutKind; label: string; emoji: string; distance: boolean; recovery?: boolean }[] = [
   { id: "lift", label: "Lift", emoji: "🏋️", distance: false },
   { id: "run", label: "Run", emoji: "🏃", distance: true },
   { id: "walk", label: "Walk", emoji: "🚶", distance: true },
@@ -22,7 +23,25 @@ export const WORKOUT_KINDS: { id: WorkoutKind; label: string; emoji: string; dis
   { id: "class", label: "Class", emoji: "🧘", distance: false },
   { id: "sport", label: "Sport", emoji: "🏀", distance: false },
   { id: "other", label: "Other", emoji: "💪", distance: false },
+  { id: "sauna", label: "Sauna", emoji: "🧖", distance: false, recovery: true },
+  { id: "steam", label: "Steam room", emoji: "♨️", distance: false, recovery: true },
+  { id: "cold", label: "Cold plunge", emoji: "🧊", distance: false, recovery: true },
+  { id: "hottub", label: "Hot tub", emoji: "🛁", distance: false, recovery: true },
 ];
+export const isRecovery = (k: string) => !!WORKOUT_KINDS.find((x) => x.id === k)?.recovery;
+
+/** Sauna, steam, cold plunge and hot tub in a span of days: sessions, minutes, and per kind. */
+export function recoveryIn(workouts: Workout[], from: string, to: string) {
+  const mine = workouts.filter((w) => isRecovery(w.kind) && w.day >= from && w.day <= to);
+  const byKind = new Map<WorkoutKind, { sessions: number; minutes: number }>();
+  for (const w of mine) {
+    const k = byKind.get(w.kind) ?? { sessions: 0, minutes: 0 };
+    k.sessions++;
+    k.minutes += w.minutes ?? 0;
+    byKind.set(w.kind, k);
+  }
+  return { sessions: mine.length, minutes: mine.reduce((n, w) => n + (w.minutes ?? 0), 0), byKind };
+}
 export const workoutKindOf = (k: string) => WORKOUT_KINDS.find((x) => x.id === k) ?? WORKOUT_KINDS[WORKOUT_KINDS.length - 1];
 export type Workout = {
   id: string;
@@ -38,6 +57,7 @@ export type Workout = {
   source?: string;
   ext_id?: string | null;
   start_at?: string | null;
+  place?: string | null;
   calories?: number | null;
   avg_hr?: number | null;
 };
@@ -143,8 +163,8 @@ export function weekCounts(workouts: Workout[], today: string, weeks = 8): { thi
   for (let i = weeks - 1; i >= 0; i--) {
     const start = addDays(monday, -7 * i);
     const end = addDays(start, 6);
-    // Count days worked out, so two sessions in one day count once.
-    history.push({ start, count: new Set(workouts.filter((w) => w.day >= start && w.day <= end).map((w) => w.day)).size });
+    // Count days worked out, so two sessions in one day count once. A sauna-only day isn't a workout.
+    history.push({ start, count: new Set(workouts.filter((w) => w.day >= start && w.day <= end && !isRecovery(w.kind)).map((w) => w.day)).size });
   }
   return { thisWeek: history[history.length - 1].count, history };
 }

@@ -45,7 +45,7 @@ export function AppleFitnessCard({ g }: { g: GymApi }) {
     setState("none");
   };
 
-  const fromApple = g.workouts.filter((w) => w.ext_id).length;
+  const fromApple = g.workouts.filter((w) => w.ext_id?.startsWith("apple:")).length;
   return (
     <section className="card min-w-0 space-y-2 p-4 md:col-span-2" aria-label="Apple Fitness">
       <div className="flex flex-wrap items-center justify-between gap-x-2">

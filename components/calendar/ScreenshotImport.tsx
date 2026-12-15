@@ -6,7 +6,7 @@ import { prettyDate, todayCT } from "@/lib/time";
 type Ev = { title: string; date: string; start: string | null; end: string | null; all_day: boolean };
 
 /** Shrink to at most 2000px on the long side, as JPEG, so uploads stay small and fast. */
-async function prepare(file: File): Promise<{ data: string; mediaType: "image/jpeg" }> {
+export async function prepare(file: File): Promise<{ data: string; mediaType: "image/jpeg" }> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {

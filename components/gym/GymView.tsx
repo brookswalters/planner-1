@@ -6,6 +6,7 @@ import {
   WORKOUT_KINDS,
   daysLabel,
   goalStreak,
+  recoveryIn,
   lastTime,
   newBests,
   personalBests,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/gym";
 import { formatClock, prettyDate } from "@/lib/time";
 import { AppleFitnessCard } from "./AppleFitnessCard";
+import { GymShotImport } from "./GymShotImport";
 import { useGym, type GymApi } from "./useGym";
 
 type Tab = "log" | "routines" | "progress";
@@ -50,6 +52,7 @@ export function GymView() {
 
   const { thisWeek, history } = weekCounts(g.workouts, g.today);
   const streak = goalStreak(history, g.goal);
+  const rec = recoveryIn(g.workouts, history[history.length - 1].start, g.today);
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -65,8 +68,9 @@ export function GymView() {
             {thisWeek} of {g.goal}
           </span>{" "}
           this week{streak > 1 ? ` · ${streak}-week streak` : ""}
+          {rec.sessions ? ` · 🧖 ${rec.sessions} recovery` : ""}
         </p>
-        <p className="mt-1 text-xs text-stone-400">Private to you. Never sent to Claude or shared.</p>
+        <p className="mt-1 text-xs text-stone-400">Private to you. Claude only sees a screenshot you choose to import.</p>
       </header>
 
       <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Gym sections">
@@ -171,8 +175,16 @@ function LogTab({ g, onError, openId, setOpenId }: { g: GymApi; onError: OnError
             ))}
           </div>
         )}
-        <div className="flex flex-wrap gap-2" aria-label="Blank workout">
-          {WORKOUT_KINDS.map((k) => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Blank workout">
+          {WORKOUT_KINDS.filter((k) => !k.recovery).map((k) => (
+            <button key={k.id} disabled={busy} onClick={() => start(k.id)} className="btn-outline min-h-11 px-3 text-sm">
+              <span aria-hidden>{k.emoji}</span> {k.label}
+            </button>
+          ))}
+        </div>
+        <h3 className="pt-1 text-sm font-semibold text-stone-500">Recovery</h3>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Recovery">
+          {WORKOUT_KINDS.filter((k) => k.recovery).map((k) => (
             <button key={k.id} disabled={busy} onClick={() => start(k.id)} className="btn-outline min-h-11 px-3 text-sm">
               <span aria-hidden>{k.emoji}</span> {k.label}
             </button>
@@ -194,9 +206,13 @@ function LogTab({ g, onError, openId, setOpenId }: { g: GymApi; onError: OnError
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
                     {w.title}
-                    {w.ext_id ? (
+                    {w.ext_id?.startsWith("apple:") ? (
                       <span className="ml-1 text-xs font-normal text-stone-400" title="From Apple Fitness">
                         ⌚
+                      </span>
+                    ) : w.source === "screenshot" ? (
+                      <span className="ml-1 text-xs font-normal text-stone-400" title="From a screenshot">
+                        📷
                       </span>
                     ) : null}
                   </span>
@@ -220,6 +236,7 @@ function LogTab({ g, onError, openId, setOpenId }: { g: GymApi; onError: OnError
           </button>
         )}
       </section>
+      <GymShotImport g={g} onError={onError} />
       <AppleFitnessCard g={g} />
     </div>
   );
@@ -331,6 +348,7 @@ function WorkoutEditor({ g, w, onError, onClose }: { g: GymApi; w: Workout; onEr
         <label className="block w-28 text-sm">
           <span className="text-stone-500">Minutes</span>
           <input
+            key={`m-${w.minutes}`}
             className="input tnum mt-1"
             inputMode="numeric"
             defaultValue={w.minutes ?? ""}
@@ -341,6 +359,23 @@ function WorkoutEditor({ g, w, onError, onClose }: { g: GymApi; w: Workout; onEr
             }}
           />
         </label>
+        {kind.recovery && (
+          <div className="text-sm">
+            <span className="text-stone-500">Quick</span>
+            <div className="mt-1 flex gap-1" role="group" aria-label="Quick minutes">
+              {[5, 10, 15, 20, 30].map((m) => (
+                <button
+                  key={m}
+                  aria-pressed={w.minutes === m}
+                  onClick={() => patch({ minutes: m })}
+                  className={`h-11 min-w-11 rounded-full border px-2 text-sm ${w.minutes === m ? "border-orange-500 bg-orange-50 dark:bg-orange-950" : "border-stone-200 dark:border-stone-700"}`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {(kind.distance || w.distance_mi != null) && (
           <label className="block w-28 text-sm">
             <span className="text-stone-500">Miles</span>
@@ -374,7 +409,8 @@ function WorkoutEditor({ g, w, onError, onClose }: { g: GymApi; w: Workout; onEr
         </div>
       </div>
 
-      {w.ext_id && (
+      {w.source === "screenshot" && <p className="text-sm text-stone-500">📷 From a screenshot{w.place ? ` · ${w.place}` : ""}</p>}
+      {w.ext_id?.startsWith("apple:") && (
         <p className="text-sm text-stone-500">
           ⌚ From Apple Fitness
           {w.start_at ? ` · started ${new Date(w.start_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" })}` : ""}
@@ -763,8 +799,46 @@ function ProgressTab({ g, onError, thisWeek, history, streak }: { g: GymApi; onE
         {list.length > 0 && <p className="text-xs text-stone-400">“max” is an estimated one-rep max from your best set (weight × (1 + reps ÷ 30)).</p>}
       </section>
 
+      <RecoveryCard g={g} weekStart={history[history.length - 1].start} />
       <MembershipCard g={g} monthDays={monthDays} />
     </div>
+  );
+}
+
+function RecoveryCard({ g, weekStart }: { g: GymApi; weekStart: string }) {
+  const week = recoveryIn(g.workouts, weekStart, g.today);
+  const month = recoveryIn(g.workouts, g.today.slice(0, 8) + "01", g.today);
+  const kinds = WORKOUT_KINDS.filter((k) => k.recovery);
+  return (
+    <section className="card min-w-0 space-y-2 p-4 md:col-span-2" aria-label="Recovery">
+      <H2>Recovery</H2>
+      {month.sessions === 0 ? (
+        <p className="text-sm text-stone-500">Sauna, steam room, cold plunge and hot tub sessions show up here. Log one from the Log tab. They don&apos;t count toward your workout goal.</p>
+      ) : (
+        <>
+          <p>
+            This week: <span className="tnum font-semibold">{week.sessions}</span> session{week.sessions === 1 ? "" : "s"}
+            {week.minutes ? (
+              <>
+                , <span className="tnum font-semibold">{week.minutes}</span> min
+              </>
+            ) : null}
+          </p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600 dark:text-stone-400">
+            {kinds
+              .filter((k) => month.byKind.has(k.id))
+              .map((k) => {
+                const v = month.byKind.get(k.id)!;
+                return (
+                  <li key={k.id}>
+                    <span aria-hidden>{k.emoji}</span> {k.label}: <span className="tnum">{v.sessions}</span>× this month{v.minutes ? `, ${v.minutes} min` : ""}
+                  </li>
+                );
+              })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 

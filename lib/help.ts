@@ -206,7 +206,7 @@ export const HELP: HelpTopic[] = [
     title: "Gym",
     emoji: "🏋️",
     paths: ["/gym"],
-    what: "Log workouts (lifts with sets, reps and weight, runs, classes), see your personal bests and progress, and keep a weekly goal. Private to you and never sent to Claude.",
+    what: "Log workouts (lifts with sets, reps and weight, runs, classes) and sauna, steam room and cold plunge sessions, see your personal bests and progress, and keep a weekly goal. Private to you.",
     steps: [
       "Find it from Health (🏋️ Gym → at the top), from More, or add it as a phone tab in Settings.",
       "Routines → + Add routine: a name (Push day), the days you go, an optional time, and its exercises in order. On those days “Gym: Push day” shows up on Today.",
@@ -215,6 +215,8 @@ export const HELP: HelpTopic[] = [
       "For runs, walks, rides and swims, fill in minutes and miles. Tap a face for how it felt, and add notes.",
       "Checking off a Gym task on Today counts as a workout too. Open it on the Log tab later to add sets.",
       "Progress: pick your goal (days a week), see the last 8 weeks and your streak, and tap an exercise for its progress line.",
+      "Recovery (on the Log tab): tap Sauna, Steam room, Cold plunge or Hot tub, then a quick time (5–30 min). These show under Progress → Recovery and don't count toward your workout goal.",
+      "📷 From your gym's app: screenshot your visit history, classes or bookings in Sports Core (or any gym app) and pick it. Check the list, fix any type, and tap Add. Past visits are logged; upcoming bookings go on Today on their day.",
       "Apple Fitness (bottom of Log) → Connect: save the token, then follow the steps to have the Health Auto Export app on your iPhone send each workout here. They show with a ⌚.",
     ],
     tips: [
@@ -223,6 +225,7 @@ export const HELP: HelpTopic[] = [
       "Two workouts on the same day count once toward the weekly goal.",
       "Already logged it here? An Apple workout of the same type that day adds its minutes, calories and heart rate to yours instead of making a second one. A strength workout on a routine day counts as that routine and checks off its Gym task.",
       "Apple Fitness has its own token; Turn off stops it right away. Siri quick-add keeps working.",
+      "A screenshot you import is the only Gym thing Claude ever sees, and only when you pick one. Importing the same screen twice doesn't double anything.",
     ],
   },
   {

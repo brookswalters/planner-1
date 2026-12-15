@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-15-gym-recovery",
+    date: "2026-12-15",
+    title: "Gym: sauna, steam & your gym's app",
+    items: [
+      "Log sauna, steam room, cold plunge and hot tub sessions with a one-tap time. They're tracked under Recovery and don't count toward your workout goal.",
+      "📷 Screenshot your visit history or bookings in Sports Core (or any gym app) and Gym adds the visits; upcoming bookings go on Today. Claude reads only the screenshot you pick.",
+    ],
+    href: "/gym",
+  },
+  {
     id: "2026-12-15-gym-apple",
     date: "2026-12-15",
     title: "Gym ⌚ Apple Fitness",
