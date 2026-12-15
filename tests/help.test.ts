@@ -8,7 +8,7 @@ describe("help", () => {
     for (const t of HELP) for (const p of [...t.paths, ...(t.open ? [t.open] : [])]) expect(existsSync(`app/(app)${p}/page.tsx`), p).toBe(true);
   });
   it("every screen has a guide", () => {
-    for (const p of ["/today", "/lists", "/week", "/calendar", "/goals", "/review", "/meals", "/home", "/house", "/pets", "/journal", "/media", "/trips", "/memories", "/people", "/money", "/work", "/play", "/pencil", "/settings", "/health"])
+    for (const p of ["/today", "/lists", "/week", "/calendar", "/goals", "/review", "/meals", "/home", "/house", "/pets", "/journal", "/media", "/trips", "/memories", "/people", "/money", "/work", "/play", "/pencil", "/settings", "/health", "/gym"])
       expect(helpFor(p), p).toBeDefined();
   });
   it("finds the screen's topic, including sub-pages", () => {

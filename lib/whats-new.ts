@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-15-gym",
+    date: "2026-12-15",
+    title: "Gym",
+    items: [
+      "Log workouts: lifts with sets, reps and weight, plus runs, walks, rides, swims and classes.",
+      "Routines on set days put “Gym: …” on Today. Check it off, or start it on the Gym page and log your sets.",
+      "See what you did last time, 🏆 badges for new bests, and a progress line for each lift.",
+      "A weekly goal with a streak, shown on Today once you start using Gym.",
+      "Your share of the membership comes from your gym bill in Money.",
+      "Find it from Health or More. Private to you and never sent to Claude.",
+    ],
+    href: "/gym",
+  },
+  {
     id: "2026-12-15-ship-delete",
     date: "2026-12-15",
     title: "Fix: deleting a Ship reminder",

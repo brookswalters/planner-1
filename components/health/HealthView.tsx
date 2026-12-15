@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   INFO_FIELDS,
@@ -58,7 +59,12 @@ export function HealthView() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Health</h1>
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Health</h1>
+          <Link href="/gym" className="text-sm text-stone-500 underline-offset-2 hover:underline">
+            🏋️ Gym →
+          </Link>
+        </div>
         <p className="text-sm text-stone-500">
           {next ? `Next: ${provName(next.provider_id) ?? next.reason}, ${prettyDate(next.visit_on, h.today)}${next.visit_time ? ` at ${clock(next.visit_time)}` : ""}` : "No appointments coming up"}
           {dueMeds.length ? ` · ${dueMeds.length} to take today` : ""}

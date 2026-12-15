@@ -19,6 +19,7 @@ export const TAB_OPTIONS: { href: string; label: string; also?: string[] }[] = [
   { href: "/people", label: "People" },
   { href: "/pets", label: "Pets", also: ["/hank"] },
   { href: "/health", label: "Health" },
+  { href: "/gym", label: "Gym" },
 ];
 
 /** Three picks; the home tab is always first, so it's never one of them. */

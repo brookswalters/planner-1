@@ -4,6 +4,7 @@ import { useData } from "@/components/DataProvider";
 import { IconFocus, IconMoon } from "@/components/icons";
 import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { CardsTile } from "@/components/cards/CardsTile";
+import { GymTile } from "@/components/gym/GymTile";
 import { HankTile } from "@/components/hank/HankTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
@@ -107,6 +108,7 @@ export function TodayView() {
           <WeatherStrip />
           <PeopleTile />
           <HankTile />
+          <GymTile />
           <PlayTile />
           <CardsTile />
           {!wide && reflect}

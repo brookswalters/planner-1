@@ -202,6 +202,27 @@ export const HELP: HelpTopic[] = [
     tips: ["Reminders on your lock screen just say “Health appointment”, not what it's for.", "Health tasks are left out of what the brain dump sends to Claude."],
   },
   {
+    id: "gym",
+    title: "Gym",
+    emoji: "🏋️",
+    paths: ["/gym"],
+    what: "Log workouts (lifts with sets, reps and weight, runs, classes), see your personal bests and progress, and keep a weekly goal. Private to you and never sent to Claude.",
+    steps: [
+      "Find it from Health (🏋️ Gym → at the top), from More, or add it as a phone tab in Settings.",
+      "Routines → + Add routine: a name (Push day), the days you go, an optional time, and its exercises in order. On those days “Gym: Push day” shows up on Today.",
+      "Log → tap a routine (or a blank Lift, Run, Class…) to start. Each exercise shows what you did last time. Tap + Set to add a set (it copies your last one), then fix the weight and reps.",
+      "A 🏆 Best badge means that set beat everything you've logged for that exercise before.",
+      "For runs, walks, rides and swims, fill in minutes and miles. Tap a face for how it felt, and add notes.",
+      "Checking off a Gym task on Today counts as a workout too. Open it on the Log tab later to add sets.",
+      "Progress: pick your goal (days a week), see the last 8 weeks and your streak, and tap an exercise for its progress line.",
+    ],
+    tips: [
+      "A workout you skip isn't carried over: yesterday's Gym task just disappears.",
+      "Membership: add the gym as a bill in Money with “gym” in the name. If you split it, set your share there and Gym shows it plus what each visit costs you this month.",
+      "Two workouts on the same day count once toward the weekly goal.",
+    ],
+  },
+  {
     id: "personal",
     title: "Journal, Watch & read, Trips",
     emoji: "📝",

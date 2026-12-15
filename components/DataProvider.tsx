@@ -146,6 +146,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("health_due_tasks", { p_today: today });
         if (!error) localStorage.setItem(healthKey, today);
       }
+      // Gym: today's routines become "Gym: …" tasks; yesterday's missed ones are cleared.
+      const gymKey = `lifehub:gym-due:${uid}`;
+      if (localStorage.getItem(gymKey) !== today) {
+        const { error } = await supabase.rpc("gym_tasks", { p_today: today });
+        if (!error) localStorage.setItem(gymKey, today);
+      }
       // House-hunting checklist steps with a date that came due become Personal tasks.
       const houseKey = `lifehub:house-due:${uid}`;
       if (localStorage.getItem(houseKey) !== today) {

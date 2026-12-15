@@ -35,6 +35,8 @@ export async function GET(req: Request) {
   const house = await admin.rpc("house_tasks", { p_today: today });
   // Health: med doses, refills and checkups that came due become Health tasks.
   const health = await admin.rpc("health_due_tasks", { p_today: today });
+  // Gym routines scheduled today become "Gym: …" Personal tasks; missed ones are cleared.
+  const gym = await admin.rpc("gym_tasks", { p_today: today });
   // New Letterboxd diary entries (public RSS) for everyone who added a username.
   let films = 0;
   const { data: lb } = await admin.from("media_settings").select("user_id, letterboxd_user").not("letterboxd_user", "is", null);
@@ -75,6 +77,7 @@ export async function GET(req: Request) {
     trip_tasks: trips.data ?? null,
     house_tasks: house.data ?? null,
     health_tasks: health.data ?? null,
+    gym_tasks: gym.data ?? null,
     letterboxd_films: films,
   });
 }

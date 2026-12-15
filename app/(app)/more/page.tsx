@@ -20,6 +20,7 @@ const LINKS = [
   { href: "/people", emoji: "💞", label: "People", sub: "Ken's favorites, gifts, dates to remember" },
   { href: "/pets", emoji: "🐾", label: "Pets", sub: "Each pet's checklist, meds, vet, weight" },
   { href: "/health", emoji: "🩺", label: "Health", sub: "Doctors and visits, meds, a symptom log, your info card" },
+  { href: "/gym", emoji: "🏋️", label: "Gym", sub: "Log workouts, routines, personal bests, your weekly goal" },
   { href: "/settings", emoji: "⚙️", label: "Settings", sub: "Notifications, calendars, Siri, weather" },
   { href: "/help", emoji: "❓", label: "Help", sub: "How to use each screen" },
   { href: "/whats-new", emoji: "✨", label: "What's new", sub: "Every update, newest first" },

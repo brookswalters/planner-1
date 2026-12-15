@@ -46,7 +46,7 @@ const WIDE_REST = [
   { href: "/memories", label: "Memories", Icon: IconMemories, roomy: true },
   { href: "/people", label: "People", Icon: IconPeople, roomy: true },
   { href: "/pets", label: "Pets", Icon: IconPaw, also: ["/hank"], roomy: true },
-  { href: "/health", label: "Health", Icon: IconHealth, roomy: true },
+  { href: "/health", label: "Health", Icon: IconHealth, also: ["/gym"], roomy: true },
   { href: "/settings", label: "Settings", Icon: IconSettings, roomy: true },
 ];
 // Below lg (iPad portrait) the "roomy" links fold into More so the bar fits.
@@ -72,6 +72,7 @@ const UNDER_MORE = [
   "/hank",
   "/pets",
   "/health",
+  "/gym",
   "/settings",
   "/help",
   "/whats-new",
