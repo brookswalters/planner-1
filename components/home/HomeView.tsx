@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import {
@@ -216,7 +217,10 @@ function HomePage({ h }: { h: HomeApi }) {
             {roommate ? ` · sharing with ${roommate}` : ""}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/house" className="btn-ghost">
+            🏡 House hunting
+          </Link>
           <button className="btn-ghost" onClick={() => setSettings(true)}>
             Settings
           </button>

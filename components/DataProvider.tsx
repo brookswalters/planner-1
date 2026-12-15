@@ -140,6 +140,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("trip_tasks", { p_today: today });
         if (!error) localStorage.setItem(tripKey, today);
       }
+      // House-hunting checklist steps with a date that came due become Personal tasks.
+      const houseKey = `lifehub:house-due:${uid}`;
+      if (localStorage.getItem(houseKey) !== today) {
+        const { error } = await supabase.rpc("house_tasks", { p_today: today });
+        if (!error) localStorage.setItem(houseKey, today);
+      }
 
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([
