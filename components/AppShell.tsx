@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
 import { UndoToast } from "./UndoToast";
+import { HelpFooter } from "./help/HelpFooter";
+import { NewsBanner } from "./help/NewsBanner";
 import { TAB_EVENT, TAB_KEY, TAB_OPTIONS, phoneTabs, readTabs } from "./phoneTabs";
 import {
   IconCalendar,
@@ -68,6 +70,8 @@ const UNDER_MORE = [
   "/hank",
   "/pets",
   "/settings",
+  "/help",
+  "/whats-new",
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -145,7 +149,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10">
+        <NewsBanner />
+        {children}
+        <HelpFooter home={listsHome ? "/lists" : "/today"} />
+      </main>
       <MoneyPaidToast />
       <UndoToast />
 

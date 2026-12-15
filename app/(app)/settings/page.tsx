@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useData } from "@/components/DataProvider";
 import { isStandalone, NotificationsCard, unsubscribeDevice } from "@/components/settings/Notifications";
@@ -47,6 +48,18 @@ export default function SettingsPage() {
       <NotionCard />
       <SiriCard />
       <WeatherCard />
+
+      <section className="card p-4" aria-label="Help and updates">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Help & updates</h2>
+        <div className="grid grid-cols-2 gap-2">
+          <Link href="/help" className="btn-outline">
+            ❓ Help
+          </Link>
+          <Link href="/whats-new" className="btn-outline">
+            ✨ What&apos;s new
+          </Link>
+        </div>
+      </section>
 
       <section className="card p-4">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Appearance</h2>

@@ -1,0 +1,292 @@
+// How-to guide for each screen. Shown at /help and linked from the bottom of every page.
+// When a screen is added or changes how it works, update its entry here (and add a line to lib/whats-new.ts).
+
+export type HelpTopic = {
+  id: string;
+  title: string;
+  emoji: string;
+  /** Screens this topic covers (their "How to use" link opens it); the first is where "Open" goes. */
+  paths: string[];
+  /** Where "Open" goes when it isn't the first path. */
+  open?: string;
+  what: string;
+  steps: string[];
+  tips?: string[];
+};
+
+export const HELP: HelpTopic[] = [
+  {
+    id: "start",
+    title: "Getting started",
+    emoji: "👋",
+    paths: [],
+    what: "Life Hub is one app for your day: tasks, lists, calendar, meals, money, pets and more. Each person's account is private.",
+    steps: [
+      "Install it: in Safari tap Share → Add to Home Screen. Notifications only work from the Home Screen app.",
+      "Settings → You: set your name and whether the app opens on Lists or the Today planner.",
+      "Phone: the bar at the bottom has your home screen, three tabs you pick (Settings → Phone tabs) and More, which holds everything else.",
+      "iPad: everything is along the top bar.",
+      "Changes show up on your other devices within a second or two.",
+    ],
+    tips: ["Every page has a “How to use” link at the bottom that opens its section here.", "✨ What's new lists every update."],
+  },
+  {
+    id: "today",
+    title: "Today",
+    emoji: "☀️",
+    paths: ["/today"],
+    what: "Your plan for the day: Top 3, a timeline with your events, and everything else you want to get done.",
+    steps: [
+      "Brain dump: type, dictate or scribble anything (“dentist call, groceries, finish report by 3”), tap Organize, check the tasks it suggests, then Add all.",
+      "Top 3: tap Pick to choose up to three must-dos. Finish all three for a small celebration.",
+      "Timeline: drag a block to move it, or tap an empty slot to put a task there. Whole day shows every hour; Compact shows the next few.",
+      "Tap the circle to finish a task. Long-press a task to open it and change anything.",
+      "Phone swipes: right = done, a little left = Tomorrow / Delete, all the way left = move to tomorrow. An Undo shows for 5 seconds.",
+      "End of day: Shutdown walks you through what's done, what moves, and one line for your journal.",
+    ],
+    tips: [
+      "Unfinished tasks move to the next day by themselves. After 3 moves they get a “keeps slipping” flag and a Someday button.",
+      "Focus mode shows just a clock and what's now and next.",
+    ],
+  },
+  {
+    id: "lists",
+    title: "Lists",
+    emoji: "📋",
+    paths: ["/lists"],
+    what: "Simple checklists in color-coded sections, like Apple Notes.",
+    steps: [
+      "Tap an item to cross it off. It fades away; Undo brings it back, and Show done this week lists what you finished.",
+      "Add an item at the bottom of a section, or add a new section.",
+      "Tap ⋯ on an item for a reminder or to make it repeat (daily, weekly, every 2 weeks, monthly).",
+      "Paste from Notes: copy a note and paste it; plain lines become sections and bulleted lines become items.",
+      "Add to planner: pick items to put on Today or Week. Checking one off in either place checks it off in both.",
+    ],
+    tips: ["With Siri set up (Settings → Siri & Shortcuts), say “eggs and milk to groceries”."],
+  },
+  {
+    id: "week",
+    title: "Week and Someday",
+    emoji: "📅",
+    paths: ["/week"],
+    what: "How the week is going, plus Someday: tasks with no day yet.",
+    steps: [
+      "Someday: tasks you parked. Tap → Today when you're ready for one, or tap a task to open it.",
+      "Keeps slipping: tasks that have moved day after day, so you can decide what to do with them.",
+      "Calendar and Weekly review are linked at the top. To move a task to another day, use the Calendar.",
+    ],
+  },
+  {
+    id: "calendar",
+    title: "Calendar",
+    emoji: "🗓️",
+    paths: ["/calendar"],
+    what: "A month view of tasks, deadlines, calendar events, trips, birthdays and bills.",
+    steps: [
+      "Tap a day to see everything on it. Check tasks off, open one, change its date, or add a task on that day.",
+      "iPad: drag a task to another day.",
+      "The chips at the top choose what shows (remembered on each device).",
+      "To see your Outlook, Google or Apple calendar here, add it in Settings → Calendars.",
+    ],
+  },
+  {
+    id: "calendars",
+    title: "Adding your calendars",
+    emoji: "🔗",
+    paths: [],
+    open: "/settings",
+    what: "Your events show as grey blocks on Today and on the Calendar page. Read-only: nothing is changed in your calendar.",
+    steps: [
+      "Apple Calendar (best): Settings → Calendars → + Apple Calendar (iCloud), then follow the steps. On iPhone: Calendar app → Calendars → ⓘ next to the calendar → Public Calendar → Share Link → Copy, and paste it in. It keeps updating on its own.",
+      "Google: + Personal (Google) and paste the “Secret address in iCal format”.",
+      "Outlook: + Work (Outlook) and paste the published ICS link.",
+      "Can't share a link? Use 📷 Apple Calendar screenshot or 📷 Outlook screenshot: take a screenshot in Day or list view, check the events Claude reads, then Save. Upload the same day again to replace it.",
+    ],
+    tips: ["A Public Calendar link lets anyone who has it see that calendar, so only paste it here."],
+  },
+  {
+    id: "goals",
+    title: "Goals",
+    emoji: "💪",
+    paths: ["/goals"],
+    what: "A private streak for a habit you're keeping, with help for the hard moments.",
+    steps: [
+      "Tap Kept it today? each day.",
+      "Having a craving? opens your why, your swaps and a 10-minute timer.",
+      "A slip just resets the count; your why and swaps are right there.",
+    ],
+    tips: ["Goals are never sent to Claude or anyone else."],
+  },
+  {
+    id: "review",
+    title: "Weekly review",
+    emoji: "📈",
+    paths: ["/review"],
+    what: "How the week went, and next week's 3 priorities.",
+    steps: [
+      "See tasks done vs planned, Top 3 hits, streaks and more.",
+      "Write my summary asks Claude for a short summary from the numbers only.",
+      "Plan next week: pick 3 priorities; they show on Today all week.",
+    ],
+  },
+  {
+    id: "meals",
+    title: "Meals and the fridge",
+    emoji: "🍽️",
+    paths: ["/meals"],
+    what: "Recipes, the week's meal plan, a grocery list that builds itself, and what's in your fridge.",
+    steps: [
+      "Recipes → Add: paste a recipe link or the recipe text. Claude tidies it into ingredients and steps; check it and save.",
+      "Plan: tap a breakfast, lunch or dinner slot and pick a recipe (on iPad you can drag recipes onto days).",
+      "Groceries: everything the week's recipes need, grouped by aisle. Check items off as you shop; Clear checked tidies up. You can add your own items too.",
+      "Fridge tab: see what's in your fridge. Type what you have (commas for several) and tap Add; tap × when it's gone.",
+      "Anything in the fridge is left off the grocery list, and the Fridge tab shows which saved recipes you can make, plus Claude ideas.",
+    ],
+    tips: [
+      "The fridge only leaves an ingredient off when the names match, so “chicken” won't cover “chicken breast”.",
+      "Tonight's dinner shows on Today. Recipes that need thawing add a morning reminder.",
+    ],
+  },
+  {
+    id: "home",
+    title: "Home",
+    emoji: "🏠",
+    paths: ["/home"],
+    what: "Cleaning and house upkeep on a schedule, a few minutes a day.",
+    steps: [
+      "Setup asks for trash night and how many minutes a day you want to clean, then offers a starter list.",
+      "Jobs that are due show on Today. Finishing one sets when it's next due.",
+      "15-minute reset picks the most overdue cleaning that fits in 15 minutes.",
+    ],
+  },
+  {
+    id: "house",
+    title: "House hunting",
+    emoji: "🏡",
+    paths: ["/house"],
+    what: "A buying checklist, homes you're watching, and what a house would cost each month.",
+    steps: [
+      "Checklist: steps from Get ready to Close. Give a step a date and it shows up on Today.",
+      "Budget: your down payment and the price a comfortable monthly payment buys.",
+      "Homes: paste a listing and Claude fills in the details, then rate it and add pros, cons and a tour time.",
+    ],
+  },
+  {
+    id: "pets",
+    title: "Pets",
+    emoji: "🐾",
+    paths: ["/pets", "/hank"],
+    what: "A page for each pet: daily checklist, meds, vet visits and weight.",
+    steps: [
+      "+ Add pet, then switch between pets across the top.",
+      "Daily checklist: breakfast, dinner, water, litter and so on. Edit it to fit your pet.",
+      "Meds: add a schedule. Doses that are due show on Today; checking one off records it.",
+      "Vet: log visits with notes. Upcoming visits show on Today.",
+      "Weight: add a weigh-in to see the trend.",
+    ],
+  },
+  {
+    id: "personal",
+    title: "Journal, Watch & read, Trips",
+    emoji: "📝",
+    paths: ["/journal", "/media", "/trips"],
+    what: "The Personal screens: a private journal, movies/shows/books, and trips.",
+    steps: [
+      "Journal: one line a night (Shutdown asks for it), with an optional longer entry. On this day shows lines from past years.",
+      "Watch & read: add what you want to watch or read, then move it to in progress and done, with stars.",
+      "Trips: dates, budget, a packing list and to-dos that land on Today on their day. Afterwards, Make it a memory.",
+    ],
+  },
+  {
+    id: "memories",
+    title: "Memories",
+    emoji: "🏟️",
+    paths: ["/memories"],
+    what: "Games, concerts, golf, trips and milestones, with photos.",
+    steps: [
+      "+ Add a memory with who was there, a rating, notes and photos.",
+      "Ballpark passport and Year in review count it all up.",
+      "Telling the brain dump “went to the game with friends, they won” offers it as a memory.",
+    ],
+  },
+  {
+    id: "people",
+    title: "People",
+    emoji: "💞",
+    paths: ["/people"],
+    what: "Favorites, sizes, gift ideas, date ideas and important dates for the people you care about. Private.",
+    steps: [
+      "Add a person, then their favorites, sizes and notes.",
+      "Gift ideas move Idea → Bought → Given.",
+      "Important dates add a planning task 2 weeks before and a heads-up 3 days before.",
+    ],
+  },
+  {
+    id: "money",
+    title: "Money",
+    emoji: "💵",
+    paths: ["/money"],
+    what: "Your balance forecast, spending, bills, accounts and savings goals. Private to you, never sent to Claude.",
+    steps: [
+      "First visit: a one-page setup (balance, paycheck, bills, cards).",
+      "Forecast: check entries off as they clear; Update balance settles them.",
+      "Spending: import a Rocket Money CSV to see spending vs budget.",
+      "Bills without autopay become a “Pay …” task 3 days before they're due.",
+    ],
+  },
+  {
+    id: "work",
+    title: "Work",
+    emoji: "💼",
+    paths: ["/work"],
+    what: "Wins for your 1:1, an on-call log, a project notebook and learning goals.",
+    steps: [
+      "Wins: one line a day. Copy for 1:1 gathers everything since your last one.",
+      "On-call log: what broke and how you fixed it, searchable.",
+      "Learning: small steps that land on Today on their day.",
+    ],
+  },
+  {
+    id: "play",
+    title: "Play",
+    emoji: "🎮",
+    paths: ["/play"],
+    what: "Daily puzzle games with streaks, and a video game backlog.",
+    steps: [
+      "Pick your daily games. Tap one to open it.",
+      "Paste a result: copy the share text from the game and paste it here to log it.",
+      "Copy my results makes one message for the group chat.",
+    ],
+  },
+  {
+    id: "pencil",
+    title: "Pencil page",
+    emoji: "✏️",
+    paths: ["/pencil"],
+    what: "Write by hand with Apple Pencil, then turn it into tasks.",
+    steps: [
+      "Write on the page (fingers don't draw once the Pencil has touched it).",
+      "Process reads your handwriting into the same review tray as the brain dump.",
+      "Pages keeps each original next to the tasks it made.",
+    ],
+  },
+  {
+    id: "settings",
+    title: "Settings",
+    emoji: "⚙️",
+    paths: ["/settings"],
+    what: "Your name, notifications, calendars, phone tabs, Siri and weather.",
+    steps: [
+      "You: name, home screen (Lists or Today) and notes the brain dump uses.",
+      "Phone tabs: pick the three middle tabs on your phone.",
+      "Notifications: turn on from the Home Screen app, then choose reminders, quiet hours and a daily limit (up to 4).",
+      "Calendars: see “Adding your calendars”.",
+      "Siri & Shortcuts: add to your lists by voice.",
+    ],
+  },
+];
+
+/** The help topic for the screen at this path, if there is one. */
+export function helpFor(path: string): HelpTopic | undefined {
+  return HELP.find((t) => t.paths.some((p) => path === p || path.startsWith(p + "/")));
+}

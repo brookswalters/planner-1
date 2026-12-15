@@ -1,0 +1,102 @@
+// The update log shown at /whats-new. Newest first. Add an entry whenever something people use changes.
+// Plain words, no personal data: this file is public.
+
+export type NewsItem = {
+  /** Unique and never reused; the newest id is what "seen" is compared against. */
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  items: string[];
+  /** Where to go to try it. */
+  href?: string;
+};
+
+export const NEWS: NewsItem[] = [
+  {
+    id: "2026-12-15-help",
+    date: "2026-12-15",
+    title: "Help, What's new, and the Fridge tab",
+    items: [
+      "❓ Help: how to use each screen. Every page links to its section at the bottom.",
+      "✨ What's new: this page. A note shows up when there's an update you haven't seen.",
+      "Meals: the fridge has its own Fridge tab, so it's easy to see what food you have.",
+    ],
+    href: "/help",
+  },
+  {
+    id: "2026-12-15-apple-calendar",
+    date: "2026-12-15",
+    title: "Apple Calendar",
+    items: [
+      "Settings → Calendars → + Apple Calendar (iCloud): paste a Public Calendar link and your events keep themselves up to date.",
+      "Or 📷 Apple Calendar screenshot: take a screenshot in Day or list view and check the events before saving.",
+    ],
+    href: "/settings",
+  },
+  {
+    id: "2026-12-15-ui",
+    date: "2026-12-15",
+    title: "Swipes, Undo and your own phone tabs",
+    items: [
+      "Swipe a task right to finish it, or all the way left to move it to tomorrow. Undo shows for 5 seconds.",
+      "Settings → Phone tabs: pick the three tabs in the middle of your phone's bottom bar.",
+      "Today's timeline is a compact window by default; tap Whole day to see every hour.",
+      "Finishing your Top 3 gets a small celebration.",
+    ],
+    href: "/today",
+  },
+  {
+    id: "2026-12-15-calendar-pets",
+    date: "2026-12-15",
+    title: "Calendar and Pets",
+    items: [
+      "Calendar: a month view of tasks, events, trips, birthdays and bills. Tap a day to see or add things.",
+      "Pets: a page for every pet, dogs and cats, each with its own checklist, meds, vet visits and weight.",
+    ],
+    href: "/calendar",
+  },
+  {
+    id: "2026-12-15-house",
+    date: "2026-12-15",
+    title: "House hunting",
+    items: ["A buying checklist, homes you're watching and what each would cost a month."],
+    href: "/house",
+  },
+  {
+    id: "2026-12-14-life",
+    date: "2026-12-14",
+    title: "Meals, Home, Play, Personal and more",
+    items: [
+      "Meals: recipes, the week's plan, a grocery list that builds itself and what's in the fridge.",
+      "Home: a cleaning and upkeep schedule, a few minutes a day.",
+      "Play: daily puzzle games with streaks.",
+      "Personal: journal, Watch & read, and Trips.",
+      "Memories, People, Money, Work and the Pencil page.",
+    ],
+  },
+  {
+    id: "2026-12-14-lists",
+    date: "2026-12-14",
+    title: "Lists, notifications and calendars",
+    items: [
+      "Lists: checklists like Apple Notes, with reminders and repeating items.",
+      "Notifications from the Home Screen app, at most 4 a day.",
+      "Siri quick-add, weather, and your calendars on the timeline.",
+    ],
+  },
+];
+
+export const NEWS_SEEN_KEY = "lifehub:news-seen";
+export const NEWS_EVENT = "lifehub:news-seen";
+
+export function markNewsSeen() {
+  localStorage.setItem(NEWS_SEEN_KEY, NEWS[0].id);
+  window.dispatchEvent(new Event(NEWS_EVENT));
+}
+
+/** Updates newer than the one last seen on this device. A first visit shows just the latest. */
+export function unseenNews(seen: string | null): NewsItem[] {
+  if (!seen) return NEWS.slice(0, 1);
+  const i = NEWS.findIndex((n) => n.id === seen);
+  return i === -1 ? NEWS.slice(0, 1) : NEWS.slice(0, i);
+}

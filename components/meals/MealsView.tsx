@@ -74,25 +74,17 @@ export function MealsView() {
             ["plan", "Plan"],
             ["recipes", `Recipes${m.recipes.length ? ` (${m.recipes.length})` : ""}`],
             ["groceries", `Groceries${left ? ` (${left})` : ""}`],
-            ["fridge", "What can I make?"],
+            ["fridge", "Fridge"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
-            aria-label={id === "fridge" ? label : undefined}
             onClick={() => setTab(id)}
             className={`btn shrink-0 px-4 ${tab === id ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "text-stone-600 dark:text-stone-400"}`}
           >
-            {id === "fridge" ? (
-              <>
-                <span className="sm:hidden">Fridge</span>
-                <span className="hidden sm:inline">{label}</span>
-              </>
-            ) : (
-              label
-            )}
+            {id === "fridge" ? `🧊 ${label}${m.pantry.length ? ` (${m.pantry.length})` : ""}` : label}
           </button>
         ))}
       </div>

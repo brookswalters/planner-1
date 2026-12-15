@@ -1,3 +1,10 @@
+## Keep Help and What's new current
+
+Whenever a change adds a screen or changes how people use one:
+
+- Add an entry at the top of `lib/whats-new.ts` (new unique `id`, today's date, plain-language bullets, an `href` to try it). This file is public: no personal names or data.
+- Update that screen's entry in `lib/help.ts` (or add one, with its `paths`). `tests/help.test.ts` fails if a screen has no guide.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
