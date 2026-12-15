@@ -43,9 +43,16 @@ export const NEWS: NewsItem[] = [
       "See what you did last time, 🏆 badges for new bests, and a progress line for each lift.",
       "A weekly goal with a streak, shown on Today once you start using Gym.",
       "Your share of the membership comes from your gym bill in Money.",
-      "Find it from Health or More. Private to you and never sent to Claude.",
+      "Find it from Health or More. Private to you.",
     ],
     href: "/gym",
+  },
+  {
+    id: "2026-12-15-someday-hold",
+    date: "2026-12-15",
+    title: "Tidier Someday",
+    items: ["Someday no longer shows a Delete button on every task. Press and hold a task (or swipe it left) to delete it, or tap Edit to show Delete on all of them."],
+    href: "/week",
   },
   {
     id: "2026-12-15-ship-delete",
