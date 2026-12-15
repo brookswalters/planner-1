@@ -68,7 +68,7 @@ Rules:
 - Do not create a task that duplicates one in OPEN_TASKS (same action, even if worded differently). Skip it.
 - area is one of: work, personal, dog_care, money, cards, home, meals.
   - work: their job: tickets, reports, projects, meetings, coworkers.
-  - dog_care: pets: vet, food, meds, flea/tick, walks, grooming.
+  - dog_care: pets (dogs and cats): vet, food, meds, flea/tick, walks, litter, grooming.
   - money: bills, payments, budget, bank, credit cards (the financial kind), taxes.
   - cards: sports cards, eBay listings, shipping card orders, card shows.
   - home: chores and cleaning, laundry, house upkeep and repairs (furnace filter, gutters), car maintenance.

@@ -1,7 +1,14 @@
 // Hank (dog care): pure helpers shared by the page, the Today tile and tests.
 import { addDays, daysBetween } from "./time";
 
-export type Pet = { id: string; name: string; money_category?: string | null };
+export type Species = "dog" | "cat" | "other";
+export type Pet = { id: string; name: string; money_category?: string | null; species?: Species; sort?: number };
+export const SPECIES: { id: Species; label: string; emoji: string }[] = [
+  { id: "dog", label: "Dog", emoji: "🐕" },
+  { id: "cat", label: "Cat", emoji: "🐈" },
+  { id: "other", label: "Other", emoji: "🐾" },
+];
+export const petEmoji = (p: Pick<Pet, "species"> | null | undefined) => SPECIES.find((s) => s.id === (p?.species ?? "dog"))?.emoji ?? "🐾";
 export type CareItem = { id: string; pet_id: string; label: string; sort: number; archived: boolean };
 export type PetMed = {
   id: string;
@@ -27,11 +34,19 @@ export type VetVisit = {
 };
 export type Weight = { id: string; pet_id: string; day: string; lbs: number };
 
-export const STARTER_CHECKLIST = ["Breakfast", "Dinner", "Meds", "Walk"];
-export const STARTER_MEDS = [
-  { name: "Flea & tick", every_days: 30 },
-  { name: "Heartworm", every_days: 30 },
-];
+export const STARTER_CHECKLIST: Record<Species, string[]> = {
+  dog: ["Breakfast", "Dinner", "Meds", "Walk"],
+  cat: ["Breakfast", "Dinner", "Fresh water", "Litter box"],
+  other: ["Food", "Water"],
+};
+export const STARTER_MEDS: Record<Species, { name: string; every_days: number }[]> = {
+  dog: [
+    { name: "Flea & tick", every_days: 30 },
+    { name: "Heartworm", every_days: 30 },
+  ],
+  cat: [{ name: "Flea treatment", every_days: 30 }],
+  other: [],
+};
 export const EVERY_OPTIONS = [
   { days: 1, label: "Daily" },
   { days: 7, label: "Weekly" },

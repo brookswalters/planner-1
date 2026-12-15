@@ -38,7 +38,7 @@ const WIDE_REST = [
   { href: "/play", label: "Play", Icon: IconPlay },
   { href: "/memories", label: "Memories", Icon: IconMemories },
   { href: "/people", label: "People", Icon: IconPeople },
-  { href: "/hank", label: "Hank", Icon: IconPaw },
+  { href: "/pets", label: "Pets", Icon: IconPaw, also: ["/hank"] },
   { href: "/settings", label: "Settings", Icon: IconSettings },
 ];
 // Phone tab bar: five slots, the rest live under More.
@@ -59,6 +59,7 @@ const UNDER_MORE = [
   "/memories",
   "/people",
   "/hank",
+  "/pets",
   "/settings",
 ];
 

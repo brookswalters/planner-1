@@ -3,10 +3,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { NOT_SPENDING } from "@/lib/money";
-import { STARTER_CHECKLIST, STARTER_MEDS, type CareItem, type Pet, type PetMed, type VetVisit, type Weight } from "@/lib/hank";
+import {
+  STARTER_CHECKLIST,
+  STARTER_MEDS,
+  type CareItem,
+  type Pet,
+  type PetMed,
+  type Species,
+  type VetVisit,
+  type Weight,
+} from "@/lib/hank";
 
 export type HankData = {
   loaded: boolean;
+  /** Every pet (for the switcher); `pet` is the one shown. */
+  pets: Pet[];
   pet: Pet | null;
   items: CareItem[];
   checked: Set<string>; // item ids done today
@@ -21,6 +32,7 @@ export type HankData = {
 
 const EMPTY: HankData = {
   loaded: false,
+  pets: [],
   pet: null,
   items: [],
   checked: new Set(),
@@ -31,8 +43,8 @@ const EMPTY: HankData = {
   categories: [],
 };
 
-/** Everything for the (first) dog. Reloads when the planner's tasks change, since finishing a dose task updates a med. */
-export function useHank({ full = false }: { full?: boolean } = {}) {
+/** Everything for one pet (the first unless petId says). Reloads when the planner's tasks change, since finishing a dose task updates a med. */
+export function useHank({ full = false, petId = null }: { full?: boolean; petId?: string | null } = {}) {
   const supabase = supabaseBrowser();
   const { userId, today, tasks, refresh } = useData();
   const [data, setData] = useState<HankData>(EMPTY);
@@ -41,14 +53,21 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
   const load = useCallback(async () => {
     if (!userId) return;
     const n = ++seq.current;
-    const { data: pets } = await supabase
+    // species and sort come with the Pets SQL update; fall back to the basics before it runs.
+    let petsR = await supabase
       .from("pets")
-      .select(full ? "id, name, money_category" : "id, name")
-      .order("created_at")
-      .limit(1);
-    const pet = (pets?.[0] as Pet | undefined) ?? null;
+      .select(full ? "id, name, money_category, species, sort" : "id, name, species, sort")
+      .order("sort")
+      .order("created_at");
+    if (petsR.error)
+      petsR = (await supabase
+        .from("pets")
+        .select(full ? "id, name, money_category" : "id, name")
+        .order("created_at")) as typeof petsR;
+    const pets = ((petsR.data ?? []) as unknown as Pet[]).map((p) => ({ ...p, species: p.species ?? "dog" }));
+    const pet = pets.find((p) => p.id === petId) ?? pets[0] ?? null;
     if (!pet) {
-      if (n === seq.current) setData({ ...EMPTY, loaded: true });
+      if (n === seq.current) setData({ ...EMPTY, loaded: true, pets });
       return;
     }
     const [itemsR, checksR, medsR, visitsR, weightsR, moneyR, catsR] = await Promise.all([
@@ -75,6 +94,7 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
     if (n !== seq.current) return;
     setData({
       loaded: true,
+      pets,
       pet,
       items: (itemsR.data ?? []) as CareItem[],
       checked: new Set((checksR.data ?? []).map((c) => c.item_id as string)),
@@ -84,7 +104,7 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
       moneyOn: !!(moneyR.data as { set_up_at?: string | null } | null)?.set_up_at,
       categories,
     });
-  }, [supabase, userId, today, full]);
+  }, [supabase, userId, today, full, petId]);
 
   // Initial load, and again whenever today's tasks change (a dose task finished on Today updates the med).
   useEffect(() => {
@@ -96,13 +116,13 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
   useEffect(() => {
     if (!userId) return;
     const ch = supabase
-      .channel(`hank-${userId}-${full ? "page" : "tile"}`)
+      .channel(`hank-${userId}-${full ? "page" : "tile"}-${petId ?? "first"}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "pet_care_checks", filter: `user_id=eq.${userId}` }, () => load())
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [supabase, userId, load, full]);
+  }, [supabase, userId, load, full, petId]);
 
   const toggle = useCallback(
     async (itemId: string) => {
@@ -127,22 +147,31 @@ export function useHank({ full = false }: { full?: boolean } = {}) {
   );
 
   const setup = useCallback(
-    async (name: string) => {
+    async (name: string, species: Species = "dog", onCreated?: (id: string) => void) => {
       if (!userId) return "Not signed in";
-      const { data: pet, error } = await supabase
-        .from("pets")
-        .insert({ user_id: userId, name: name.trim() || "Hank" })
-        .select("id")
-        .single();
-      if (error) return error.message;
+      const row = {
+        user_id: userId,
+        name: name.trim().slice(0, 40) || "Hank",
+        ...(species !== "dog" ? { species } : {}),
+        sort: data.pets.length,
+      };
+      let ins = await supabase.from("pets").insert(row).select("id").single();
+      // Before the Pets SQL update there's no species/sort column: a dog still works.
+      if (ins.error && species === "dog")
+        ins = await supabase.from("pets").insert({ user_id: userId, name: row.name }).select("id").single();
+      if (ins.error) return /species|sort/.test(ins.error.message) ? "Run the Pets SQL update in Supabase first." : ins.error.message;
+      const pet = ins.data;
       const r1 = await supabase
         .from("pet_care_items")
-        .insert(STARTER_CHECKLIST.map((label, i) => ({ pet_id: pet.id, user_id: userId, label, sort: i })));
-      const r2 = await supabase.from("pet_meds").insert(STARTER_MEDS.map((m) => ({ ...m, pet_id: pet.id, user_id: userId })));
+        .insert(STARTER_CHECKLIST[species].map((label, i) => ({ pet_id: pet.id, user_id: userId, label, sort: i })));
+      const r2 = STARTER_MEDS[species].length
+        ? await supabase.from("pet_meds").insert(STARTER_MEDS[species].map((m) => ({ ...m, pet_id: pet.id, user_id: userId })))
+        : { error: null };
+      onCreated?.(pet.id);
       await load();
       return r1.error?.message ?? r2.error?.message ?? null;
     },
-    [supabase, userId, load],
+    [supabase, userId, load, data.pets.length],
   );
 
   /** After a med or visit changes: create any due dog_care tasks, then refresh Today and this view. */

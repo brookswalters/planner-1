@@ -1,7 +1,6 @@
-import { HankView } from "@/components/hank/HankView";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Hank · Life Hub" };
-
+// Hank's page grew into Pets; old links and home-screen shortcuts still land there.
 export default function HankPage() {
-  return <HankView />;
+  redirect("/pets");
 }

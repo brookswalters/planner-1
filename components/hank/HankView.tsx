@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   EVERY_OPTIONS,
+  SPECIES,
+  STARTER_CHECKLIST,
+  STARTER_MEDS,
+  petEmoji,
+  type Species,
   chargeMatches,
   chargeWindow,
   everyLabel,
@@ -26,44 +32,193 @@ const H2 = ({ children }: { children: React.ReactNode }) => (
   <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{children}</h2>
 );
 
-export function HankView() {
-  const h = useHank({ full: true });
-  const [name, setName] = useState("Hank");
+function AddPet({ h, first, onAdded, onCancel }: { h: H; first: boolean; onAdded: (id: string) => void; onCancel?: () => void }) {
+  const [name, setName] = useState(first ? "Hank" : "");
+  const [species, setSpecies] = useState<Species>("dog");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="card space-y-3 p-4"
+      aria-label="Add a pet"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        setBusy(true);
+        setError(await h.setup(name, species, onAdded));
+        setBusy(false);
+      }}
+    >
+      {first && (
+        <p>
+          For each pet: a daily checklist, meds and flea treatment on a schedule, vet visits with costs, and a weight log. Doses, refills
+          and vet visits show up on Today as Pet care tasks.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of pet">
+        {SPECIES.map((sp) => (
+          <button
+            type="button"
+            key={sp.id}
+            aria-pressed={species === sp.id}
+            onClick={() => setSpecies(sp.id)}
+            className={`min-h-11 rounded-full border px-4 ${species === sp.id ? "border-orange-500 bg-orange-500 text-white" : "border-stone-300 dark:border-stone-700"}`}
+          >
+            {sp.emoji} {sp.label}
+          </button>
+        ))}
+      </div>
+      <label className="block">
+        <span className="text-sm text-stone-500">Name</span>
+        <input
+          className="input mt-1 w-full"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={40}
+          aria-label="Pet's name"
+          required
+        />
+      </label>
+      <p className="text-sm text-stone-500">
+        Starts with: {STARTER_CHECKLIST[species].join(", ")}
+        {STARTER_MEDS[species].length ? `; ${STARTER_MEDS[species].map((m) => m.name.toLowerCase()).join(" and ")} every 30 days` : ""}. You
+        can change any of it.
+      </p>
+      <div className="flex gap-2">
+        <button className="btn-primary" disabled={busy || !name.trim()}>
+          {first ? `Set up ${name.trim() || "your pet"}'s page` : `Add ${name.trim() || "pet"}`}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn-ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+      {error && <p className="text-red-600">{error}</p>}
+    </form>
+  );
+}
+
+function PetSettings({ h, onError, onRemoved, onClose }: Props & { onRemoved: () => void; onClose: () => void }) {
+  const pet = h.pet!;
+  const [name, setName] = useState(pet.name);
+  const [species, setSpecies] = useState<Species>(pet.species ?? "dog");
+  const save = async () => {
+    const { error } = await h.supabase
+      .from("pets")
+      .update({ name: name.trim().slice(0, 40) || pet.name, species })
+      .eq("id", pet.id);
+    onError(error ? (/species/.test(error.message) ? "Run the Pets SQL update in Supabase first." : error.message) : null);
+    await h.reload();
+    onClose();
+  };
+  const remove = async () => {
+    if (!window.confirm(`Remove ${pet.name}'s page, with its checklist, meds, vet visits and weights? This can't be undone.`)) return;
+    // Open tasks for this pet's doses, refills and upcoming vet visits go with it.
+    const medIds = h.meds.map((m) => m.id);
+    const visitTasks = h.visits.map((v) => v.task_id).filter(Boolean) as string[];
+    if (medIds.length) await h.supabase.from("tasks").delete().in("pet_med_id", medIds).in("status", ["todo", "doing"]);
+    if (visitTasks.length) await h.supabase.from("tasks").delete().in("id", visitTasks).in("status", ["todo", "doing"]);
+    const { error } = await h.supabase.from("pets").delete().eq("id", pet.id);
+    onError(error?.message ?? null);
+    onRemoved();
+    await h.sync();
+  };
+  return (
+    <section className="card space-y-3 p-4" aria-label={`${pet.name} settings`}>
+      <label className="block">
+        <span className="text-sm text-stone-500">Name</span>
+        <input
+          className="input mt-1 w-full"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={40}
+          aria-label="Rename pet"
+        />
+      </label>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of pet">
+        {SPECIES.map((sp) => (
+          <button
+            type="button"
+            key={sp.id}
+            aria-pressed={species === sp.id}
+            onClick={() => setSpecies(sp.id)}
+            className={`min-h-11 rounded-full border px-4 ${species === sp.id ? "border-orange-500 bg-orange-500 text-white" : "border-stone-300 dark:border-stone-700"}`}
+          >
+            {sp.emoji} {sp.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-primary" onClick={save}>
+          Save
+        </button>
+        <button className="btn-ghost" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="btn-ghost ml-auto text-red-600" onClick={remove}>
+          Remove {pet.name}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function HankView() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const petId = params.get("pet");
+  const h = useHank({ full: true, petId });
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const pick = (id: string | null) => {
+    setAdding(false);
+    setSettings(false);
+    router.replace(id ? `/pets?pet=${id}` : "/pets", { scroll: false });
+  };
 
   if (!h.loaded) return <div className="mx-auto max-w-3xl text-stone-500">Loading…</div>;
 
   if (!h.pet) {
     return (
       <div className="mx-auto max-w-xl space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dog care</h1>
-        <div className="card space-y-3 p-4">
-          <p>
-            A daily checklist (breakfast, dinner, meds, walk), flea/tick and heartworm on a schedule, vet visits and a weight log. Doses,
-            refills and vet visits show up on Today as Dog Care tasks.
-          </p>
-          <label className="block">
-            <span className="text-sm text-stone-500">Dog&apos;s name</span>
-            <input className="input mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-          </label>
-          <button
-            className="btn-primary"
-            onClick={async () => {
-              const e = await h.setup(name);
-              setError(e);
-            }}
-          >
-            Set up {name.trim() || "Hank"}&apos;s page
-          </button>
-          {error && <p className="text-red-600">{error}</p>}
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Pets</h1>
+        <AddPet h={h} first onAdded={pick} />
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{h.pet.name}</h1>
+      <nav className="flex gap-1 overflow-x-auto" aria-label="Pets">
+        {h.pets.map((p) => {
+          const on = p.id === h.pet!.id;
+          return (
+            <button
+              key={p.id}
+              aria-current={on ? "page" : undefined}
+              onClick={() => pick(p.id)}
+              className={`btn shrink-0 px-4 ${on ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "text-stone-600 dark:text-stone-400"}`}
+            >
+              {petEmoji(p)} {p.name}
+            </button>
+          );
+        })}
+        <button className="btn shrink-0 px-4 text-stone-600 dark:text-stone-400" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+          + Add pet
+        </button>
+      </nav>
+      {adding && <AddPet h={h} first={false} onAdded={pick} onCancel={() => setAdding(false)} />}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+          {petEmoji(h.pet)} {h.pet.name}
+        </h1>
+        <button className="btn-ghost min-h-10 px-3 text-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>
+          {settings ? "Close" : "Edit pet"}
+        </button>
+      </div>
+      {settings && <PetSettings h={h} onError={setError} onRemoved={() => pick(null)} onClose={() => setSettings(false)} />}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <Checklist h={h} onError={setError} />
@@ -312,7 +467,7 @@ function MedRow({
             />
           </label>
           <p className="col-span-2 text-stone-500">
-            When a dose is due it lands on Today as a Dog Care task. With 1 dose left you get a refill task.
+            When a dose is due it lands on Today as a Pet care task. With 1 dose left you get a refill task.
           </p>
           <button className="btn-ghost col-span-2 min-h-10 justify-self-start px-3 text-red-600" onClick={onRemove}>
             Remove {m.name}
@@ -334,7 +489,7 @@ function Vet({ h, onError }: Props) {
   const [adding, setAdding] = useState(false);
   const [charges, setCharges] = useState<Charge[]>([]);
   const { upcoming, past } = splitVisits(h.visits, h.today);
-  const petName = h.pet?.name ?? "Hank";
+  const petName = h.pet?.name ?? "Pet";
   const cat = category.trim() || vetCategory(h.pet?.money_category, h.categories);
   const year = h.today.slice(0, 4);
   const yearTotal = vetYearTotal(h.visits, year);
@@ -564,7 +719,7 @@ function Vet({ h, onError }: Props) {
           />
           <button className="btn-primary col-span-2 justify-self-start sm:col-span-4">Save visit</button>
           <p className="col-span-2 text-sm text-stone-500 sm:col-span-4">
-            Upcoming visits go on your planner as a Dog Care task{time ? " with a reminder before it" : ""}.
+            Upcoming visits go on your planner as a Pet care task{time ? " with a reminder before it" : ""}.
             {h.moneyOn &&
               " If the bill is paid by card, the app offers to use that charge once your bank import brings it in, so it isn't counted twice."}
           </p>

@@ -107,7 +107,7 @@ export function NotionCard() {
       ) : (
         <div className="space-y-3">
           <p className="text-stone-600 dark:text-stone-400">
-            Sync your <strong>Work</strong> tasks with your Notion Tasks database, both ways. Personal, Dog Care, Money and the rest stay in
+            Sync your <strong>Work</strong> tasks with your Notion Tasks database, both ways. Personal, Pet care, Money and the rest stay in
             the app.
           </p>
           {!status.sources ? (
