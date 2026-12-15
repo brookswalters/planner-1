@@ -142,7 +142,17 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
           <button className="btn-outline" onClick={act(() => moveToSomeday(task.id))}>
             Someday
           </button>
-          <button className="btn-outline text-red-600 dark:text-red-400" onClick={act(() => deleteTask(task.id))}>
+          <button
+            className="btn-outline text-red-600 dark:text-red-400"
+            onClick={() => {
+              if (
+                task.card_ref &&
+                !window.confirm("Remove this reminder? It won't come back. Card Vault still shows the card as not shipped; if you shipped it, tap Done instead to mark it Shipped there.")
+              )
+                return;
+              void act(() => deleteTask(task.id))();
+            }}
+          >
             Delete
           </button>
         </div>

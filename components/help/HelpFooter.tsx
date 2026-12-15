@@ -10,11 +10,10 @@ export function HelpFooter({ home }: { home: string }) {
   if (path === "/help" || path === "/whats-new" || path === "/pencil") return null;
   const topic = helpFor(path);
   return (
-    <footer className="mx-auto mt-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-2 text-sm text-stone-500">
+    <footer className="mx-auto mt-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-1 text-sm text-stone-500">
       <Link href={topic ? `/help#${topic.id}` : "/help"} className="btn-ghost min-h-11 px-3">
         ❓ {topic ? `How to use ${topic.title}` : "Help"}
       </Link>
-      <span aria-hidden>·</span>
       <Link href="/whats-new" className="btn-ghost min-h-11 px-3">
         ✨ What&apos;s new
       </Link>

@@ -380,7 +380,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       setSnap((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }));
       setSomeday((l) => l.filter((t) => t.id !== id));
-      await supabase.from("tasks").delete().eq("id", id);
+      // A Card Vault "Ship …" task is dropped, not deleted, so the Cards sync remembers it was dismissed
+      // and doesn't make it again. Card Vault itself isn't changed.
+      const { data: dropped } = await supabase.from("tasks").update({ status: "dropped" }).eq("id", id).not("card_ref", "is", null).select("id");
+      if (!dropped?.length) await supabase.from("tasks").delete().eq("id", id);
     },
     [supabase],
   );

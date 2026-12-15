@@ -91,16 +91,18 @@ export async function syncShipTasks(lh: SupabaseClient, uid: string, cvUid: stri
     .select("id, card_ref, status, completed_at")
     .eq("user_id", uid)
     .not("card_ref", "is", null)
-    .or(`status.in.(todo,doing),completed_at.gte.${addDays(today, -3)}T00:00:00Z`);
+    .or(`status.in.(todo,doing,dropped),completed_at.gte.${addDays(today, -3)}T00:00:00Z`);
   if (error) throw error;
   const tasks = (data ?? []) as Task[];
   const open = tasks.filter((t) => t.status === "todo" || t.status === "doing");
   const recentlyDone = new Set(tasks.filter((t) => t.status === "done").map((t) => t.card_ref));
+  // Ship reminders the person deleted: don't make them again.
+  const dismissed = new Set(tasks.filter((t) => t.status === "dropped").map((t) => t.card_ref));
   let added = 0;
   let closed = 0;
 
   for (const [ref, item] of toShip) {
-    if (open.some((t) => t.card_ref === ref)) continue;
+    if (open.some((t) => t.card_ref === ref) || dismissed.has(ref)) continue;
     if (recentlyDone.has(ref)) {
       await setShipped(cvUid, ref, true); // checked off here, but Card Vault didn't hear about it
       continue;

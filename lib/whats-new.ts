@@ -13,6 +13,12 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-15-ship-delete",
+    date: "2026-12-15",
+    title: "Fix: deleting a Ship reminder",
+    items: ["Deleting a “Ship …” card task now removes it for good. Before, it came back the next time Today loaded. If you shipped the card, tap Done instead: that marks it Shipped in Card Vault."],
+  },
+  {
     id: "2026-12-15-health",
     date: "2026-12-15",
     title: "Health",
