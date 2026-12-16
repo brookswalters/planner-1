@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { occursOn, repeatLabel, seriesKey } from "@/lib/event-series";
+
+const s = (freq: "weekdays" | "weekly" | "biweekly" | "monthly", first_day: string, until: string | null = null) => ({ freq, first_day, until });
+
+describe("event series", () => {
+  it("every weekday skips weekends and days before the first", () => {
+    const x = s("weekdays", "2026-12-14");
+    expect(occursOn(x, "2026-12-13")).toBe(false);
+    expect(occursOn(x, "2026-12-18")).toBe(true);
+    expect(occursOn(x, "2026-12-19")).toBe(false);
+    expect(occursOn(x, "2027-01-04")).toBe(true);
+  });
+  it("weekly and every other week keep the weekday", () => {
+    expect(occursOn(s("weekly", "2026-12-15"), "2026-12-22")).toBe(true);
+    expect(occursOn(s("weekly", "2026-12-15"), "2026-12-23")).toBe(false);
+    const b = s("biweekly", "2026-12-15");
+    expect(occursOn(b, "2026-12-22")).toBe(false);
+    expect(occursOn(b, "2026-12-29")).toBe(true);
+    expect(occursOn(b, "2027-03-23")).toBe(true); // across the DST switch
+  });
+  it("monthly is the same nth weekday, and a 5th means last", () => {
+    const m = s("monthly", "2026-12-08"); // 2nd Tuesday
+    expect(occursOn(m, "2027-01-12")).toBe(true);
+    expect(occursOn(m, "2027-01-05")).toBe(false);
+    const last = s("monthly", "2026-12-29"); // 5th Tuesday = last
+    expect(occursOn(last, "2027-01-26")).toBe(true);
+    expect(occursOn(last, "2027-03-30")).toBe(true);
+    expect(occursOn(last, "2027-03-23")).toBe(false);
+  });
+  it("stops after until", () => {
+    const x = s("weekly", "2026-12-15", "2027-01-05");
+    expect(occursOn(x, "2027-01-05")).toBe(true);
+    expect(occursOn(x, "2027-01-12")).toBe(false);
+  });
+  it("labels and keys", () => {
+    expect(repeatLabel("weekly", "2026-12-15")).toBe("Every Tuesday");
+    expect(repeatLabel("biweekly", "2026-12-15")).toBe("Every other Tuesday");
+    expect(repeatLabel("monthly", "2026-12-29")).toBe("Monthly on the last Tuesday");
+    expect(seriesKey("  [Daily]  Stand Up ", "10:30:00")).toBe(seriesKey("[daily] stand up", "10:30"));
+  });
+});

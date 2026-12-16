@@ -5,6 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClient, PARSE_MODEL, ParseError } from "./claude";
+import { REPEATS, type Repeats } from "./event-series";
 import { ctToISO, TZ } from "./time";
 
 const ClaudeEvent = z.object({
@@ -13,10 +14,13 @@ const ClaudeEvent = z.object({
   start: z.string().nullable(),
   end: z.string().nullable(),
   all_day: z.boolean(),
+  repeats: z.enum(REPEATS),
 });
+// What the browser sends back can leave repeats out.
+const InEvent = ClaudeEvent.extend({ repeats: z.enum(REPEATS).catch("none") });
 const ClaudeOut = z.object({ events: z.array(ClaudeEvent) });
 
-export type ShotEvent = { title: string; date: string; start: string | null; end: string | null; all_day: boolean };
+export type ShotEvent = { title: string; date: string; start: string | null; end: string | null; all_day: boolean; repeats: Repeats };
 
 const SYSTEM = `You read calendar screenshots (Outlook, Apple Calendar on iPhone/iPad/Mac, or Google Calendar: day, week, month or list view) and list every event you can see.
 
@@ -28,6 +32,7 @@ Rules:
 - Apple Calendar list view: each row is one event, with its time (or "all-day") next to it under a date heading.
 - A month view that shows only dots for a day has no readable events for it: skip those days.
 - Skip things that aren't events: the current-time line, "Free" slots, working-hours shading, the mini month calendar, and the sidebar.
+- repeats: "none" unless the screenshot shows it's a recurring meeting: the recurring icon (circular arrows) on the block, or a title that says so ("[Daily]", "Daily", "Weekly", "Biweekly", "Monthly"). Then: "weekdays" for daily meetings, "weekly", "biweekly" (every other week), or "monthly" (the same weekday each month). Recurring icon but no hint how often: "weekly".
 - If the image isn't a calendar, return an empty list.`;
 
 const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -37,13 +42,13 @@ const ymd = /^\d{4}-\d{2}-\d{2}$/;
 export function validateShotEvents(raw: unknown[]): ShotEvent[] {
   const out: ShotEvent[] = [];
   for (const r of raw) {
-    const p = ClaudeEvent.safeParse(r);
+    const p = InEvent.safeParse(r);
     if (!p.success) continue;
     const e = p.data;
     const title = e.title.trim().slice(0, 200) || "Busy";
     if (!ymd.test(e.date) || Number.isNaN(Date.parse(e.date))) continue;
     if (e.all_day) {
-      out.push({ title, date: e.date, start: null, end: null, all_day: true });
+      out.push({ title, date: e.date, start: null, end: null, all_day: true, repeats: e.repeats });
       continue;
     }
     if (!e.start || !hhmm.test(e.start)) continue;
@@ -53,7 +58,7 @@ export function validateShotEvents(raw: unknown[]): ShotEvent[] {
       const m = Math.min(toMin(e.start) + 30, 23 * 60 + 59);
       end = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
     }
-    out.push({ title, date: e.date, start: e.start, end, all_day: false });
+    out.push({ title, date: e.date, start: e.start, end, all_day: false, repeats: e.repeats });
   }
   return out.sort((a, b) => (a.date + (a.start ?? "")).localeCompare(b.date + (b.start ?? "")));
 }
@@ -64,7 +69,7 @@ export type ShotCalendar = "work" | "personal";
 export const shotPrefix = (userId: string, calendar: ShotCalendar, date: string) => `${calendar === "work" ? "shot" : "shotp"}|${userId}|${date}|`;
 
 /** Event rows for events_cache, from a screenshot of the work or personal calendar. */
-export function shotRows(userId: string, events: ShotEvent[], calendar: ShotCalendar = "work") {
+export function shotRows(userId: string, events: Omit<ShotEvent, "repeats">[], calendar: ShotCalendar = "work") {
   const toMin = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
   return events.map((e) => {
     const start_at = e.all_day ? ctToISO(e.date, 0) : ctToISO(e.date, toMin(e.start!));

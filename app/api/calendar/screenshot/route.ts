@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readCalendarImage, shotPrefix, shotRows, validateShotEvents } from "@/lib/calendar-image";
 import { ParseError } from "@/lib/claude";
+import { type EventSeries, occursOn, seriesKey } from "@/lib/event-series";
 import { supabaseServer } from "@/lib/supabase/server";
 import { TZ, todayCT } from "@/lib/time";
 
@@ -50,13 +51,41 @@ export async function PUT(req: Request) {
   const { calendar } = body.data;
   const events = validateShotEvents(body.data.events);
   const days = [...new Set(events.map((e) => e.date))];
+
+  // Meetings marked as repeating become a series (unless one with the same title and time exists).
+  const { data: have } = await supabase.from("event_series").select("id, title, start_time, all_day, freq, first_day, until").eq("calendar", calendar);
+  const series = (have ?? []) as Pick<EventSeries, "id" | "title" | "start_time" | "all_day" | "freq" | "first_day" | "until">[];
+  const known = new Set(series.map((x) => seriesKey(x.title, x.all_day ? null : x.start_time)));
+  const fresh = new Map<string, (typeof events)[number]>();
+  for (const e of events) {
+    if (e.repeats === "none") continue;
+    const k = seriesKey(e.title, e.start);
+    if (known.has(k)) continue;
+    const prev = fresh.get(k);
+    if (!prev || e.date < prev.date) fresh.set(k, e);
+  }
+  if (fresh.size) {
+    const { data: made, error } = await supabase
+      .from("event_series")
+      .insert([...fresh.values()].map((e) => ({ calendar, title: e.title, start_time: e.start, end_time: e.end, all_day: e.all_day, freq: e.repeats, first_day: e.date })))
+      .select("id, title, start_time, all_day, freq, first_day, until");
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    series.push(...((made ?? []) as typeof series));
+  }
+
+  // One-off meetings, minus the ones a series already puts on that day (no doubles on re-upload).
+  const covered = (e: (typeof events)[number]) =>
+    e.repeats !== "none" || series.some((x) => seriesKey(x.title, x.all_day ? null : x.start_time) === seriesKey(e.title, e.start) && occursOn(x, e.date));
+  const once = events.filter((e) => !covered(e));
+
   for (const d of days) await supabase.from("events_cache").delete().like("id", `${shotPrefix(userId, calendar, d)}%`);
-  const rows = [...new Map(shotRows(userId, events, calendar).map((r) => [r.id, r])).values()];
+  const rows = [...new Map(shotRows(userId, once, calendar).map((r) => [r.id, r])).values()];
   if (rows.length) {
     const { error } = await supabase.from("events_cache").upsert(rows, { onConflict: "id" });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({ saved: rows.length, days: days.length });
+  if (series.length) await supabase.rpc("event_series_fill", { p_today: todayCT() });
+  return NextResponse.json({ saved: rows.length, days: days.length, repeating: fresh.size, alreadyRepeating: events.filter((e) => e.repeats === "none" && covered(e)).length });
 }
 
 /** Clear screenshot events of one calendar for one day (or all of them). */

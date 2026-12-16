@@ -39,6 +39,8 @@ export async function GET(req: Request) {
   const gym = await admin.rpc("gym_tasks", { p_today: today });
   // Car maintenance by miles or time, and registration/inspection/insurance renewals.
   const car = await admin.rpc("car_due_tasks", { p_today: today });
+  // Repeating meetings from calendar screenshots: keep the next 8 weeks filled in.
+  const series = await admin.rpc("event_series_fill", { p_today: today });
   // New Letterboxd diary entries (public RSS) for everyone who added a username.
   let films = 0;
   const { data: lb } = await admin.from("media_settings").select("user_id, letterboxd_user").not("letterboxd_user", "is", null);
@@ -81,6 +83,7 @@ export async function GET(req: Request) {
     health_tasks: health.data ?? null,
     gym_tasks: gym.data ?? null,
     car_tasks: car.data ?? null,
+    meeting_series: series.data ?? null,
     letterboxd_films: films,
   });
 }

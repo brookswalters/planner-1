@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
+import { RepeatingMeetings } from "@/components/settings/RepeatingMeetings";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Feed = { id: string; calendar: string; label: string | null; last_fetched_at: string | null; last_error: string | null; event_count: number | null };
@@ -88,6 +89,8 @@ export function CalendarsCard() {
           <ScreenshotImportButton className="btn-ghost w-full text-sm" calendar="apple" label="📷 Apple Calendar screenshot" />
         </div>
       )}
+
+      {!adding && <RepeatingMeetings />}
 
       {adding && (
         <div className="space-y-3 rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-950">

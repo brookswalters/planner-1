@@ -152,6 +152,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("car_due_tasks", { p_today: today });
         if (!error) localStorage.setItem(carKey, today);
       }
+      // Repeating meetings (from calendar screenshots) fill the next 8 weeks.
+      const seriesKey = `lifehub:series-due:${uid}`;
+      if (localStorage.getItem(seriesKey) !== today) {
+        const { error } = await supabase.rpc("event_series_fill", { p_today: today });
+        if (!error) localStorage.setItem(seriesKey, today);
+      }
       // Gym: today's routines become "Gym: …" tasks; yesterday's missed ones are cleared.
       const gymKey = `lifehub:gym-due:${uid}`;
       if (localStorage.getItem(gymKey) !== today) {

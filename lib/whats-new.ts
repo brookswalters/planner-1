@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-16-repeat-meetings",
+    date: "2026-12-16",
+    title: "Repeating meetings from a screenshot",
+    items: [
+      "When you check a calendar screenshot, each meeting has ↻ Repeats: every weekday, weekly, every other week, or monthly.",
+      "A repeating meeting fills in the next 8 weeks on your timeline and keeps going, so one screenshot is enough.",
+      "Claude suggests Repeats when it sees the repeat icon or a title like [Daily]. Uploading the same day again won't double it.",
+      "Change or remove one in Settings → Calendars → Repeating meetings.",
+    ],
+    href: "/settings",
+  },
+  {
     id: "2026-12-16-search",
     date: "2026-12-16",
     title: "Search everything",

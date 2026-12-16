@@ -102,6 +102,7 @@ export const HELP: HelpTopic[] = [
       "Google: + Personal (Google) and paste the “Secret address in iCal format”.",
       "Outlook: + Work (Outlook) and paste the published ICS link.",
       "Can't share a link? Use 📷 Apple Calendar screenshot or 📷 Outlook screenshot: take a screenshot in Day or list view, check the events Claude reads, then Save. Upload the same day again to replace it.",
+      "Recurring meeting? When you check the events, set ↻ Repeats (every weekday, a weekday, every other week, or monthly) and it fills in the next 8 weeks and keeps going. Claude suggests it when the screenshot shows the repeat icon or a title like [Daily]. Change how often, set a last meeting, or remove it under Repeating meetings in Calendars.",
     ],
     tips: ["A Public Calendar link lets anyone who has it see that calendar, so only paste it here."],
   },

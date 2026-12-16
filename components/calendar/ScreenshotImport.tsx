@@ -1,9 +1,10 @@
 "use client";
 import { useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
+import { REPEATS, type Repeats, repeatLabel } from "@/lib/event-series";
 import { prettyDate, todayCT } from "@/lib/time";
 
-type Ev = { title: string; date: string; start: string | null; end: string | null; all_day: boolean };
+type Ev = { title: string; date: string; start: string | null; end: string | null; all_day: boolean; repeats: Repeats };
 
 /** Shrink to at most 2000px on the long side, as JPEG, so uploads stay small and fast. */
 export async function prepare(file: File): Promise<{ data: string; mediaType: "image/jpeg" }> {
@@ -72,7 +73,7 @@ function ScreenshotSheet({ calendar, onClose }: { calendar: Cal; onClose: () => 
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? "Couldn't read that screenshot.");
       if (!j.events?.length) throw new Error("Didn't find any events in that picture. Try the day or week view, zoomed so titles are readable.");
-      setEvents(j.events);
+      setEvents((j.events as Ev[]).map((e) => ({ ...e, repeats: e.repeats ?? "none" })));
       setStage("review");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Something went wrong.");
@@ -89,7 +90,11 @@ function ScreenshotSheet({ calendar, onClose }: { calendar: Cal; onClose: () => 
       setStage("review");
       return;
     }
-    setResult(`Saved ${j.saved} event${j.saved === 1 ? "" : "s"} on ${j.days} day${j.days === 1 ? "" : "s"}. They're on your timeline now.`);
+    const parts = [`Saved ${j.saved} event${j.saved === 1 ? "" : "s"} on ${j.days} day${j.days === 1 ? "" : "s"}.`];
+    if (j.repeating) parts.push(`${j.repeating} repeating meeting${j.repeating === 1 ? "" : "s"} added for the coming weeks.`);
+    if (j.alreadyRepeating) parts.push(`${j.alreadyRepeating} ${j.alreadyRepeating === 1 ? "was" : "were"} already repeating.`);
+    parts.push("They're on your timeline now.");
+    setResult(parts.join(" "));
     setStage("done");
   };
 
@@ -138,7 +143,10 @@ function ScreenshotSheet({ calendar, onClose }: { calendar: Cal; onClose: () => 
 
       {(stage === "review" || stage === "saving") && (
         <div>
-          <p className="mb-2 text-sm text-stone-500">Check these. Fix a title or time, or remove anything that&apos;s wrong.</p>
+          <p className="mb-2 text-sm text-stone-500">
+            Check these. Fix a title or time, or remove anything that&apos;s wrong. Set <strong>Repeats</strong> on a recurring meeting and it fills
+            in the coming weeks too.
+          </p>
           <div className="max-h-[55dvh] space-y-3 overflow-y-auto">
             {days.map((d) => (
               <div key={d}>
@@ -160,6 +168,21 @@ function ScreenshotSheet({ calendar, onClose }: { calendar: Cal; onClose: () => 
                         <button className="btn-ghost min-h-10 px-2 text-stone-400" onClick={() => setEvents((l) => l.filter((_, j) => j !== i))} aria-label={`Remove ${e.title}`}>
                           ✕
                         </button>
+                        <label className="flex basis-full items-center gap-2 text-sm text-stone-500">
+                          <span aria-hidden>↻</span>
+                          <select
+                            className={`input min-h-10 flex-1 py-1 text-sm ${e.repeats !== "none" ? "font-medium text-stone-900 dark:text-stone-100" : ""}`}
+                            value={e.repeats}
+                            onChange={(x) => patch(i, { repeats: x.target.value as Repeats })}
+                            aria-label={`Repeats: ${e.title}`}
+                          >
+                            {REPEATS.map((r) => (
+                              <option key={r} value={r}>
+                                {repeatLabel(r, e.date)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       </li>
                     ),
                   )}
