@@ -5,6 +5,7 @@ import { IconFocus, IconMoon } from "@/components/icons";
 import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { CardsTile } from "@/components/cards/CardsTile";
 import { GymTile } from "@/components/gym/GymTile";
+import { TripTile } from "@/components/trips/TripTile";
 import { HankTile } from "@/components/hank/HankTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
@@ -107,6 +108,7 @@ export function TodayView() {
           <TaskList onOpen={open} />
           <WeatherStrip />
           <PeopleTile />
+          <TripTile />
           <HankTile />
           <GymTile />
           <PlayTile />

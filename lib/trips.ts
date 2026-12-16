@@ -12,6 +12,11 @@ export type Trip = {
   notes: string | null;
   memory_id: string | null;
   created_at: string;
+  /** Travel that blocks the timeline: leaving on the first day, heading home on the last ("HH:MM[:SS]"). */
+  leave_time?: string | null;
+  leave_min?: number | null;
+  back_time?: string | null;
+  back_min?: number | null;
 };
 export type TripItem = {
   id: string;
@@ -125,4 +130,27 @@ export function tripProgress(items: TripItem[]) {
   const pack = items.filter((i) => i.kind === "pack");
   const todo = items.filter((i) => i.kind === "todo");
   return { packed: pack.filter((i) => i.done).length, pack: pack.length, done: todo.filter((i) => i.done).length, todo: todo.length };
+}
+
+/** The trip to show on Today: one going on now, else the next one starting within 30 days. */
+export function tripForToday<T extends Pick<Trip, "start_on" | "end_on">>(trips: T[], today: string): T | null {
+  const now = trips.find((t) => tripPhase(t, today) === "now");
+  if (now) return now;
+  const soon = trips
+    .filter((t) => t.start_on && t.start_on > today && daysBetween(today, t.start_on) <= 30)
+    .sort((a, b) => a.start_on!.localeCompare(b.start_on!));
+  return soon[0] ?? null;
+}
+
+/** Packing items from another trip that this one doesn't have yet (by name). */
+export function packFrom<T extends Pick<TripItem, "kind" | "title" | "category">>(src: T[], have: Pick<TripItem, "title">[]): T[] {
+  const seen = new Set(have.map((i) => i.title.trim().toLowerCase()));
+  const out: T[] = [];
+  for (const i of src) {
+    const k = i.title.trim().toLowerCase();
+    if (i.kind !== "pack" || seen.has(k)) continue;
+    seen.add(k);
+    out.push(i);
+  }
+  return out;
 }

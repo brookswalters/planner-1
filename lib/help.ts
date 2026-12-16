@@ -277,6 +277,8 @@ export const HELP: HelpTopic[] = [
       "Journal: one line a night (Shutdown asks for it), with an optional longer entry. On this day shows lines from past years.",
       "Watch & read: add what you want to watch or read, then move it to in progress and done, with stars.",
       "Trips: dates, budget, a packing list and to-dos that land on Today on their day. Afterwards, Make it a memory.",
+      "Trips: “Copy what I packed for…” adds a past trip's packing list (skipping what you have). Set when you leave and head home to block out your timeline; trip days show as ✈️ on your calendar so the brain dump plans around them.",
+      "Today counts down to a trip in the next 30 days with how much is packed, then shows Day 2 of 5 while you're away.",
     ],
   },
   {

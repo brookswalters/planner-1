@@ -13,6 +13,7 @@ import {
   PACK_CATEGORIES,
   PACK_STARTER,
   dateRange,
+  packFrom,
   tripMemory,
   tripPhase,
   tripProgress,
@@ -288,6 +289,16 @@ function Packing({ t, trip, items, progress }: { t: TripsApi; trip: Trip; items:
     if (rows.length) await t.supabase.from("trip_items").insert(rows);
     await t.load();
   };
+  const others = t.trips
+    .filter((x) => x.id !== trip.id && t.items.some((i) => i.trip_id === x.id && i.kind === "pack"))
+    .sort((a, b) => (b.start_on ?? b.created_at).localeCompare(a.start_on ?? a.created_at));
+  const copyFrom = async (id: string) => {
+    const rows = packFrom(t.items.filter((i) => i.trip_id === id), items).map((x, n) => ({ trip_id: trip.id, kind: "pack", title: x.title, category: x.category, sort: items.length + n }));
+    if (rows.length) await t.supabase.from("trip_items").insert(rows);
+    const src = t.trips.find((x) => x.id === id);
+    setMsg(rows.length ? `Added ${rows.length} from ${src?.destination}.` : `You already have everything from ${src?.destination}.`);
+    await t.load();
+  };
   const saveAsMine = async () => {
     await t.supabase.from("packing_template").delete().eq("user_id", t.userId!);
     const rows = items.map((x, n) => ({ title: x.title, category: x.category, sort: n }));
@@ -312,6 +323,17 @@ function Packing({ t, trip, items, progress }: { t: TripsApi; trip: Trip; items:
         <button className="btn-outline w-full" onClick={startFrom}>
           {t.template.length ? `Start from my list (${t.template.length})` : "Start from the starter list"}
         </button>
+      )}
+      {others.length > 0 && (
+        <select className="input w-full text-sm" value="" onChange={(e) => e.target.value && copyFrom(e.target.value)} aria-label="Copy packing from a past trip">
+          <option value="">{items.length ? "+ Add what I packed for…" : "Or copy what I packed for…"}</option>
+          {others.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.destination}
+              {x.start_on ? ` (${dateRange(x.start_on, x.end_on)})` : ""} · {t.items.filter((i) => i.trip_id === x.id && i.kind === "pack").length} items
+            </option>
+          ))}
+        </select>
       )}
       {groups.map((g) => (
         <div key={g.c || "more"}>
@@ -458,7 +480,15 @@ function TripSheet({
   const [cat, setCat] = useState(trip.money_category ?? "Travel");
   const [withP, setWithP] = useState<string[]>(trip.people ?? []);
   const [notes, setNotes] = useState(trip.notes ?? "");
+  const [leave, setLeave] = useState((trip.leave_time ?? "").slice(0, 5));
+  const [leaveH, setLeaveH] = useState(trip.leave_min ? String(trip.leave_min / 60) : "2");
+  const [back, setBack] = useState((trip.back_time ?? "").slice(0, 5));
+  const [backH, setBackH] = useState(trip.back_min ? String(trip.back_min / 60) : "2");
   const [error, setError] = useState<string | null>(null);
+  const mins = (h: string) => {
+    const n = Number(h);
+    return Number.isFinite(n) && n > 0 ? Math.min(1440, Math.max(15, Math.round(n * 60))) : 120;
+  };
   const badDates = !!start && !!end && end < start;
   const save = async () => {
     const b = Number(budget.replace(/[$,]/g, ""));
@@ -470,6 +500,10 @@ function TripSheet({
       money_category: cat.trim() || "Travel",
       people: withP,
       notes: notes.trim() || null,
+      leave_time: start && leave ? leave : null,
+      leave_min: start && leave ? mins(leaveH) : null,
+      back_time: start && back ? back : null,
+      back_min: start && back ? mins(backH) : null,
     };
     const { data, error } = trip.id
       ? await t.supabase.from("trips").update(row).eq("id", trip.id).select("id").single()
@@ -501,6 +535,14 @@ function TripSheet({
             <input className="input" value={cat} maxLength={60} onChange={(e) => setCat(e.target.value)} />
           </Field>
         </div>
+        {start && (
+          <Group label="Travel time (optional, blocks out your timeline)">
+            <div className="grid gap-2 text-sm">
+              <TravelRow label="Leave" day={start} time={leave} setTime={setLeave} hours={leaveH} setHours={setLeaveH} />
+              <TravelRow label="Head home" day={end || start} time={back} setTime={setBack} hours={backH} setHours={setBackH} />
+            </div>
+          </Group>
+        )}
         <Group label="Going with">
           <WithPicker people={people} value={withP} onChange={setWithP} />
         </Group>
@@ -536,3 +578,29 @@ function TripSheet({
     </Sheet>
   );
 }
+
+function TravelRow({ label, day, time, setTime, hours, setHours }: { label: string; day: string; time: string; setTime: (v: string) => void; hours: string; setHours: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-20 text-stone-500">{label}</span>
+      <input type="time" className="input tnum w-[7.75rem]" value={time} onChange={(e) => setTime(e.target.value)} aria-label={`${label} at`} />
+      {time && (
+        <>
+          <span className="text-stone-500">for</span>
+          <select className="input w-auto" value={hours} onChange={(e) => setHours(e.target.value)} aria-label={`${label}: how long`}>
+            {["0.5", "1", "1.5", "2", "3", "4", "5", "6", "8", "10", "12"].map((h) => (
+              <option key={h} value={h}>
+                {h === "0.5" ? "30 min" : `${h} hr`}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="text-xs text-stone-500 underline" onClick={() => setTime("")}>
+            clear
+          </button>
+        </>
+      )}
+      <span className="basis-full text-xs text-stone-400 sm:basis-auto">{prettyDateShort(day)}</span>
+    </div>
+  );
+}
+const prettyDateShort = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });

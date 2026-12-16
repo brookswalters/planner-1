@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-trip-countdown",
+    date: "2026-12-17",
+    title: "Trips: countdown, travel days, pack like last time",
+    items: [
+      "Today counts down to a trip in the next 30 days with how much is packed, then shows Day 2 of 5 while you're away.",
+      "Set when you leave and head home: it blocks out your timeline, and trip days show as ✈️ on your calendar.",
+      "Copy what you packed for a past trip into the new one.",
+    ],
+    href: "/trips",
+  },
+  {
     id: "2026-12-17-sleep-steps",
     date: "2026-12-17",
     title: "Sleep & steps from Apple Health",
