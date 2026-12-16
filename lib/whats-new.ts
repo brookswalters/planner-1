@@ -13,6 +13,15 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-draft-length",
+    date: "2026-12-17",
+    title: "Change how long a task takes before adding it",
+    items: [
+      "After Organize, each suggested task's length (like 60m) is now a chip you can tap to pick another length, or “No length”.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-cards-refresh",
     date: "2026-12-17",
     title: "Cards tile keeps up with Card Vault",

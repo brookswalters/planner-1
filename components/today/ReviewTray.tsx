@@ -65,7 +65,7 @@ export function ReviewTray({
             .filter(Boolean)
             .join(" · ")}
         </h3>
-        <span className="text-xs text-stone-500">Tap a chip to fix it</span>
+        <span className="text-xs text-stone-500">Tap a chip to change it</span>
       </div>
       <ul className="space-y-2">
         {drafts.map((d, i) => (
@@ -106,6 +106,11 @@ export function ReviewTray({
     </div>
   );
 }
+
+const LENGTHS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+/** The usual lengths, plus whatever Claude guessed if it's something else. */
+const lengthsWith = (m: number | null) => (m && !LENGTHS.includes(m) ? [...LENGTHS, m].sort((a, b) => a - b) : LENGTHS);
+const minutesLabel = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60} hr`);
 
 function DraftRow({
   draft,
@@ -169,9 +174,24 @@ function DraftRow({
         >
           {prettyDate(draft.plan_date, today)}
         </button>
-        {draft.duration_min ? (
-          <span className="tnum flex min-h-9 items-center rounded-full px-2 text-sm text-stone-500">{draft.duration_min}m</span>
-        ) : null}
+        <label className="relative flex min-h-9 items-center rounded-full bg-stone-100 text-sm focus-within:ring-2 focus-within:ring-stone-400 dark:bg-stone-800">
+          <span className="sr-only">How long for {draft.title || "this task"}</span>
+          <select
+            value={draft.duration_min ?? ""}
+            onChange={(e) => onChange({ duration_min: e.target.value ? Number(e.target.value) : null })}
+            className="tnum min-h-9 cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-7 outline-none"
+          >
+            <option value="">No length</option>
+            {lengthsWith(draft.duration_min).map((m) => (
+              <option key={m} value={m}>
+                {minutesLabel(m)}
+              </option>
+            ))}
+          </select>
+          <span className="pointer-events-none absolute right-2.5 text-xs text-stone-500" aria-hidden>
+            ▾
+          </span>
+        </label>
         {draft.priority === 1 && (
           <button
             onClick={() => onChange({ priority: 2 })}

@@ -37,7 +37,7 @@ export const HELP: HelpTopic[] = [
     paths: ["/today"],
     what: "Your plan for the day: Top 3, a timeline with your events, and everything else you want to get done.",
     steps: [
-      "Brain dump: type, dictate or scribble anything (“dentist call, groceries, finish report by 3”), tap Organize, check the tasks it suggests, then Add all.",
+      "Brain dump: type, dictate or scribble anything (“dentist call, groceries, finish report by 3”), tap Organize, check the tasks it suggests, then Add all. Before adding, tap a chip to change it: area, time, day, or how long it takes (pick “No length” to leave it blank).",
       "Top 3: tap Pick to choose up to three must-dos. Finish all three for a small celebration.",
       "Timeline: drag a block to move it, or tap an empty slot to put a task there. Whole day shows every hour; Compact shows the next few.",
       "Tap the circle to finish a task. Long-press a task to open it and change anything.",
