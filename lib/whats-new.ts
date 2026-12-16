@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-16-search",
+    date: "2026-12-16",
+    title: "Search everything",
+    items: [
+      "Find anything in the app from one box: tasks, lists, people, recipes, the fridge, trips, workouts, the car, bills and more.",
+      "iPad: the 🔍 in the top bar, or ⌘K. Phone: the box at the top of More, or add Search as a phone tab.",
+      "Only your own stuff, searched in your browser.",
+    ],
+    href: "/search",
+  },
+  {
     id: "2026-12-16-car",
     date: "2026-12-16",
     title: "Car",

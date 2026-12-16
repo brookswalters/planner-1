@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
@@ -22,6 +22,7 @@ import {
   IconPeople,
   IconPersonal,
   IconPlay,
+  IconSearch,
   IconSettings,
   IconToday,
   IconWeek,
@@ -53,6 +54,7 @@ const WIDE_REST = [
 const ROOMY = WIDE_REST.filter((n) => "roomy" in n).flatMap((n) => [n.href, ...("also" in n ? (n.also ?? []) : [])]);
 // Phone tab bar: five slots, the rest live under More.
 const MORE = { href: "/more", label: "More", Icon: IconMore };
+const SEARCH = { href: "/search", label: "Search", Icon: IconSearch };
 const UNDER_MORE = [
   "/more",
   "/calendar",
@@ -77,6 +79,7 @@ const UNDER_MORE = [
   "/settings",
   "/help",
   "/whats-new",
+  "/search",
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -100,7 +103,21 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
-  const byHref = new Map([TODAY, LISTS, ...WIDE_REST].map((n) => [n.href, n]));
+  const byHref = new Map([TODAY, LISTS, ...WIDE_REST, SEARCH].map((n) => [n.href, n]));
+  // ⌘K / Ctrl+K, or / when not typing, opens Search from anywhere.
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+        e.preventDefault();
+        router.push("/search");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
   const picks = phoneTabs(homes[0].href, saved);
   const TABS = [homes[0], ...picks.map((h) => byHref.get(h)!).filter(Boolean), MORE];
   const path = raw === "/" ? (listsHome ? "/lists" : "/today") : raw;
@@ -151,6 +168,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               );
             },
           )}
+          <Link
+            href="/search"
+            aria-label="Search (⌘K)"
+            title="Search (⌘K)"
+            className={`btn ml-auto shrink-0 px-2 ${path === "/search" ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
+          >
+            <IconSearch width={20} height={20} />
+          </Link>
         </div>
       </nav>
 

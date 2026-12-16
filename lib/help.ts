@@ -161,6 +161,19 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "search",
+    title: "Search",
+    emoji: "🔍",
+    paths: ["/search"],
+    what: "One box that finds anything you've put in the app: tasks, list items, people and gift ideas, journal lines, memories, recipes, groceries and the fridge, trips, goals, home jobs, pets, health, gym, car, bills and work notes.",
+    steps: [
+      "iPad or computer: the 🔍 at the right end of the top bar, or press ⌘K (Ctrl+K) or / from anywhere.",
+      "Phone: the search box at the top of More. Or add Search as a phone tab in Settings → Phone tabs.",
+      "Type two letters or more. Results are grouped by screen, with the matching words highlighted; tap one to go there.",
+    ],
+    tips: ["It searches only what you can already see in the app, from your own browser. Nothing goes to Claude.", "Back from a result returns to the same search."],
+  },
+  {
     id: "car",
     title: "Car",
     emoji: "🚗",

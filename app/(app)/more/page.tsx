@@ -41,6 +41,9 @@ export default function MorePage() {
   return (
     <div className="mx-auto max-w-xl space-y-3">
       <h1 className="text-2xl font-bold tracking-tight">More</h1>
+      <form action="/search" role="search">
+        <input type="search" name="q" className="input" placeholder="🔍 Search everything" aria-label="Search everything" enterKeyHint="search" autoComplete="off" />
+      </form>
       <MissingTabs />
       <ul className="card divide-y divide-stone-100 dark:divide-stone-800">
         {links.map((l) => (

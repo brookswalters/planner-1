@@ -14,6 +14,7 @@ export const TAB_OPTIONS: { href: string; label: string; also?: string[] }[] = [
   { href: "/money", label: "Money" },
   { href: "/home", label: "Home", also: ["/house"] },
   { href: "/car", label: "Car" },
+  { href: "/search", label: "Search" },
   { href: "/meals", label: "Meals" },
   { href: "/play", label: "Play" },
   { href: "/memories", label: "Memories" },
