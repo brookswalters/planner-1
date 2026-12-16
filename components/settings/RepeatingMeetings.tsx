@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { type EventSeries, type Freq, repeatLabel } from "@/lib/event-series";
+import { type EventSeries, type Freq, occursOn, repeatLabel } from "@/lib/event-series";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { todayCT } from "@/lib/time";
+import { prettyDate, todayCT } from "@/lib/time";
 
 const FREQS: Freq[] = ["weekdays", "weekly", "biweekly", "monthly"];
 
@@ -19,7 +19,7 @@ export function RepeatingMeetings() {
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from("event_series").select("id, calendar, title, start_time, end_time, all_day, freq, first_day, until").order("start_time");
+    const { data, error } = await supabase.from("event_series").select("id, calendar, title, start_time, end_time, all_day, freq, first_day, until, skips, moves").order("start_time");
     setList(error ? [] : ((data as EventSeries[]) ?? []));
   }, [supabase]);
   useEffect(() => {
@@ -39,7 +39,7 @@ export function RepeatingMeetings() {
 
   if (!list?.length) return null;
   return (
-    <div className="mt-4" aria-label="Repeating meetings" role="region">
+    <div className="mt-4 scroll-mt-20" id="repeating" aria-label="Repeating meetings" role="region">
       <h3 className="mb-1 text-sm font-semibold">Repeating meetings</h3>
       <ul className="space-y-1">
         {list.map((s) => (
@@ -71,6 +71,7 @@ export function RepeatingMeetings() {
                   <span className="mb-1 block text-stone-500">Last meeting (optional)</span>
                   <input type="date" className="input w-full" min={s.first_day} value={s.until ?? ""} onChange={(e) => save(s.id, { until: e.target.value || null })} />
                 </label>
+                <SkipDays s={s} save={(p) => save(s.id, p)} />
                 <button className="btn-ghost text-sm text-red-600 sm:col-span-2" onClick={() => remove(s.id)}>
                   Remove this repeating meeting
                 </button>
@@ -80,6 +81,44 @@ export function RepeatingMeetings() {
         ))}
       </ul>
       <p className="mt-1 text-xs text-stone-400">Made from screenshots: set Repeats when you check the meetings.</p>
+    </div>
+  );
+}
+
+/** Days left out of one series: undo a skip, or skip a coming day (a holiday). */
+function SkipDays({ s, save }: { s: EventSeries; save: (p: Partial<EventSeries>) => void }) {
+  const today = todayCT();
+  const [err, setErr] = useState<string | null>(null);
+  const skips = (s.skips ?? []).filter((d) => d >= today).sort();
+  const add = (d: string) => {
+    setErr(null);
+    if (!d) return;
+    if (!occursOn({ ...s, skips: [] }, d)) return setErr(`There's no ${s.title} that day.`);
+    const moves = { ...(s.moves ?? {}) };
+    delete moves[d];
+    save({ skips: [...new Set([...(s.skips ?? []), d])], moves });
+  };
+  return (
+    <div className="text-sm sm:col-span-2">
+      <label className="flex flex-wrap items-center gap-2">
+        <span className="text-stone-500">Skip a day</span>
+        <input type="date" className="input w-auto" min={today} value="" onChange={(e) => add(e.target.value)} />
+      </label>
+      {err && <p className="mt-1 text-red-600">{err}</p>}
+      {skips.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {skips.map((d) => (
+            <button
+              key={d}
+              className="rounded-full bg-stone-200 px-2 py-1 text-xs dark:bg-stone-800"
+              onClick={() => save({ skips: (s.skips ?? []).filter((x) => x !== d) })}
+              aria-label={`Undo skip ${prettyDate(d, today)}`}
+            >
+              Skipped {prettyDate(d, today)} ✕
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

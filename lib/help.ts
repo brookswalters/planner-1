@@ -103,6 +103,7 @@ export const HELP: HelpTopic[] = [
       "Outlook: + Work (Outlook) and paste the published ICS link.",
       "Can't share a link? Use 📷 Apple Calendar screenshot or 📷 Outlook screenshot: take a screenshot in Day or list view, check the events Claude reads, then Save. Upload the same day again to replace it.",
       "Recurring meeting? When you check the events, set ↻ Repeats (every weekday, a weekday, every other week, or monthly) and it fills in the next 8 weeks and keeps going. Claude suggests it when the screenshot shows the repeat icon or a title like [Daily]. Change how often, set a last meeting, or remove it under Repeating meetings in Calendars.",
+      "Holiday or cancelled? Tap a ↻ meeting on the Today timeline to skip that one or give it a different time just that day. You can also skip a coming day (and undo it) under Repeating meetings.",
     ],
     tips: ["A Public Calendar link lets anyone who has it see that calendar, so only paste it here."],
   },

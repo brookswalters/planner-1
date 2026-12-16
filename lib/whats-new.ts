@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-skip-meeting",
+    date: "2026-12-17",
+    title: "Skip or move one repeating meeting",
+    items: [
+      "Tap a ↻ meeting on the Today timeline: skip just that one, or give it a different time that day.",
+      "Settings → Calendars → Repeating meetings: skip a coming day like a holiday, and undo a skip.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-16-car-receipt",
     date: "2026-12-16",
     title: "Car: snap the shop receipt",

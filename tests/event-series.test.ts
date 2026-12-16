@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { occursOn, repeatLabel, seriesKey } from "@/lib/event-series";
+import { occursOn, repeatLabel, seriesKey, seriesOfEvent } from "@/lib/event-series";
 
 const s = (freq: "weekdays" | "weekly" | "biweekly" | "monthly", first_day: string, until: string | null = null) => ({ freq, first_day, until });
 
@@ -38,5 +38,11 @@ describe("event series", () => {
     expect(repeatLabel("biweekly", "2026-12-15")).toBe("Every other Tuesday");
     expect(repeatLabel("monthly", "2026-12-29")).toBe("Monthly on the last Tuesday");
     expect(seriesKey("  [Daily]  Stand Up ", "10:30:00")).toBe(seriesKey("[daily] stand up", "10:30"));
+  });
+  it("skips days and finds a meeting's series", () => {
+    expect(occursOn({ ...s("weekdays", "2026-12-14"), skips: ["2026-12-24"] }, "2026-12-24")).toBe(false);
+    expect(occursOn({ ...s("weekdays", "2026-12-14"), skips: ["2026-12-24"] }, "2026-12-23")).toBe(true);
+    expect(seriesOfEvent("ser|0b6c2f9e-1111-4a2b-9c3d-123456789abc|2026-12-24")).toEqual({ seriesId: "0b6c2f9e-1111-4a2b-9c3d-123456789abc", day: "2026-12-24" });
+    expect(seriesOfEvent("shot|u1|2026-12-24|10:30|x")).toBeNull();
   });
 });

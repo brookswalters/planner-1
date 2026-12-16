@@ -53,8 +53,8 @@ export async function PUT(req: Request) {
   const days = [...new Set(events.map((e) => e.date))];
 
   // Meetings marked as repeating become a series (unless one with the same title and time exists).
-  const { data: have } = await supabase.from("event_series").select("id, title, start_time, all_day, freq, first_day, until").eq("calendar", calendar);
-  const series = (have ?? []) as Pick<EventSeries, "id" | "title" | "start_time" | "all_day" | "freq" | "first_day" | "until">[];
+  const { data: have } = await supabase.from("event_series").select("id, title, start_time, all_day, freq, first_day, until, skips").eq("calendar", calendar);
+  const series = (have ?? []) as Pick<EventSeries, "id" | "title" | "start_time" | "all_day" | "freq" | "first_day" | "until" | "skips">[];
   const known = new Set(series.map((x) => seriesKey(x.title, x.all_day ? null : x.start_time)));
   const fresh = new Map<string, (typeof events)[number]>();
   for (const e of events) {

@@ -1,9 +1,11 @@
 "use client";
+import { MeetingSheet } from "@/components/calendar/MeetingSheet";
 import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
+import { seriesOfEvent } from "@/lib/event-series";
 import { ctDateOf, ctMinutesOf, ctToISO, formatClock, todayCT } from "@/lib/time";
 import type { Task } from "@/lib/types";
 
@@ -76,6 +78,7 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
   const now = useNowMinutes();
   const [drag, setDrag] = useState<{ id: string; startY: number; orig: number; minutes: number; moved: boolean } | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
+  const [meeting, setMeeting] = useState<{ seriesId: string; day: string } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Compact (default): a window of a few hours that opens at "now". Whole day: every hour at once.
@@ -137,11 +140,18 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
       </div>
       {allDay.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1 pl-12">
-          {allDay.map((e) => (
-            <span key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              {e.title}
-            </span>
-          ))}
+          {allDay.map((e) => {
+            const ser = seriesOfEvent(e.id);
+            return ser ? (
+              <button key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300" onClick={() => setMeeting(ser)}>
+                ↻ {e.title}
+              </button>
+            ) : (
+              <span key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                {e.title}
+              </span>
+            );
+          })}
         </div>
       )}
       <div
@@ -183,13 +193,22 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
                 width: `calc(${100 / pos.lanes}% - 4px)`,
               };
               if (it.kind === "event") {
+                const ser = seriesOfEvent(it.id);
                 return (
                   <div
                     key={"e" + it.id}
                     style={style}
-                    className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300`}
+                    role={ser ? "button" : undefined}
+                    tabIndex={ser ? 0 : undefined}
+                    aria-label={ser ? `${it.title}, repeating: skip or move` : undefined}
+                    onClick={ser ? () => setMeeting(ser) : undefined}
+                    onKeyDown={ser ? (e) => (e.key === "Enter" || e.key === " ") && setMeeting(ser) : undefined}
+                    className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 ${ser ? "cursor-pointer hover:border-stone-400" : ""}`}
                   >
-                    <div className="truncate font-medium">{it.title}</div>
+                    <div className="truncate font-medium">
+                      {ser && <span aria-hidden className="mr-1 opacity-60">↻</span>}
+                      {it.title}
+                    </div>
                     {!short && (
                       <div className="tnum text-xs opacity-70">
                         {formatClock(it.start)}–{formatClock(it.end)}
@@ -269,6 +288,7 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
           </ul>
         )}
       </Sheet>
+      {meeting && <MeetingSheet seriesId={meeting.seriesId} day={meeting.day} onClose={() => setMeeting(null)} />}
     </section>
   );
 }

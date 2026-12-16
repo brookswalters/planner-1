@@ -15,6 +15,10 @@ export type EventSeries = {
   freq: Freq;
   first_day: string;
   until: string | null;
+  /** Days left out (holiday, cancelled). */
+  skips?: string[];
+  /** Days at another time: { "YYYY-MM-DD": { start: "HH:MM", end: "HH:MM" } }. */
+  moves?: Record<string, { start: string; end: string }>;
 };
 
 const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -27,8 +31,8 @@ const dom = (d: string) => parse(d).getUTCDate();
 const nth = (d: string) => Math.floor((dom(d) - 1) / 7);
 const isLast = (d: string) => parse(d).getUTCMonth() !== new Date(parse(d).getTime() + 7 * 864e5).getUTCMonth();
 
-export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until">, d: string): boolean {
-  if (d < s.first_day || (s.until && d > s.until)) return false;
+export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & { skips?: string[] }, d: string): boolean {
+  if (d < s.first_day || (s.until && d > s.until) || s.skips?.includes(d)) return false;
   const w = dow(d);
   switch (s.freq) {
     case "weekdays":
@@ -63,3 +67,9 @@ export function repeatLabel(freq: Repeats, firstDay: string): string {
 
 /** Key to spot a screenshot meeting that a series already covers. */
 export const seriesKey = (title: string, start: string | null) => `${title.trim().toLowerCase().replace(/\s+/g, " ")}|${start ? start.slice(0, 5) : "allday"}`;
+
+/** The series and day of a repeating meeting's event id ("ser|<series id>|<YYYY-MM-DD>"), else null. */
+export function seriesOfEvent(id: string): { seriesId: string; day: string } | null {
+  const m = /^ser\|([0-9a-f-]{36})\|(\d{4}-\d{2}-\d{2})$/.exec(id);
+  return m ? { seriesId: m[1], day: m[2] } : null;
+}
