@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-sleep-steps",
+    date: "2026-12-17",
+    title: "Sleep & steps from Apple Health",
+    items: [
+      "Health → Sleep & steps: last night's sleep (with deep and REM), steps and resting heart rate, plus the last 14 days.",
+      "Your iPhone sends it with the same connection as Gym's Apple Fitness: add a Health Metrics automation in Health Auto Export.",
+      "Private to you, never sent to Claude.",
+    ],
+    href: "/health",
+  },
+  {
     id: "2026-12-17-skip-meeting",
     date: "2026-12-17",
     title: "Skip or move one repeating meeting",

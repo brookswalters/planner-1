@@ -87,15 +87,24 @@ function minutesOf(o: Obj, start: Date | null): number | null {
   return d.n > 300 ? Math.max(1, Math.round(d.n / 60)) : Math.round(d.n); // no units: big numbers are seconds
 }
 
+/** Whether a payload carries sleep/steps/heart metrics (apple-health.ts), so it isn't taken for one workout. */
+export function hasHealthMetrics(body: unknown): boolean {
+  const keys = (o: Obj) => "steps" in o || "sleep_hours" in o || "sleep_minutes" in o || "resting_hr" in o;
+  if (Array.isArray(body)) return body.some((b) => isObj(b) && keys(b));
+  if (!isObj(body)) return false;
+  const data = isObj(body.data) ? body.data : body;
+  return Array.isArray(data.metrics) || keys(body);
+}
+
 /** All the workouts in a payload, cleaned up. Bad entries are skipped, not fatal. */
 export function parseAppleWorkouts(body: unknown, now: Date = new Date()): AppleWorkout[] {
   let list: unknown[] = [];
-  if (Array.isArray(body)) list = body;
+  if (Array.isArray(body) && !hasHealthMetrics(body)) list = body;
   else if (isObj(body)) {
     const data = isObj(body.data) ? body.data : body;
     if (Array.isArray(data.workouts)) list = data.workouts;
     else if (Array.isArray(body.workouts)) list = body.workouts;
-    else list = [body];
+    else if (!hasHealthMetrics(body)) list = [body]; // sleep & steps alone isn't a workout
   }
   const out: AppleWorkout[] = [];
   for (const raw of list.slice(0, 500)) {

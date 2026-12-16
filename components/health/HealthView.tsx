@@ -26,9 +26,10 @@ import {
   type Visit,
 } from "@/lib/health";
 import { formatClock, fromTimeInput, prettyDate } from "@/lib/time";
+import { SleepSteps, dailyLine, useDaily } from "./SleepSteps";
 import { useHealth, type HealthApi } from "./useHealth";
 
-type Tab = "visits" | "meds" | "log" | "card";
+type Tab = "visits" | "meds" | "log" | "sleep" | "card";
 const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{children}</h2>;
 const clock = (hhmm: string | null) => (hhmm ? formatClock(+hhmm.slice(0, 2) * 60 + +hhmm.slice(3, 5)) : "");
 const blank = (s: string) => s.trim() || null;
@@ -36,6 +37,7 @@ const intOrNull = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? n
 
 export function HealthView() {
   const h = useHealth();
+  const daily = useDaily(h.userId, h.today);
   const [tab, setTab] = useState<Tab>("visits");
   const [err, setErr] = useState<string | null>(null);
 
@@ -70,6 +72,11 @@ export function HealthView() {
           {dueMeds.length ? ` · ${dueMeds.length} to take today` : ""}
           {ongoing.length ? ` · ${ongoing.length} still going` : ""}
         </p>
+        {dailyLine(daily.rows, h.today) && (
+          <button className="text-sm text-stone-500 underline-offset-2 hover:underline" onClick={() => setTab("sleep")}>
+            😴 {dailyLine(daily.rows, h.today)}
+          </button>
+        )}
         <p className="mt-1 text-xs text-stone-400">Private to you. Never sent to Claude or shared.</p>
       </header>
 
@@ -79,6 +86,7 @@ export function HealthView() {
             ["visits", "Doctors & visits"],
             ["meds", `Meds${dueMeds.length ? ` (${dueMeds.length})` : ""}`],
             ["log", "Log"],
+            ["sleep", "Sleep & steps"],
             ["card", "Info card"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -89,9 +97,9 @@ export function HealthView() {
             onClick={() => setTab(id)}
             className={`btn shrink-0 px-4 ${tab === id ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "text-stone-600 dark:text-stone-400"}`}
           >
-            {id === "visits" ? (
+            {id === "visits" || id === "sleep" ? (
               <>
-                <span className="sm:hidden">Visits</span>
+                <span className="sm:hidden">{id === "visits" ? "Visits" : "Sleep"}</span>
                 <span className="hidden sm:inline">{label}</span>
               </>
             ) : (
@@ -109,6 +117,7 @@ export function HealthView() {
       {tab === "visits" && <VisitsTab h={h} onError={setErr} />}
       {tab === "meds" && <MedsTab h={h} onError={setErr} />}
       {tab === "log" && <LogTab h={h} onError={setErr} />}
+      {tab === "sleep" && <SleepSteps rows={daily.rows} ready={daily.ready} today={h.today} />}
       {tab === "card" && <CardTab h={h} onError={setErr} />}
     </div>
   );

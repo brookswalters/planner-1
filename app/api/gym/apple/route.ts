@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { parseAppleWorkouts, type AppleWorkout } from "@/lib/apple-fitness";
+import { parseAppleDaily, type DailyHealth } from "@/lib/apple-health";
 import { weekdayOf } from "@/lib/gym";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
@@ -7,7 +8,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 // or a Shortcut). POST with "Authorization: Bearer <token>" from Gym → Apple Fitness.
 // A workout already logged by hand the same day (same kind) gets Apple's numbers instead of a
 // duplicate; a strength workout on a routine day counts as that routine and finishes its Gym task.
-// Gym data is owner-only and never sent to Claude.
+// The same payload can carry sleep, steps and resting heart rate (Health → Sleep & steps).
+// Gym and Health data are owner-only and never sent to Claude.
 
 const reply = (msg: string, status = 200) => new Response(msg, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 type Row = { id: string; day: string; kind: string; routine_id: string | null; ext_id: string | null; minutes: number | null; distance_mi: number | null };
@@ -29,8 +31,11 @@ export async function POST(req: Request) {
     return reply("Send the workout as JSON.", 400);
   }
   const workouts = parseAppleWorkouts(body);
-  if (!workouts.length) return reply("No workouts in that.", 400);
+  const daily = parseAppleDaily(body);
+  if (!workouts.length && !daily.length) return reply("No workouts, sleep or steps in that.", 400);
   await admin.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", tok.id);
+  const healthMsg = daily.length ? await saveDaily(admin, userId, daily) : "";
+  if (!workouts.length) return reply(healthMsg);
 
   const days = [...new Set(workouts.map((w) => w.day))];
   const [{ data: have }, { data: routines }] = await Promise.all([
@@ -105,7 +110,24 @@ export async function POST(req: Request) {
   if (workouts.length === 1) {
     const w = workouts[0];
     const bits = [w.minutes ? `${w.minutes} min` : "", w.distance_mi ? `${w.distance_mi} mi` : ""].filter(Boolean).join(", ");
-    return reply(`${added ? "Logged" : "Updated"} ${w.title}${bits ? ` (${bits})` : ""} in Gym.`);
+    return reply(`${added ? "Logged" : "Updated"} ${w.title}${bits ? ` (${bits})` : ""} in Gym.${healthMsg ? ` ${healthMsg}` : ""}`);
   }
-  return reply(`Gym: ${added} new, ${updated} updated.`);
+  return reply(`Gym: ${added} new, ${updated} updated.${healthMsg ? ` ${healthMsg}` : ""}`);
+}
+
+/** Sleep & steps: one row a day; a new value replaces the old one, a missing one keeps it. */
+async function saveDaily(admin: ReturnType<typeof supabaseAdmin>, userId: string, daily: DailyHealth[]) {
+  const { data: have } = await admin.from("health_daily").select("*").eq("user_id", userId).in("day", daily.map((d) => d.day));
+  const rows = daily.map((d) => {
+    const old = (have ?? []).find((h) => h.day === d.day) ?? {};
+    const { id: _id, ...keep } = old as Record<string, unknown>;
+    void _id;
+    return { ...keep, ...d, user_id: userId, updated_at: new Date().toISOString() };
+  });
+  const { error } = await admin.from("health_daily").upsert(rows, { onConflict: "user_id,day" });
+  if (error) {
+    console.error("health_daily save failed", error.message);
+    return "Sleep & steps couldn't be saved (has the Health update been run?).";
+  }
+  return `Health: ${daily.length} day${daily.length === 1 ? "" : "s"} of sleep & steps.`;
 }

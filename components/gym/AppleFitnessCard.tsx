@@ -47,7 +47,7 @@ export function AppleFitnessCard({ g }: { g: GymApi }) {
 
   const fromApple = g.workouts.filter((w) => w.ext_id?.startsWith("apple:")).length;
   return (
-    <section className="card min-w-0 space-y-2 p-4 md:col-span-2" aria-label="Apple Fitness">
+    <section id="apple" className="card min-w-0 scroll-mt-20 space-y-2 p-4 md:col-span-2" aria-label="Apple Fitness">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <h2 className="whitespace-nowrap text-sm font-semibold uppercase tracking-wide text-stone-500">⌚ Apple Fitness</h2>
         {state === "on" && !token && (
@@ -113,6 +113,10 @@ export function AppleFitnessCard({ g }: { g: GymApi }) {
               Data type <strong>Workouts</strong>, format <strong>JSON</strong>. Turn it on. Workouts arrive after they finish (iPhone may wait until it&apos;s unlocked).
             </li>
             <li>To bring in older workouts, use the app&apos;s Manual Export with the same settings and a date range. Sending one twice doesn&apos;t double it.</li>
+            <li>
+              Sleep &amp; steps too? Add a second automation the same way with data type <strong>Health Metrics</strong> (Step Count, Sleep Analysis,
+              Resting Heart Rate). They show in <strong>Health → Sleep &amp; steps</strong>.
+            </li>
           </ol>
           <p className="text-stone-500">
             Or from a Shortcut: <strong>Get Contents of URL</strong>, POST, the same header, JSON body with <code>type</code> (Run, Strength, Yoga…), <code>minutes</code>,{" "}

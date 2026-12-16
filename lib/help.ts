@@ -236,6 +236,7 @@ export const HELP: HelpTopic[] = [
       "Meds → + Add: name, dose and how often. When a dose is due it shows on Today; check it off there or tap Took it here. Add doses left to get a refill reminder.",
       "Log: pick Symptom, Sick, Injury, How I feel or Numbers, write a line and save. Anything still going stays at the top until you tap It's gone, so you can tell a doctor how long it's been.",
       "Info card: allergies, conditions, blood type, insurance and emergency contacts. Copy as text pastes it into a form.",
+      "Sleep & steps: Apple Health sends last night's sleep, your steps and resting heart rate (Health Auto Export, the same connection as Gym's Apple Fitness). See 14 days at a glance and your 7-day averages.",
     ],
     tips: ["Reminders on your lock screen just say “Health appointment”, not what it's for.", "Health tasks are left out of what the brain dump sends to Claude."],
   },
