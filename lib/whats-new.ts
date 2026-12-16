@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-us",
+    date: "2026-12-17",
+    title: "Us: a space for the two of you",
+    items: [
+      "Pair up with an invite code (More → Us). Only what's in Us is shared; nothing else of yours is.",
+      "Plans with a day land on both your calendars. Date ideas with 🎲 Surprise me, a who's-handling-it list, and countdowns to anniversaries and birthdays.",
+      "Today shows what's coming up for you two.",
+    ],
+    href: "/us",
+  },
+  {
     id: "2026-12-17-trip-countdown",
     date: "2026-12-17",
     title: "Trips: countdown, travel days, pack like last time",

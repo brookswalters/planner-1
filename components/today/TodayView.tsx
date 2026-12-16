@@ -6,6 +6,7 @@ import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { CardsTile } from "@/components/cards/CardsTile";
 import { GymTile } from "@/components/gym/GymTile";
 import { TripTile } from "@/components/trips/TripTile";
+import { UsTile } from "@/components/us/UsTile";
 import { HankTile } from "@/components/hank/HankTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
@@ -108,6 +109,7 @@ export function TodayView() {
           <TaskList onOpen={open} />
           <WeatherStrip />
           <PeopleTile />
+          <UsTile />
           <TripTile />
           <HankTile />
           <GymTile />

@@ -105,7 +105,8 @@ export function CalendarView() {
     for (const t of [...(planned.data ?? []), ...(due.data ?? [])] as Sources["tasks"]) byId.set(t.id, t);
     setSrc({
       tasks: [...byId.values()],
-      events: (ev.data ?? []) as Sources["events"],
+      // Trip days are drawn from trips below; their all-day calendar copies (for Today and the brain dump) would double them.
+      events: ((ev.data ?? []) as Sources["events"]).filter((e) => !(e.all_day && e.id.startsWith("trip|"))),
       trips: ((tr.data ?? []) as Sources["trips"]).filter((t) => (t.end_on ?? t.start_on ?? "") >= from),
       dates: (
         (dt.data ?? []) as unknown as {

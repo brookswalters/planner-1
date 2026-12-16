@@ -294,6 +294,24 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "us",
+    title: "Us",
+    emoji: "🫶",
+    paths: ["/us"],
+    what: "A space you and your person both opt into: plans, date ideas, who's handling what, and dates to count down to. Only what's here is shared.",
+    steps: [
+      "One of you taps Make an invite code; the other opens Us on their own account and enters it.",
+      "Plans: add one with a day (and a time) and it shows on both your calendars and Today timelines. Check it off when it's done.",
+      "Date ideas: either of you adds them. 🎲 Surprise me picks one; Plan it turns it into a plan.",
+      "Who's handling it: shared to-dos with whose they are. Tap the name to switch between Me, them and Either.",
+      "Counting down: anniversaries, birthdays, the next trip. Today shows what's within 30 days.",
+    ],
+    tips: [
+      "Nothing else of yours is shared: not your tasks, lists, money, health or anything outside this page.",
+      "Unpair at the bottom of the page. It deletes what's in Us for both of you.",
+    ],
+  },
+  {
     id: "people",
     title: "People",
     emoji: "💞",

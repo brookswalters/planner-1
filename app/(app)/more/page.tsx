@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/pencil", emoji: "✏️", label: "Pencil page", sub: "Write by hand, then turn it into tasks" },
   { href: "/memories", emoji: "🏟️", label: "Memories", sub: "Games, concerts, golf, trips" },
   { href: "/people", emoji: "💞", label: "People", sub: "Ken's favorites, gifts, dates to remember" },
+  { href: "/us", emoji: "🫶", label: "Us", sub: "Shared with your person: plans, date ideas, who's handling what" },
   { href: "/pets", emoji: "🐾", label: "Pets", sub: "Each pet's checklist, meds, vet, weight" },
   { href: "/health", emoji: "🩺", label: "Health", sub: "Doctors and visits, meds, a symptom log, your info card" },
   { href: "/gym", emoji: "🏋️", label: "Gym", sub: "Log workouts, routines, personal bests, your weekly goal" },
