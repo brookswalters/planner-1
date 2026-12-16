@@ -50,6 +50,7 @@ export const HELP: HelpTopic[] = [
       "Habits, a routine when it's time, and an evening mood check-in show on Today once you set them up.",
       "Unfinished tasks move to the next day by themselves. After 3 moves they get a “keeps slipping” flag and a Someday button.",
       "Focus mode shows just a clock and what's now and next.",
+      "Cards tile (if you use Card Vault): checking off a \"Ship …\" task marks it Shipped there, and shipping in Card Vault checks the task off here. It updates when you come back to the app, or tap ↻ to update it now.",
       "Bills coming due, birthdays coming up, pet doses, upkeep and the like turn into tasks on their own the first time any of your devices opens the app each day. Each one is added once, even with the app open on a few devices.",
     ],
   },

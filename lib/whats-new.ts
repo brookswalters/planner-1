@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-cards-refresh",
+    date: "2026-12-17",
+    title: "Cards tile keeps up with Card Vault",
+    items: [
+      "Ship something in Card Vault, come back to Life Hub, and the Cards tile and its \"Ship …\" task update on their own.",
+      "A ↻ button on the tile updates it right away.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-no-doubles",
     date: "2026-12-17",
     title: "Fixed: some tasks showing up twice",
