@@ -13,6 +13,44 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-radar",
+    date: "2026-12-17",
+    title: "Bills & renewals radar",
+    items: [
+      "One list of everything due in the next 30 days: bills, subscriptions, car registration and insurance, car upkeep, med refills and monthly pet meds (More → Bills & renewals).",
+      "Today shows what's due this week. It's all worked out on your device; none of it is sent anywhere.",
+    ],
+    href: "/radar",
+  },
+  {
+    id: "2026-12-17-plan-week",
+    date: "2026-12-17",
+    title: "Plan the week",
+    items: [
+      "A Sunday page for the week ahead: the week's 3, each day at a glance (busy days, trips, meetings, gym, dinners) and a day for Someday and slipping tasks.",
+      "On the weekend, Today reminds you until next week has its 3.",
+    ],
+    href: "/plan",
+  },
+  {
+    id: "2026-12-17-quick-add",
+    date: "2026-12-17",
+    title: "Quick add from anywhere",
+    items: ["The green + in the corner (or N on a keyboard) adds a task, an event, a grocery or a Someday idea without leaving the screen you're on."],
+  },
+  {
+    id: "2026-12-17-calendar",
+    date: "2026-12-17",
+    title: "Calendar: week view, your own events, busy days",
+    items: [
+      "Week view: the hours of every day side by side. Drag a task to another day or time.",
+      "+ Event adds your own events: one-off, daily, weekly, monthly or yearly. They show on Today and the brain dump plans around them.",
+      "Move a task on the month by tapping Move and then a day, on iPhone too.",
+      "Busy and Packed marks on days with lots planned, and Today warns you the day before a packed one.",
+    ],
+    href: "/calendar",
+  },
+  {
     id: "2026-12-17-us",
     date: "2026-12-17",
     title: "Us: a space for the two of you",

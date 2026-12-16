@@ -22,6 +22,10 @@ export type CalItem = {
   area?: Area;
   done?: boolean;
   taskId?: string;
+  /** events_cache id, for opening a repeating meeting or your own event. */
+  eventId?: string;
+  /** How long a timed thing runs, in minutes (tasks default to 30). */
+  dur?: number;
   href?: string;
 };
 
@@ -63,6 +67,7 @@ type TaskRow = {
   plan_date: string | null;
   start_at: string | null;
   due_at: string | null;
+  duration_min?: number | null;
 };
 type EventRow = {
   id: string;
@@ -101,6 +106,7 @@ export function buildDays(src: Sources, from: string, to: string, show: Set<CalK
         area: t.area,
         done: t.status === "done",
         taskId: t.id,
+        dur: t.duration_min && t.duration_min > 0 ? t.duration_min : 30,
       });
     if (t.due_at && ctDateOf(t.due_at) !== t.plan_date && t.status !== "done")
       put({
@@ -120,8 +126,19 @@ export function buildDays(src: Sources, from: string, to: string, show: Set<CalK
       const first = e.start_at.slice(0, 10);
       const last = e.end_at ? addDays(e.end_at.slice(0, 10), -1) : first;
       for (let d = first; d <= (last < first ? first : last); d = addDays(d, 1))
-        put({ key: `e:${e.id}:${d}`, day: d, kind: "event", title: e.title ?? "Busy", min: null });
-    } else put({ key: `e:${e.id}`, day: ctDateOf(e.start_at), kind: "event", title: e.title ?? "Busy", min: ctMinutesOf(e.start_at) });
+        put({ key: `e:${e.id}:${d}`, day: d, kind: "event", title: e.title ?? "Busy", min: null, eventId: e.id });
+    } else {
+      const ms = e.end_at ? new Date(e.end_at).getTime() - new Date(e.start_at).getTime() : 0;
+      put({
+        key: `e:${e.id}`,
+        day: ctDateOf(e.start_at),
+        kind: "event",
+        title: e.title ?? "Busy",
+        min: ctMinutesOf(e.start_at),
+        eventId: e.id,
+        dur: Math.max(15, Math.min(24 * 60, Math.round(ms / 60000) || 30)),
+      });
+    }
   }
   for (const t of src.trips) {
     if (!t.start_on) continue;
@@ -175,3 +192,18 @@ export function moveTask(
 ) {
   return { plan_date: day, start_at: t.start_at ? ctToISO(day, ctMinutesOf(t.start_at)) : null };
 }
+
+/** Planned minutes on a day: timed meetings plus tasks you still have to do (30 min when no length is set). */
+export function dayLoad(items: CalItem[]) {
+  let min = 0;
+  for (const it of items) {
+    if (it.kind === "event" && it.min != null) min += it.dur ?? 30;
+    else if (it.kind === "task" && !it.done) min += it.dur ?? 30;
+  }
+  return min;
+}
+
+export type Load = "light" | "busy" | "packed";
+/** Busy from 5 planned hours, packed from 8. */
+export const loadLevel = (min: number): Load => (min >= 8 * 60 ? "packed" : min >= 5 * 60 ? "busy" : "light");
+export const hoursLabel = (min: number) => `${Math.round(min / 30) / 2}h`;

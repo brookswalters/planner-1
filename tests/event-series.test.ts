@@ -45,4 +45,15 @@ describe("event series", () => {
     expect(seriesOfEvent("ser|0b6c2f9e-1111-4a2b-9c3d-123456789abc|2026-12-24")).toEqual({ seriesId: "0b6c2f9e-1111-4a2b-9c3d-123456789abc", day: "2026-12-24" });
     expect(seriesOfEvent("shot|u1|2026-12-24|10:30|x")).toBeNull();
   });
+  it("one-off, daily and yearly events", () => {
+    expect(occursOn(s2("once", "2027-03-03"), "2027-03-03")).toBe(true);
+    expect(occursOn(s2("once", "2027-03-03"), "2027-03-10")).toBe(false);
+    expect(occursOn(s2("daily", "2027-03-03"), "2027-03-06")).toBe(true);
+    expect(occursOn(s2("yearly", "2024-02-29"), "2027-02-28")).toBe(true);
+    expect(occursOn(s2("yearly", "2024-02-29"), "2028-02-28")).toBe(false);
+    expect(occursOn(s2("yearly", "2024-02-29"), "2028-02-29")).toBe(true);
+    expect(repeatLabel("yearly", "2024-02-29")).toBe("Every year on Feb 29");
+    expect(repeatLabel("once", "2024-02-29")).toBe("Doesn't repeat");
+  });
 });
+const s2 = (freq: "once" | "daily" | "yearly", first_day: string) => ({ freq, first_day, until: null });

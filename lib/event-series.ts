@@ -1,9 +1,12 @@
 // Repeating meetings (from a calendar screenshot). Mirrors event_series_on() in
 // supabase/migrations/20270110000000_event_series.sql.
 
+/** What a screenshot meeting can be set to (Claude picks from these). */
 export const REPEATS = ["none", "weekdays", "weekly", "biweekly", "monthly"] as const;
 export type Repeats = (typeof REPEATS)[number];
-export type Freq = Exclude<Repeats, "none">;
+/** Every schedule a series can have; "once" is a one-off event of your own. */
+export const FREQS = ["once", "daily", "weekdays", "weekly", "biweekly", "monthly", "yearly"] as const;
+export type Freq = (typeof FREQS)[number];
 
 export type EventSeries = {
   id: string;
@@ -19,6 +22,8 @@ export type EventSeries = {
   skips?: string[];
   /** Days at another time: { "YYYY-MM-DD": { start: "HH:MM", end: "HH:MM" } }. */
   moves?: Record<string, { start: string; end: string }>;
+  location?: string | null;
+  source?: "screenshot" | "app";
 };
 
 const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -35,6 +40,16 @@ export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & 
   if (d < s.first_day || (s.until && d > s.until) || s.skips?.includes(d)) return false;
   const w = dow(d);
   switch (s.freq) {
+    case "once":
+      return d === s.first_day;
+    case "daily":
+      return true;
+    case "yearly": {
+      if (d.slice(5) === s.first_day.slice(5)) return true;
+      const y = +d.slice(0, 4);
+      const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      return s.first_day.slice(5) === "02-29" && !leap && d.slice(5) === "02-28";
+    }
     case "weekdays":
       return w >= 1 && w <= 5;
     case "weekly":
@@ -49,11 +64,16 @@ export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & 
 }
 
 /** "Every weekday", "Every Tuesday", "Every other Tuesday", "Monthly on the 2nd Tuesday". */
-export function repeatLabel(freq: Repeats, firstDay: string): string {
+export function repeatLabel(freq: Repeats | Freq, firstDay: string): string {
   const w = WD[dow(firstDay)];
   switch (freq) {
     case "none":
+    case "once":
       return "Doesn't repeat";
+    case "daily":
+      return "Every day";
+    case "yearly":
+      return `Every year on ${parse(firstDay).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
     case "weekdays":
       return "Every weekday";
     case "weekly":

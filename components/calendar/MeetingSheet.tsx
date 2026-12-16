@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
+import { EventSheet } from "./EventSheet";
 import { type EventSeries, repeatLabel } from "@/lib/event-series";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate } from "@/lib/time";
@@ -19,6 +19,7 @@ export function MeetingSheet({ seriesId, day, onClose }: { seriesId: string; day
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -59,6 +60,7 @@ export function MeetingSheet({ seriesId, day, onClose }: { seriesId: string; day
     return write({ moves: { ...moves, [day]: { start, end } } });
   };
   const moved = !!s?.moves?.[day];
+  if (editing && s) return <EventSheet event={s} onClose={onClose} />;
 
   return (
     <Sheet open onClose={onClose} title={s?.title ?? "Repeating meeting"}>
@@ -69,9 +71,13 @@ export function MeetingSheet({ seriesId, day, onClose }: { seriesId: string; day
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-stone-500">
-            ↻ {repeatLabel(s.freq, s.first_day)} · this one is {prettyDate(day, today).toLowerCase().startsWith("today") ? "today" : prettyDate(day, today)}
+            {s.freq === "once" ? prettyDate(day, today) : `↻ ${repeatLabel(s.freq, s.first_day)} · this one is ${prettyDate(day, today).toLowerCase().startsWith("today") ? "today" : prettyDate(day, today)}`}
+            {!s.all_day ? ` · ${hm(s.moves?.[day]?.start ?? s.start_time)}–${hm(s.moves?.[day]?.end ?? s.end_time)}` : " · all day"}
             {moved ? " (moved)" : ""}
+            {s.location ? ` · 📍 ${s.location}` : ""}
           </p>
+          {s.freq !== "once" && (
+            <>
           <button className="btn-outline w-full" disabled={busy} onClick={skip}>
             Skip this one
           </button>
@@ -93,10 +99,12 @@ export function MeetingSheet({ seriesId, day, onClose }: { seriesId: string; day
               )}
             </div>
           )}
+            </>
+          )}
           {err && <p className="text-sm text-red-600">{err}</p>}
-          <Link href="/settings#repeating" className="block text-center text-sm text-stone-500 underline underline-offset-2" onClick={onClose}>
-            Change every one (Settings → Repeating meetings)
-          </Link>
+          <button className="btn-ghost w-full text-sm" onClick={() => setEditing(true)}>
+            {s.freq === "once" ? "Edit or delete" : "Edit every one"}
+          </button>
         </div>
       )}
     </Sheet>

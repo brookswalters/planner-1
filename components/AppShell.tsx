@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
+import { QuickAdd } from "@/components/QuickAdd";
 import { UndoToast } from "./UndoToast";
 import { HelpFooter } from "./help/HelpFooter";
 import { NewsBanner } from "./help/NewsBanner";
@@ -31,7 +32,7 @@ import {
 
 const TODAY = { href: "/today", label: "Today", Icon: IconToday };
 const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
-const WEEK = { href: "/week", label: "Week", Icon: IconWeek };
+const WEEK = { href: "/week", label: "Week", Icon: IconWeek, also: ["/review", "/plan"] };
 const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 // iPad / desktop top bar has room for everything.
 const WIDE_REST = [
@@ -40,7 +41,7 @@ const WIDE_REST = [
   GOALS,
   { href: "/work", label: "Work", Icon: IconWork },
   { href: "/journal", label: "Personal", Icon: IconPersonal, also: ["/media", "/trips"] },
-  { href: "/money", label: "Money", Icon: IconMoney },
+  { href: "/money", label: "Money", Icon: IconMoney, also: ["/radar"] },
   { href: "/home", label: "Home", Icon: IconHome, also: ["/house", "/car"] },
   { href: "/meals", label: "Meals", Icon: IconMeals },
   { href: "/play", label: "Play", Icon: IconPlay },
@@ -70,6 +71,8 @@ const UNDER_MORE = [
   "/play",
   "/pencil",
   "/review",
+  "/plan",
+  "/radar",
   "/memories",
   "/people",
   "/us",
@@ -128,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabActive = (href: string) =>
     href === "/more"
       ? UNDER_MORE.filter((h) => !inTabs.has(h)).some(under) ||
-        ["/lists", "/today", "/week", "/goals", "/review"].filter((h) => !inTabs.has(h)).some(under)
+        ["/lists", "/today", "/week", "/goals", "/review", "/plan"].filter((h) => !inTabs.has(h)).some(under)
       : tabPaths(href).some(under);
   return (
     <div className="min-h-dvh pt-safe">
@@ -180,13 +183,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10">
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-24">
         <NewsBanner />
         {children}
         <HelpFooter home={listsHome ? "/lists" : "/today"} />
       </main>
       <MoneyPaidToast />
       <UndoToast />
+      <QuickAdd />
 
       {/* Bottom tabs: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">

@@ -4,8 +4,10 @@ import { MissingTabs } from "@/components/more/MissingTabs";
 export const metadata = { title: "More · Life Hub" };
 
 const LINKS = [
-  { href: "/calendar", emoji: "🗓️", label: "Calendar", sub: "The month: tasks, events, trips, birthdays, bills" },
+  { href: "/calendar", emoji: "🗓️", label: "Calendar", sub: "Month or week: tasks, your events, trips, birthdays, bills" },
+  { href: "/plan", emoji: "🧭", label: "Plan the week", sub: "The week's 3, each day at a glance, a day for loose tasks" },
   { href: "/review", emoji: "📈", label: "Weekly review", sub: "How the week went, and next week's 3" },
+  { href: "/radar", emoji: "📡", label: "Bills & renewals", sub: "Bills, subscriptions, car dates and refills in the next 30 days" },
   { href: "/work", emoji: "💼", label: "Work", sub: "Wins for your 1:1, on-call runbook, BA project, learning" },
   { href: "/journal", emoji: "📝", label: "Journal", sub: "One line a night, plus on this day in past years" },
   { href: "/media", emoji: "🎬", label: "Watch & read", sub: "Movies, shows and books, with your Letterboxd diary" },

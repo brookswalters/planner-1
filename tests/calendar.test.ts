@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonthsYM, buildDays, monthGrid, moveTask, yearlyOn, KINDS, type CalKind, type Sources } from "@/lib/calendar";
+import { addMonthsYM, buildDays, dayLoad, loadLevel, monthGrid, moveTask, yearlyOn, KINDS, type CalKind, type Sources } from "@/lib/calendar";
 import { ctToISO } from "@/lib/time";
 
 const all = new Set<CalKind>(KINDS.map((k) => k.id));
@@ -88,5 +88,28 @@ describe("calendar", () => {
     const moved = moveTask({ plan_date: "2026-12-16", start_at: "2026-12-16T15:00:00.000Z" }, "2026-12-18", ctToISO);
     expect(moved).toEqual({ plan_date: "2026-12-18", start_at: "2026-12-18T15:00:00.000Z" });
     expect(moveTask({ plan_date: null, start_at: null }, "2026-12-18", ctToISO)).toEqual({ plan_date: "2026-12-18", start_at: null });
+  });
+
+  it("adds up a day's load: timed meetings plus tasks still to do", () => {
+    const src: Sources = {
+      tasks: [
+        { id: "a", title: "Deck", area: "work", status: "todo", plan_date: "2026-12-16", start_at: null, due_at: null, duration_min: 120 },
+        { id: "b", title: "Call", area: "personal", status: "todo", plan_date: "2026-12-16", start_at: null, due_at: null, duration_min: null },
+        { id: "c", title: "Done", area: "personal", status: "done", plan_date: "2026-12-16", start_at: null, due_at: null, duration_min: 60 },
+      ],
+      events: [
+        { id: "e1", title: "Offsite", start_at: "2026-12-16T15:00:00.000Z", end_at: "2026-12-16T20:00:00.000Z", all_day: false, calendar: "work" },
+        { id: "e2", title: "Holiday", start_at: "2026-12-16T00:00:00.000Z", end_at: "2026-12-17T00:00:00.000Z", all_day: true, calendar: "personal" },
+      ],
+      trips: [],
+      dates: [],
+      money: [],
+    };
+    const items = buildDays(src, "2026-12-16", "2026-12-16", all).get("2026-12-16")!;
+    expect(items.find((i) => i.eventId === "e1")?.dur).toBe(300);
+    expect(dayLoad(items)).toBe(300 + 120 + 30);
+    expect(loadLevel(450)).toBe("busy");
+    expect(loadLevel(480)).toBe("packed");
+    expect(loadLevel(120)).toBe("light");
   });
 });

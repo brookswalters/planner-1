@@ -362,7 +362,12 @@ export function ReviewView() {
       {/* Plan next week */}
       <section className="card p-4" aria-label="Plan next week">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Plan {nextLabel}</h2>
-        <p className="mb-3 mt-1 text-stone-500">Pick 3 priorities. They show on Today from Monday {md(nextWeek)}.</p>
+        <p className="mb-3 mt-1 text-stone-500">
+          Pick 3 priorities. They show on Today from Monday {md(nextWeek)}.{" "}
+          <Link href="/plan" className="font-medium text-green-800 underline-offset-2 hover:underline dark:text-green-400">
+            Plan each day →
+          </Link>
+        </p>
         <div className="space-y-2">
           {plan.map((p, i) => (
             <div key={i} className="flex items-center gap-3">

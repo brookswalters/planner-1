@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { type EventSeries, type Freq, occursOn, repeatLabel } from "@/lib/event-series";
+import { FREQS as ALL_FREQS, type EventSeries, type Freq, occursOn, repeatLabel } from "@/lib/event-series";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate, todayCT } from "@/lib/time";
 
-const FREQS: Freq[] = ["weekdays", "weekly", "biweekly", "monthly"];
+const FREQS: Freq[] = ALL_FREQS.filter((f) => f !== "once");
 
 const clock = (t: string | null) => {
   if (!t) return "";
@@ -19,7 +19,7 @@ export function RepeatingMeetings() {
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from("event_series").select("id, calendar, title, start_time, end_time, all_day, freq, first_day, until, skips, moves").order("start_time");
+    const { data, error } = await supabase.from("event_series").select("id, calendar, title, start_time, end_time, all_day, freq, first_day, until, skips, moves").neq("freq", "once").order("start_time");
     setList(error ? [] : ((data as EventSeries[]) ?? []));
   }, [supabase]);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function RepeatingMeetings() {
   if (!list?.length) return null;
   return (
     <div className="mt-4 scroll-mt-20" id="repeating" aria-label="Repeating meetings" role="region">
-      <h3 className="mb-1 text-sm font-semibold">Repeating meetings</h3>
+      <h3 className="mb-1 text-sm font-semibold">Repeating meetings &amp; events</h3>
       <ul className="space-y-1">
         {list.map((s) => (
           <li key={s.id} className="rounded-xl bg-stone-50 p-3 dark:bg-stone-950">
@@ -80,7 +80,7 @@ export function RepeatingMeetings() {
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs text-stone-400">Made from screenshots: set Repeats when you check the meetings.</p>
+      <p className="mt-1 text-xs text-stone-400">From screenshots (set Repeats when you check the meetings) and events you add on the Calendar.</p>
     </div>
   );
 }

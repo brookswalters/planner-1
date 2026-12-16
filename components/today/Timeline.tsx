@@ -144,7 +144,7 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
             const ser = seriesOfEvent(e.id);
             return ser ? (
               <button key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300" onClick={() => setMeeting(ser)}>
-                ↻ {e.title}
+                {e.title}
               </button>
             ) : (
               <span key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300">
@@ -200,13 +200,12 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
                     style={style}
                     role={ser ? "button" : undefined}
                     tabIndex={ser ? 0 : undefined}
-                    aria-label={ser ? `${it.title}, repeating: skip or move` : undefined}
+                    aria-label={ser ? `${it.title}: open` : undefined}
                     onClick={ser ? () => setMeeting(ser) : undefined}
                     onKeyDown={ser ? (e) => (e.key === "Enter" || e.key === " ") && setMeeting(ser) : undefined}
                     className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 ${ser ? "cursor-pointer hover:border-stone-400" : ""}`}
                   >
                     <div className="truncate font-medium">
-                      {ser && <span aria-hidden className="mr-1 opacity-60">↻</span>}
                       {it.title}
                     </div>
                     {!short && (
