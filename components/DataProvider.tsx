@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { runDailyTasks } from "./dailyTasks";
 import { addDays, ctToISO, todayCT, weekDates } from "@/lib/time";
 import { cleanPriorities, mondayOf, type Priority } from "@/lib/review";
 import type { CalEvent, DayPlan, DraftTask, Goal, GoalCheckin, Profile, Task } from "@/lib/types";
@@ -87,89 +88,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const seq = ++loadSeq.current;
       const today = todayCT();
 
-      // Rollover once per day per device (idempotent server-side anyway).
-      const rolledKey = `lifehub:rolled:${uid}`;
-      if (localStorage.getItem(rolledKey) !== today) {
-        const { error } = await supabase.rpc("rollover_tasks", { p_today: today });
-        if (!error) localStorage.setItem(rolledKey, today);
-      }
-      // Hank's doses and refills that came due become Dog Care tasks (no-op before that SQL update runs).
-      const petKey = `lifehub:pet-due:${uid}`;
-      if (localStorage.getItem(petKey) !== today) {
-        const { error } = await supabase.rpc("pet_due_tasks", { p_today: today });
-        if (!error) localStorage.setItem(petKey, today);
-      }
-      // Important dates coming up (People) become planning tasks (no-op before that SQL update runs).
-      const peopleKey = `lifehub:people-due:${uid}`;
-      if (localStorage.getItem(peopleKey) !== today) {
-        const { error } = await supabase.rpc("people_date_tasks", { p_today: today });
-        if (!error) localStorage.setItem(peopleKey, today);
-      }
-
-      // Bills coming due become "Pay ..." Money tasks, plus the Sunday check-in (no-op before Money is set up).
-      const moneyKey = `lifehub:money-due:${uid}`;
-      if (localStorage.getItem(moneyKey) !== today) {
-        const { error } = await supabase.rpc("money_tasks", { p_today: today });
-        if (!error) localStorage.setItem(moneyKey, today);
-      }
-
-      // Home upkeep and cleaning that came due become Home tasks (no-op before Home is set up).
-      const homeKey = `lifehub:home-due:${uid}`;
-      if (localStorage.getItem(homeKey) !== today) {
-        const { error } = await supabase.rpc("upkeep_tasks", { p_today: today });
-        if (!error) localStorage.setItem(homeKey, today);
-      }
-
-      // Tonight's planned dinner and its thaw task (no-op before Meals is set up or with nothing planned).
-      const mealKey = `lifehub:meals-due:${uid}`;
-      if (localStorage.getItem(mealKey) !== today) {
-        const { error } = await supabase.rpc("meal_tasks", { p_today: today });
-        if (!error) localStorage.setItem(mealKey, today);
-      }
-
-      // On each skill's weekday, its next learning step becomes a Work task (no-op before Work is set up).
-      const learnKey = `lifehub:learn-due:${uid}`;
-      if (localStorage.getItem(learnKey) !== today) {
-        const { error } = await supabase.rpc("learning_tasks", { p_today: today });
-        if (!error) localStorage.setItem(learnKey, today);
-      }
-
-      // Trip to-dos with a date that came due become Personal tasks (no-op before Personal is set up).
-      const tripKey = `lifehub:trips-due:${uid}`;
-      if (localStorage.getItem(tripKey) !== today) {
-        const { error } = await supabase.rpc("trip_tasks", { p_today: today });
-        if (!error) localStorage.setItem(tripKey, today);
-      }
-      // Health: doses, refills and checkups that came due (no-op before that SQL update runs).
-      const healthKey = `lifehub:health-due:${uid}`;
-      if (localStorage.getItem(healthKey) !== today) {
-        const { error } = await supabase.rpc("health_due_tasks", { p_today: today });
-        if (!error) localStorage.setItem(healthKey, today);
-      }
-      // Car: maintenance and renewals coming due (no-op before that SQL update runs).
-      const carKey = `lifehub:car-due:${uid}`;
-      if (localStorage.getItem(carKey) !== today) {
-        const { error } = await supabase.rpc("car_due_tasks", { p_today: today });
-        if (!error) localStorage.setItem(carKey, today);
-      }
-      // Repeating meetings (from calendar screenshots) fill the next 8 weeks.
-      const seriesKey = `lifehub:series-due:${uid}`;
-      if (localStorage.getItem(seriesKey) !== today) {
-        const { error } = await supabase.rpc("event_series_fill", { p_today: today });
-        if (!error) localStorage.setItem(seriesKey, today);
-      }
-      // Gym: today's routines become "Gym: …" tasks; yesterday's missed ones are cleared.
-      const gymKey = `lifehub:gym-due:${uid}`;
-      if (localStorage.getItem(gymKey) !== today) {
-        const { error } = await supabase.rpc("gym_tasks", { p_today: today });
-        if (!error) localStorage.setItem(gymKey, today);
-      }
-      // House-hunting checklist steps with a date that came due become Personal tasks.
-      const houseKey = `lifehub:house-due:${uid}`;
-      if (localStorage.getItem(houseKey) !== today) {
-        const { error } = await supabase.rpc("house_tasks", { p_today: today });
-        if (!error) localStorage.setItem(houseKey, today);
-      }
+      // The day's automatic tasks (bills, birthdays, pet doses, upkeep, ...), once a day, one run at a time.
+      await runDailyTasks(supabase, uid, today);
 
       const week = weekDates(today);
       const [profileR, tasksR, planR, eventsR, doneR, plannedR, slipR, goalsR, checkR, somedayR, weekPlanR] = await Promise.all([

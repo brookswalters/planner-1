@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-no-doubles",
+    date: "2026-12-17",
+    title: "Fixed: some tasks showing up twice",
+    items: [
+      "Tasks the app makes on its own (bills, birthday planning, pet doses, upkeep and so on) could be added twice when the app refreshed while making them, or when two devices opened at once. Now they're made once.",
+      "Copies already made that way were removed. If you'd checked one off, the open copy went too.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-sidebar",
     date: "2026-12-17",
     title: "A sidebar on bigger screens",

@@ -13,34 +13,20 @@ export async function GET(req: Request) {
   }
   const today = todayCT();
   const admin = supabaseAdmin();
-  const { data, error } = await admin.rpc("rollover_tasks", { p_today: today });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // The day's automatic tasks, in one call that waits for any run from an open app to finish first
+  // (so the two can't both add the same task). Before that SQL update: one call per kind, as before.
+  const steps = ["rollover_tasks", "pet_due_tasks", "people_date_tasks", "money_tasks", "upkeep_tasks", "meal_tasks", "learning_tasks", "trip_tasks", "health_due_tasks", "car_due_tasks", "event_series_fill", "gym_tasks", "house_tasks"] as const;
+  let got: Record<string, unknown> = {};
+  const daily = await admin.rpc("daily_tasks", { p_today: today });
+  if (!daily.error && daily.data) got = daily.data as Record<string, unknown>;
+  else
+    for (const f of steps) {
+      const r = await admin.rpc(f, { p_today: today });
+      if (f === "rollover_tasks" && r.error) return NextResponse.json({ error: r.error.message }, { status: 500 });
+      got[f] = r.data ?? null;
+    }
   // Repeating list items whose time has come back (ignored if that SQL update hasn't run).
   const revived = await admin.rpc("revive_repeating", { p_today: today });
-  // Hank's doses and refills that came due become Dog Care tasks.
-  const pet = await admin.rpc("pet_due_tasks", { p_today: today });
-  // Birthdays and anniversaries coming up (People) become planning tasks.
-  const people = await admin.rpc("people_date_tasks", { p_today: today });
-  // Bills coming due (not autopay) become Money tasks; Sundays get the money check-in.
-  const money = await admin.rpc("money_tasks", { p_today: today });
-  // Home upkeep and cleaning that came due (cleaning kept to each person's daily minutes).
-  const home = await admin.rpc("upkeep_tasks", { p_today: today });
-  // Tonight's planned dinner (a timed task ending at dinner time) and its morning thaw task.
-  const meals = await admin.rpc("meal_tasks", { p_today: today });
-  // Skills to learn: on each skill's weekday, its next step becomes a Work task.
-  const learning = await admin.rpc("learning_tasks", { p_today: today });
-  // Trip to-dos with a date that came due become Personal tasks.
-  const trips = await admin.rpc("trip_tasks", { p_today: today });
-  // House-hunting checklist steps with a date that came due become Personal tasks.
-  const house = await admin.rpc("house_tasks", { p_today: today });
-  // Health: med doses, refills and checkups that came due become Health tasks.
-  const health = await admin.rpc("health_due_tasks", { p_today: today });
-  // Gym routines scheduled today become "Gym: …" Personal tasks; missed ones are cleared.
-  const gym = await admin.rpc("gym_tasks", { p_today: today });
-  // Car maintenance by miles or time, and registration/inspection/insurance renewals.
-  const car = await admin.rpc("car_due_tasks", { p_today: today });
-  // Repeating meetings from calendar screenshots: keep the next 8 weeks filled in.
-  const series = await admin.rpc("event_series_fill", { p_today: today });
   // New Letterboxd diary entries (public RSS) for everyone who added a username.
   let films = 0;
   const { data: lb } = await admin.from("media_settings").select("user_id, letterboxd_user").not("letterboxd_user", "is", null);
@@ -69,21 +55,21 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({
     today,
-    moved: data,
+    moved: got.rollover_tasks ?? null,
     revived: revived.data ?? null,
-    pet_tasks: pet.data ?? null,
-    people_tasks: people.data ?? null,
-    money_tasks: money.data ?? null,
+    pet_tasks: got.pet_due_tasks ?? null,
+    people_tasks: got.people_date_tasks ?? null,
+    money_tasks: got.money_tasks ?? null,
     card_tasks: cards,
-    home_tasks: home.data ?? null,
-    meal_tasks: meals.data ?? null,
-    learning_tasks: learning.data ?? null,
-    trip_tasks: trips.data ?? null,
-    house_tasks: house.data ?? null,
-    health_tasks: health.data ?? null,
-    gym_tasks: gym.data ?? null,
-    car_tasks: car.data ?? null,
-    meeting_series: series.data ?? null,
+    home_tasks: got.upkeep_tasks ?? null,
+    meal_tasks: got.meal_tasks ?? null,
+    learning_tasks: got.learning_tasks ?? null,
+    trip_tasks: got.trip_tasks ?? null,
+    house_tasks: got.house_tasks ?? null,
+    health_tasks: got.health_due_tasks ?? null,
+    gym_tasks: got.gym_tasks ?? null,
+    car_tasks: got.car_due_tasks ?? null,
+    meeting_series: got.event_series_fill ?? null,
     letterboxd_films: films,
   });
 }
