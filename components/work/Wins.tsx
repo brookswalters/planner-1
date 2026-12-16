@@ -292,7 +292,7 @@ function ResumeBar({ w, picked, onDone }: { w: WorkApi; picked: Set<string>; onD
   const [error, setError] = useState<string | null>(null);
   return (
     <section
-      className="sticky top-2 z-10 space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 shadow md:top-16 dark:border-blue-900 dark:bg-blue-950"
+      className="sticky top-2 z-10 space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 shadow md:top-16 xl:top-2 dark:border-blue-900 dark:bg-blue-950"
       aria-label="Résumé mode"
     >
       <p className="text-sm">

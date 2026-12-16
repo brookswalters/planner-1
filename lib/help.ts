@@ -25,7 +25,7 @@ export const HELP: HelpTopic[] = [
       "Install it: in Safari tap Share → Add to Home Screen. Notifications only work from the Home Screen app.",
       "Settings → You: set your name and whether the app opens on Lists or the Today planner.",
       "Phone: the bar at the bottom has your home screen, three tabs you pick (Settings → Phone tabs) and More, which holds everything else.",
-      "iPad: everything is along the top bar.",
+      "iPad: everything is along the top bar. Mac or a wide window: a sidebar on the left, with each section's pages showing under it when you're there.",
       "Changes show up on your other devices within a second or two.",
     ],
     tips: ["Every page has a “How to use” link at the bottom that opens its section here.", "✨ What's new lists every update."],
@@ -249,7 +249,7 @@ export const HELP: HelpTopic[] = [
     paths: ["/search"],
     what: "One box that finds anything you've put in the app: tasks, list items, people and gift ideas, journal lines, memories, recipes, groceries and the fridge, trips, goals, home jobs, pets, health, gym, car, bills and work notes.",
     steps: [
-      "iPad or computer: the 🔍 at the right end of the top bar, or press ⌘K (Ctrl+K) or / from anywhere.",
+      "iPad: the 🔍 at the right end of the top bar. Mac or a wide window: Search at the top of the sidebar. Or press ⌘K (Ctrl+K) or / from anywhere.",
       "Phone: the search box at the top of More. Or add Search as a phone tab in Settings → Phone tabs.",
       "Type two letters or more. Results are grouped by screen, with the matching words highlighted; tap one to go there.",
     ],

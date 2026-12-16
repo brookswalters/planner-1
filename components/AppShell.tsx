@@ -6,6 +6,7 @@ import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
 import { QuickAdd } from "@/components/QuickAdd";
 import { FocusPill } from "@/components/focus/FocusTimer";
+import { Sidebar } from "./Sidebar";
 import { UndoToast } from "./UndoToast";
 import { HelpFooter } from "./help/HelpFooter";
 import { NewsBanner } from "./help/NewsBanner";
@@ -139,12 +140,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       : tabPaths(href).some(under);
   return (
     <div className="min-h-dvh pt-safe">
-      {/* Top nav: iPad + desktop */}
-      <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block dark:border-stone-800 dark:bg-stone-950/90">
+      {/* Top nav: iPad (wide screens get the sidebar) */}
+      <nav className="sticky top-0 z-30 hidden border-b border-stone-200 bg-stone-50/90 backdrop-blur md:block xl:hidden dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <span className="mr-4 hidden shrink-0 font-semibold tracking-tight xl:inline">
-            {profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"}
-          </span>
           {[...NAV, { ...MORE, narrow: true }].map(
             ({
               href,
@@ -168,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   key={href}
                   href={href}
-                  className={`${roomy ? "max-lg:hidden" : narrow ? "lg:hidden" : ""} btn flex-col gap-0 px-2 text-xs xl:flex-row xl:gap-2 xl:px-3 xl:text-base ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
+                  className={`${roomy ? "max-lg:hidden" : narrow ? "lg:hidden" : ""} btn flex-col gap-0 px-2 text-xs ${active ? "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900"}`}
                 >
                   <Icon width={18} height={18} />
                   {label}
@@ -187,11 +185,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-24">
-        <NewsBanner />
-        {children}
-        <HelpFooter home={listsHome ? "/lists" : "/today"} />
-      </main>
+      {/* Mac / wide screens: a left column */}
+      <Sidebar path={path} name={profile?.display_name ? `${profile.display_name}'s Hub` : "Life Hub"} listsHome={listsHome} />
+      <div className="xl:pl-60">
+        <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-24 xl:px-8 xl:pt-6">
+          <NewsBanner />
+          {children}
+          <HelpFooter home={listsHome ? "/lists" : "/today"} />
+        </main>
+      </div>
       <MoneyPaidToast />
       <UndoToast />
       <QuickAdd />

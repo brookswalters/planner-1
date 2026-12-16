@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-sidebar",
+    date: "2026-12-17",
+    title: "A sidebar on bigger screens",
+    items: [
+      "On a Mac or any wide window, sections now sit in a column on the left instead of a top bar that ran off the screen.",
+      "Pages inside a section (like Gym and Habits under Health, or Bills & renewals under Money) show under it when you're there.",
+      "iPad and phone stay the same.",
+    ],
+  },
+  {
     id: "2026-12-17-habits",
     date: "2026-12-17",
     title: "Habits & routines",

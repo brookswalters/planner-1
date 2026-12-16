@@ -133,7 +133,7 @@ export function FocusPill() {
   const paused = !!f.run.pausedAt;
   return (
     <div
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 z-30 flex max-w-[calc(100%-6rem)] items-center gap-1 rounded-full bg-stone-900 py-1 pl-4 pr-1 text-white shadow-lg md:bottom-6 md:left-6 dark:bg-stone-100 dark:text-stone-900"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 z-30 flex max-w-[calc(100%-6rem)] items-center gap-1 rounded-full bg-stone-900 py-1 pl-4 pr-1 text-white shadow-lg md:bottom-6 md:left-6 xl:left-66 dark:bg-stone-100 dark:text-stone-900"
       role="timer"
       aria-label={`Focus: ${f.run.title}, ${clockOf(f.left)} left${paused ? ", paused" : ""}`}
     >
