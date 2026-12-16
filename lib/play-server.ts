@@ -4,7 +4,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { getClient, PARSE_MODEL, ParseError } from "./claude";
+import { getClient, ParseError, modelFor } from "./claude";
 import { runCustom, type CustomParser, type Parsed } from "./play";
 
 const Out = z.object({
@@ -42,10 +42,8 @@ export async function readShare(gameName: string, text: string): Promise<ClaudeR
   let response;
   try {
     response = await anthropic.beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor("text"),
       max_tokens: 2000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(Out) },
       system: SYSTEM,
       messages: [{ role: "user", content: `Game: ${gameName}\nShare text:\n${text}` }],

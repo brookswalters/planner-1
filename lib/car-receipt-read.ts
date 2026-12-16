@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { JOBS, LINE_KINDS, validateReceipt } from "./car-receipt";
-import { getClient, PARSE_MODEL, ParseError } from "./claude";
+import { getClient, ParseError, modelFor } from "./claude";
 
 const ClaudeOut = z.object({
   date: z.string().nullable(),
@@ -40,10 +40,8 @@ export async function readCarReceipt(file: ReceiptFile, today: string) {
   let response;
   try {
     response = await anthropic.beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor("image"),
       max_tokens: 8000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOut) },
       system: SYSTEM,
       messages: [{ role: "user", content: [source, { type: "text", text: `TODAY: ${today}. Read this car service receipt.` }] }],

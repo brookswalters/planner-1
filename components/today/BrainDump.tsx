@@ -23,6 +23,8 @@ export function BrainDump() {
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftTask[] | null>(null);
   const [memories, setMemories] = useState<MemoryDraft[]>([]);
+  const [quick, setQuick] = useState(false);
+  const [round, setRound] = useState(0); // a fresh tray for each Organize
   const ref = useRef<HTMLTextAreaElement>(null);
   const [supabase] = useState(supabaseBrowser);
   const [hasOncall, setHasOncall] = useState(false);
@@ -53,7 +55,7 @@ export function BrainDump() {
     localStorage.setItem(DRAFT_KEY, text);
   }, [text]);
 
-  const organize = async () => {
+  const organize = async (claude = false) => {
     if (!text.trim() || busy) return;
     setBusy(true);
     setError(null);
@@ -61,7 +63,7 @@ export function BrainDump() {
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, claude }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? `Parse failed (${res.status})`);
@@ -71,6 +73,8 @@ export function BrainDump() {
       else {
         setDrafts(tasks);
         setMemories(mems);
+        setQuick(!!json.quick);
+        setRound((r) => r + 1);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -97,7 +101,7 @@ export function BrainDump() {
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
-            organize();
+            void organize();
           }
         }}
         placeholder="What's on today?"
@@ -118,7 +122,7 @@ export function BrainDump() {
             🔎 Seen this before?
           </button>
         )}
-        <button className="btn-primary" onClick={organize} disabled={busy || !text.trim()}>
+        <button className="btn-primary" onClick={() => void organize()} disabled={busy || !text.trim()}>
           <IconSparkle width={18} height={18} className={busy ? "animate-spin" : ""} />
           {busy ? "Organizing…" : "Organize"}
         </button>
@@ -147,7 +151,11 @@ export function BrainDump() {
 
       {drafts && (
         <ReviewTray
+          key={round}
           tasks={drafts}
+          quick={quick}
+          asking={busy}
+          onAskClaude={() => void organize(true)}
           memories={memories}
           onCancel={() => {
             setDrafts(null);

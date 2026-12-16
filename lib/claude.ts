@@ -8,7 +8,19 @@ import { MEMORY_KINDS, validateMemoryDrafts, type MemoryDraft } from "./memories
 import { AREAS, type DraftTask } from "./types";
 import { TZ } from "./time";
 
-export const PARSE_MODEL = "claude-sonnet-5-5";
+const DEFAULT_MODEL = "claude-sonnet-5-5";
+// Which Claude model to use, set in Vercel (no code change): CLAUDE_MODEL_TYPED for typed text
+// (brain dump, recipes, reviews, résumé bullets, ...) and CLAUDE_MODEL_IMAGES for anything that
+// reads a picture (Pencil pages, calendar/gym screenshots, car receipts). Unset = Sonnet.
+const pick = (v: string | undefined) => (v && /^claude-[a-z0-9-]+$/.test(v.trim()) ? v.trim() : DEFAULT_MODEL);
+// Models that can hand a declined request to another model on the server (Haiku can't).
+const HAS_FALLBACK = /^claude-(sonnet-5-5|opus-5-5|opus-5|fable-5-[12]|mythos-5-[12])$/;
+
+/** Model settings for one Claude call: spread into messages.parse(). */
+export function modelFor(kind: "text" | "image"): { model: string; betas?: ["server-side-fallback-2026-07-01"]; fallbacks?: "default" } {
+  const model = pick(kind === "image" ? process.env.CLAUDE_MODEL_IMAGES : process.env.CLAUDE_MODEL_TYPED);
+  return HAS_FALLBACK.test(model) ? { model, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : { model };
+}
 
 // Shape Claude must produce (structured outputs). Kept to plain types the
 // structured-output grammar supports; stricter checks happen in DraftTaskSchema.
@@ -143,10 +155,8 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
   let response;
   try {
     response = await anthropic.beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor(ctx.image ? "image" : "text"),
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOutput) },
       system: systemPrompt(ctx.name, ctx.hints),
       messages: [{ role: "user", content }],

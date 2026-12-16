@@ -13,12 +13,19 @@ export function ReviewTray({
   tasks,
   memories: initialMemories,
   origin,
+  quick,
+  asking,
+  onAskClaude,
   onCancel,
   onSaved,
 }: {
   tasks: DraftTask[];
   memories: MemoryDraft[];
   origin?: { source: string; pencil_page_id: string | null };
+  /** Split up in the app (a plain list), not by Claude. */
+  quick?: boolean;
+  asking?: boolean;
+  onAskClaude?: () => void;
   onCancel: () => void;
   onSaved: (counts: { tasks: number; memories: number }) => void;
 }) {
@@ -67,6 +74,14 @@ export function ReviewTray({
         </h3>
         <span className="text-xs text-stone-500">Tap a chip to change it</span>
       </div>
+      {quick && onAskClaude && (
+        <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm text-stone-500">
+          Split up in the app, no Claude used.
+          <button className="min-h-9 font-medium text-stone-700 underline underline-offset-2 dark:text-stone-200" onClick={onAskClaude} disabled={asking}>
+            {asking ? "Asking Claude…" : "Ask Claude instead"}
+          </button>
+        </p>
+      )}
       <ul className="space-y-2">
         {drafts.map((d, i) => (
           <DraftRow

@@ -111,6 +111,8 @@ Copy `.env.example` to `.env.local`, and add the same variables in Vercel → Pr
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server (RLS protects data) |
 | `SUPABASE_SERVICE_ROLE_KEY` | server only: the rollover cron and the seed script |
 | `ANTHROPIC_API_KEY` | server only: `/api/parse` |
+| `CLAUDE_MODEL_TYPED` | Optional, server only: Claude model for typed text (brain dump, recipes, review summary, résumé bullets, Play, house). Default `claude-sonnet-5-5`; `claude-haiku-5-5` costs much less |
+| `CLAUDE_MODEL_IMAGES` | Optional, server only: Claude model for pictures (Pencil pages, calendar and gym screenshots, car receipts). Default `claude-sonnet-5-5` |
 | `CRON_SECRET` | any long random string; Vercel cron sends it as a Bearer token |
 | `CARD_VAULT_SUPABASE_URL` | server only: Card Vault's Project URL (sports cards bridge) |
 | `CARD_VAULT_SECRET_KEY` | server only: Card Vault's secret key (`sb_secret_…`). Never expose |

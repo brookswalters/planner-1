@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-quick-organize",
+    date: "2026-12-17",
+    title: "Lists get organized without Claude",
+    items: [
+      "Type a plain list (one per line, bullets, or commas) and Organize splits it up right in the app, saving your Claude use for the Pencil and messier notes.",
+      "It reads days (tomorrow, Friday), times (at 3pm, by 5) and lengths you type (30m). The length stays blank unless you give one.",
+      "Want Claude's take anyway? Tap “Ask Claude instead” above the tasks.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-draft-length",
     date: "2026-12-17",
     title: "Change how long a task takes before adding it",

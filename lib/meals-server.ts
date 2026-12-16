@@ -7,7 +7,7 @@ import { isIP } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { getClient, PARSE_MODEL, ParseError } from "./claude";
+import { getClient, ParseError, modelFor } from "./claude";
 import { AISLES, aisleOf, htmlToText, recipeFromJsonLd, thawFor, type RecipeDraft } from "./meals";
 
 // ---- Fetching a recipe page safely ---------------------------------------------------------------
@@ -141,10 +141,8 @@ async function callClaude<T extends z.ZodType>(schema: T, system: string, conten
   let response;
   try {
     response = await anthropic.beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor("text"),
       max_tokens: maxTokens,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(schema) },
       system,
       messages: [{ role: "user", content }],

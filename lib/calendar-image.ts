@@ -4,7 +4,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { getClient, PARSE_MODEL, ParseError } from "./claude";
+import { getClient, ParseError, modelFor } from "./claude";
 import { REPEATS, type Repeats } from "./event-series";
 import { ctToISO, TZ } from "./time";
 
@@ -92,10 +92,8 @@ export async function readCalendarImage(image: { data: string; mediaType: "image
   let response;
   try {
     response = await anthropic.beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor("image"),
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOut) },
       system: SYSTEM,
       messages: [

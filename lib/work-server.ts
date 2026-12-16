@@ -4,7 +4,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { getClient, PARSE_MODEL, ParseError } from "./claude";
+import { getClient, ParseError, modelFor } from "./claude";
 
 const Out = z.object({
   bullets: z.array(z.object({ text: z.string(), win_numbers: z.array(z.number().int()) })),
@@ -26,10 +26,8 @@ export async function resumeBullets(wins: WinIn[], role: string | null): Promise
   let response;
   try {
     response = await anthropic.beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor("text"),
       max_tokens: 3000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(Out) },
       system: SYSTEM,
       messages: [{ role: "user", content: `${role ? `Target role: ${role}\n\n` : ""}Wins:\n${list}` }],

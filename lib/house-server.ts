@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { PARSE_MODEL, ParseError, getClient } from "@/lib/claude";
+import { ParseError, getClient, modelFor } from "@/lib/claude";
 
 // Reads a pasted real-estate listing into fields for the Add home form. Claude sees only the pasted
 // listing text: no budget, savings, Money data or notes.
@@ -50,10 +50,8 @@ export async function readListing(text: string): Promise<ListingDraft> {
   let response;
   try {
     response = await getClient().beta.messages.parse({
-      model: PARSE_MODEL,
+      ...modelFor("text"),
       max_tokens: 1000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ListingOut) },
       system: SYSTEM,
       messages: [{ role: "user", content }],
