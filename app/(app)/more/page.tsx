@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/money", emoji: "💵", label: "Money", sub: "Forecast, spending, bills, accounts" },
   { href: "/home", emoji: "🏠", label: "Home", sub: "Cleaning schedule, upkeep, 15-minute reset" },
   { href: "/house", emoji: "🏡", label: "House hunting", sub: "Buying checklist, homes you're watching, monthly cost" },
+  { href: "/car", emoji: "🚗", label: "Car", sub: "Oil changes and upkeep, registration and insurance, repair costs" },
   { href: "/meals", emoji: "🍽️", label: "Meals", sub: "Recipes, the week's plan, groceries, what to make" },
   { href: "/play", emoji: "🎮", label: "Play", sub: "Daily games and streaks, video games, Minecraft city" },
   { href: "/pencil", emoji: "✏️", label: "Pencil page", sub: "Write by hand, then turn it into tasks" },

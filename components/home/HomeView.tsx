@@ -107,7 +107,12 @@ function HomeSetup({ h }: { h: HomeApi }) {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Set up Home</h1>
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Set up Home</h1>
+          <Link href="/car" className="text-sm text-stone-500 underline-offset-2 hover:underline">
+            🚗 Car
+          </Link>
+        </div>
         <p className="text-stone-500">
           Chores and upkeep that come due turn into Home tasks on Today. Cleaning is spread so a day holds about {minutes || 20} minutes of
           it.
@@ -218,6 +223,9 @@ function HomePage({ h }: { h: HomeApi }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/car" className="btn-ghost">
+            🚗 Car
+          </Link>
           <Link href="/house" className="btn-ghost">
             🏡 House hunting
           </Link>

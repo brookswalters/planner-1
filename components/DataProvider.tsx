@@ -146,6 +146,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.rpc("health_due_tasks", { p_today: today });
         if (!error) localStorage.setItem(healthKey, today);
       }
+      // Car: maintenance and renewals coming due (no-op before that SQL update runs).
+      const carKey = `lifehub:car-due:${uid}`;
+      if (localStorage.getItem(carKey) !== today) {
+        const { error } = await supabase.rpc("car_due_tasks", { p_today: today });
+        if (!error) localStorage.setItem(carKey, today);
+      }
       // Gym: today's routines become "Gym: …" tasks; yesterday's missed ones are cleared.
       const gymKey = `lifehub:gym-due:${uid}`;
       if (localStorage.getItem(gymKey) !== today) {

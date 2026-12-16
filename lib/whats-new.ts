@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-16-car",
+    date: "2026-12-16",
+    title: "Car",
+    items: [
+      "Oil changes, tire rotations, filters and more by miles or time; when one's due it shows on Today.",
+      "Registration, inspection and insurance reminders two weeks ahead.",
+      "Log repairs, gas and fees to see what the car costs you this year, plus your car payment and insurance from Money.",
+      "Find it from Home or More.",
+    ],
+    href: "/car",
+  },
+  {
     id: "2026-12-15-gym-recovery",
     date: "2026-12-15",
     title: "Gym: sauna, steam & your gym's app",

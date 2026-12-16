@@ -161,6 +161,23 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "car",
+    title: "Car",
+    emoji: "🚗",
+    paths: ["/car"],
+    what: "Maintenance by miles or time, registration, inspection and insurance renewals, and what the car costs you. Private to you.",
+    steps: [
+      "Find it from Home (🚗 Car at the top) or More, or add it as a phone tab in Settings.",
+      "Add your car: year, make, model and the miles on it now. Keep “the usual maintenance” checked for a starter list counting from today.",
+      "Each job runs every so many miles, every so many months, or both, whichever comes first. Red means due, amber means soon.",
+      "When something is due (within 2 weeks or 500 miles) it shows on Today as “Car: Oil change (Civic)”. Check it off there, or tap Done here to enter the real miles and what it cost.",
+      "Update miles now and then. Between readings, the miles are estimated from your miles a month.",
+      "Renewals: set registration, inspection and insurance dates. A reminder lands on Today two weeks before; checking it off moves the date to next time.",
+      "+ Log repairs, gas, washes and fees with their cost. Your car payment and insurance from Money show under Monthly.",
+    ],
+    tips: ["Tap a job to change its schedule or when it was last done.", "Logging an odometer reading with an expense updates the car's miles too."],
+  },
+  {
     id: "house",
     title: "House hunting",
     emoji: "🏡",
