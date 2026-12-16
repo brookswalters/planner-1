@@ -57,3 +57,34 @@ describe("areaLearner", () => {
     expect(quickParse("FG Tablets\n  - label boxes", today, learn)![0].area).toBe("work");
   });
 });
+
+describe("quickParse outlines", () => {
+  it("a project line over bullets is a heading; steps under a task keep its area", () => {
+    const text =
+      "RTC Project\n- Confrm requirements with Amanda\n- Meet w/ Trey to confirm CBC ITEMS screens\n   - discuss solutions possible for what we learned\n   - meet with Terry after";
+    const t = quickParse(text, today)!;
+    expect(t.map((x) => x.title)).toEqual([
+      "Confrm requirements with Amanda (RTC)",
+      "Meet w/ Trey to confirm CBC ITEMS screens (RTC)",
+      "Discuss solutions possible for what we learned (RTC)",
+      "Meet with Terry after (RTC)",
+    ]);
+    expect(t.every((x) => x.area === "work")).toBe(true);
+    expect(t[2].notes).toBe("Part of: Meet w/ Trey to confirm CBC ITEMS screens");
+    expect(t[0].notes).toBeNull();
+  });
+
+  it("a plain list under a plain heading takes the heading's area", () => {
+    const t = quickParse("Hank\n- buy treats\n- nail trim", today)!;
+    expect(t.map((x) => [x.title, x.area])).toEqual([
+      ["Buy treats (Hank)", "dog_care"],
+      ["Nail trim (Hank)", "dog_care"],
+    ]);
+  });
+
+  it("an item's own words win, and one odd line doesn't recolor the list", () => {
+    const t = quickParse("Errands\n- pay the water bill\n- pick up dry cleaning", today)!;
+    expect(t[0].area).toBe("money");
+    expect(t[1].area).toBe("personal");
+  });
+});

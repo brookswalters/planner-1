@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-quick-outline",
+    date: "2026-12-17",
+    title: "Project lists stay together",
+    items: [
+      "A plain line over a list (“RTC Project” then bullets) is a heading: each bullet gets “(RTC)” after it, and the whole list takes the heading's area.",
+      "Bullets indented under a task are its next steps: each is its own task, in the same area, with a note saying which task it's part of.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-quick-organize",
     date: "2026-12-17",
     title: "Lists get organized without Claude",

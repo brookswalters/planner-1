@@ -47,9 +47,6 @@ export function areaLearner(past: { title: string; area: Area }[]): (text: strin
   };
 }
 
-const areaOf = (title: string, learned?: (text: string) => Area | null): Area =>
-  AREA_WORDS.find(([, re]) => re.test(title))?.[0] ?? learned?.(title) ?? "personal";
-
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const DAY_RE = /\b(?:on\s+)?(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|sday|urday|rsday)?\b/i;
 
@@ -118,38 +115,71 @@ function tidy(s: string): string {
   return t ? t[0].toUpperCase() + t.slice(1) : t;
 }
 
-type Item = { text: string; context: string | null };
+type Item = { text: string; context: string | null; parent: number | null };
+type Line = { indent: number; bulleted: boolean; body: string };
 
-/** Lines (or a comma list on one line) with any heading they sit under. Null when it isn't a list. */
+const lineOf = (l: string): Line => ({
+  indent: l.match(/^\s*/)![0].replace(/\t/g, "  ").length,
+  bulleted: BULLET.test(l),
+  body: l.replace(BULLET, "").trim(),
+});
+
+/**
+ * Lines (or a comma list on one line) with the heading they sit under and the task they hang off.
+ * A plain line with a list under it ("RTC Project", "FG Tablets:") is a heading, not a task.
+ * A bulleted line with lines indented under it is a task, and the indented lines are its next steps.
+ */
 function items(text: string): Item[] | null {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length || lines.length > 40) return null;
-  if (lines.length === 1) {
-    const parts = lines[0].split(/\s*[;,]\s*|\s+and then\s+/i).filter((p) => p.trim());
-    return parts.length > 1 ? parts.map((p) => ({ text: p, context: null })) : [{ text: lines[0], context: null }];
+  const raw = text.split(/\r?\n/).filter((l) => l.trim());
+  if (!raw.length || raw.length > 40) return null;
+  if (raw.length === 1) {
+    const parts = raw[0].split(/\s*[;,]\s*|\s+and then\s+/i).filter((p) => p.trim());
+    return (parts.length > 1 ? parts : [raw[0]]).map((p) => ({ text: p, context: null, parent: null }));
   }
+  const lines = raw.map(lineOf);
   const out: Item[] = [];
-  // "nested" headings own the indented lines under them; "colon" headings ("FG Tablets:") own the
-  // bullets right after them, even at the same indent.
-  let heading: { text: string; indent: number; kind: "nested" | "colon" } | null = null;
-  lines.forEach((line, i) => {
-    const indent = line.match(/^\s*/)![0].replace(/\t/g, "  ").length;
-    const bulleted = BULLET.test(line);
-    const body = line.replace(BULLET, "").trim();
+  // "nested" headings own the indented lines under them; "list" headings ("FG Tablets:", or a plain
+  // line followed by bullets) own the bullets after them, even at the same indent.
+  let heading: { text: string; indent: number; kind: "nested" | "list" } | null = null;
+  let stack: { indent: number; idx: number }[] = [];
+  lines.forEach(({ indent, bulleted, body }, i) => {
     const next = lines[i + 1];
-    const nextIndent = next ? next.match(/^\s*/)![0].replace(/\t/g, "  ").length : -1;
-    // A line with indented lines under it (or ending in ":") is a heading, not a task.
-    if (next && nextIndent > indent) {
-      heading = { text: body.replace(/:$/, "").trim(), indent, kind: "nested" };
-      return;
-    }
-    if (/:$/.test(body) && next) {
-      heading = { text: body.replace(/:$/, "").trim(), indent, kind: "colon" };
-      return;
-    }
     if (heading && indent <= heading.indent && (heading.kind === "nested" || !bulleted)) heading = null;
-    out.push({ text: body, context: heading?.text ?? null });
+    const colon = /:$/.test(body);
+    const plainOverList = !bulleted && next && (next.indent > indent || (next.bulleted && next.indent >= indent));
+    if (next && (colon || plainOverList)) {
+      heading = { text: body.replace(/:$/, "").trim(), indent, kind: next.indent > indent ? "nested" : "list" };
+      stack = stack.filter((s) => s.indent < indent);
+      return;
+    }
+    stack = stack.filter((s) => s.indent < indent);
+    out.push({ text: body, context: heading?.text ?? null, parent: stack.at(-1)?.idx ?? null });
+    stack.push({ indent, idx: out.length - 1 });
   });
+  return out;
+}
+
+const keywordArea = (s: string): Area | null => AREA_WORDS.find(([, re]) => re.test(s))?.[0] ?? null;
+
+/**
+ * The area a heading's list is about: the heading's words (or where you usually file that name) count
+ * double, each line once, and it takes two votes, so one odd line doesn't recolor the list.
+ */
+function groupAreas(list: Item[], learned?: (text: string) => Area | null): Map<string, Area> {
+  const votes = new Map<string, Map<Area, number>>();
+  const add = (k: string, a: Area | null, n: number) => {
+    if (!a) return;
+    const m = votes.get(k) ?? new Map<Area, number>();
+    m.set(a, (m.get(a) ?? 0) + n);
+    votes.set(k, m);
+  };
+  for (const k of new Set(list.map((i) => i.context).filter((c): c is string => !!c))) add(k, keywordArea(k) ?? learned?.(k) ?? null, 2);
+  for (const it of list) if (it.context) add(it.context, keywordArea(it.text), 1);
+  const out = new Map<string, Area>();
+  for (const [k, m] of votes) {
+    const [area, n] = [...m].sort((x, y) => y[1] - x[1])[0];
+    if (n >= 2) out.set(k, area);
+  }
   return out;
 }
 
@@ -161,8 +191,11 @@ export function quickParse(text: string, today: string, learned?: (text: string)
   const list = items(text.trim());
   if (!list?.length) return null;
   if (list.some((i) => i.text.split(/\s+/).length > MAX_WORDS || STORY.test(i.text) || /[.?!]\s+\S/.test(i.text))) return null;
+  const groups = groupAreas(list, learned);
   const out: DraftTask[] = [];
-  for (const it of list) {
+  // index in `list` -> what it became, so a step can take its task's area
+  const made = new Map<number, { title: string; area: Area; known: boolean }>();
+  for (const [idx, it] of list.entries()) {
     let s = it.text;
     let priority: 1 | 2 = 2;
     if (/!{1,3}\s*$|\b(asap|urgent|important)\b/i.test(s)) {
@@ -174,16 +207,25 @@ export function quickParse(text: string, today: string, learned?: (text: string)
     const l = takeLength(t.s);
     const base = tidy(l.s);
     if (!base) continue;
-    const title = it.context && !base.toLowerCase().includes(it.context.toLowerCase()) ? `${base} (${it.context})` : base;
+    // "RTC Project" reads as "(RTC)" after a task
+    const tag = it.context?.replace(/\s+(project|proj)$/i, "").trim() || it.context;
+    const title = tag && !base.toLowerCase().includes(tag.toLowerCase()) ? `${base} (${tag})` : base;
+    // Own words first, then the task it hangs under, then what the rest of its list is about.
+    const parent = it.parent !== null ? made.get(it.parent) : undefined;
+    const own = keywordArea(base);
+    const inherited = (parent?.known ? parent.area : null) ?? (it.context ? groups.get(it.context) : undefined) ?? null;
+    const guess = own ?? inherited ?? learned?.(`${title} ${it.context ?? ""}`) ?? null;
+    const area = guess ?? "personal";
+    made.set(idx, { title: base, area, known: guess !== null });
     out.push({
       title: title.slice(0, 200),
-      area: areaOf(`${title} ${it.context ?? ""}`, learned),
+      area,
       priority,
       duration_min: l.minutes,
       plan_date: d.date,
       start_at: t.start !== null ? ctToISO(d.date, t.start) : null,
       due_at: t.due !== null ? ctToISO(d.date, t.due) : null,
-      notes: null,
+      notes: parent ? `Part of: ${parent.title}` : null,
     });
   }
   return out.length ? out : null;
