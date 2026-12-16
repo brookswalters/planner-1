@@ -11,7 +11,7 @@ type Tab = "wins" | "oncall" | "project" | "learn";
 const TABS: [Tab, string, string][] = [
   ["wins", "Wins", "Wins"],
   ["oncall", "On-call log", "On-call"],
-  ["project", "BA project", "Project"],
+  ["project", "Projects", "Projects"],
   ["learn", "Learning", "Learn"],
 ];
 

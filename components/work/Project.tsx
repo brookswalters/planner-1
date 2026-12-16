@@ -1,7 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate } from "@/lib/time";
+import type { Task } from "@/lib/types";
 import { BA_SECTIONS, type BaItem, type BaKind, type BaProject } from "@/lib/work";
 import type { WorkApi } from "./useWork";
 import { Chip, Field, Group, H2 } from "./WorkView";
@@ -49,6 +52,7 @@ export function ProjectNotebook({ w }: { w: WorkApi }) {
           New project
         </button>
       </div>
+      <ProjectTasks key={project.id} projectId={project.id} />
       <div className="grid gap-4 md:grid-cols-2">
         {BA_SECTIONS.map((s) => (
           <Section key={s.kind} w={w} project={project} kind={s.kind} />
@@ -56,6 +60,73 @@ export function ProjectNotebook({ w }: { w: WorkApi }) {
       </div>
       {editProject && <ProjectSheet w={w} project={editProject} onClose={() => setEditProject(null)} onSaved={() => setPid(null)} />}
     </div>
+  );
+}
+
+/** The project's open tasks (from the brain dump's Project chip, or Notion), soonest first. */
+function ProjectTasks({ projectId }: { projectId: string }) {
+  const { setDone, today, tasks: todays } = useData();
+  const [list, setList] = useState<Task[] | null>(null);
+  const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
+  // Reload when today's tasks change (added from the brain dump, finished on Today, a Notion pull).
+  const stamp = todays.map((t) => `${t.id}:${t.status}`).join(",");
+  useEffect(() => {
+    let live = true;
+    supabaseBrowser()
+      .from("tasks")
+      .select("*")
+      .eq("project_id", projectId)
+      .in("status", ["todo", "doing"])
+      .order("plan_date", { ascending: true, nullsFirst: false })
+      .limit(100)
+      .then(({ data }) => live && setList((data ?? []) as Task[]));
+    return () => {
+      live = false;
+    };
+  }, [projectId, stamp]);
+  if (!list) return null;
+  return (
+    <section className="card p-4" aria-label="Project tasks">
+      <div className="mb-2 flex items-center justify-between">
+        <H2>Tasks</H2>
+        <span className="text-xs text-stone-500">{list.length ? `${list.length} open` : ""}</span>
+      </div>
+      {list.length === 0 ? (
+        <p className="text-sm text-stone-500">
+          No open tasks. In the brain dump, put the project&apos;s name on a line above your bullets, or pick it on a task&apos;s 📁 chip.
+        </p>
+      ) : (
+        <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+          {list.map((t) => {
+            const done = doneIds.has(t.id);
+            return (
+              <li key={t.id} className="flex min-h-11 items-center gap-3 py-1">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0"
+                  checked={done}
+                  aria-label={`Done: ${t.title}`}
+                  onChange={async (e) => {
+                    const on = e.target.checked;
+                    setDoneIds((s) => {
+                      const n = new Set(s);
+                      if (on) n.add(t.id);
+                      else n.delete(t.id);
+                      return n;
+                    });
+                    await setDone(t.id, on);
+                  }}
+                />
+                <span className={`min-w-0 flex-1 ${done ? "text-stone-400 line-through" : ""}`}>{t.title}</span>
+                {t.plan_date && (
+                  <span className={`shrink-0 text-xs ${t.plan_date < today ? "text-red-600" : "text-stone-500"}`}>{prettyDate(t.plan_date, today)}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

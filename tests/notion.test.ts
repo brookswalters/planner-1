@@ -64,6 +64,7 @@ describe("notion mapping", () => {
       due: "2026-12-15",
       notes: "ask Ken",
       someday: false,
+      project: null,
     });
     expect(taskToFields(task({ due_at: "2026-12-18T23:00:00+00:00" })).due).toBe("2026-12-18T23:00:00.000Z");
     expect(taskToFields(task({ plan_date: null })).someday).toBe(true);
@@ -77,6 +78,18 @@ describe("notion mapping", () => {
     const bare = fieldsToProps(taskToFields(task({ plan_date: null })), new Set());
     expect(Object.keys(bare).sort()).toEqual(["Area", "Due", "Name", "Status"]);
     expect(bare.Due).toEqual({ date: null });
+  });
+
+  it("sends and reads the project link", () => {
+    const f = taskToFields(task({}), "1A2B-3C");
+    expect(f.project).toBe("1a2b3c");
+    expect((fieldsToProps(f) as Record<string, unknown>).Project).toEqual({ relation: [{ id: "1a2b3c" }] });
+    expect((fieldsToProps(taskToFields(task({}))) as Record<string, unknown>).Project).toEqual({ relation: [] });
+    const p = page({});
+    p.properties.Project = { type: "relation", relation: [{ id: "1A2B-3C" }] };
+    expect(pageToFields(p).project).toBe("1a2b3c");
+    expect(sameFields(f, pageToFields(p))).toBe(true);
+    expect(sameFields(taskToFields(task({})), pageToFields(p))).toBe(false);
   });
 
   it("reads a page back to the same fields (no echo)", () => {

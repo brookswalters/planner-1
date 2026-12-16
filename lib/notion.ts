@@ -1,16 +1,17 @@
 // Notion ↔ planner task mapping for the Work-only sync (pure; the server side is lib/notion-server.ts).
 // Notion "Tasks [UT]" fields: Name (title), Area (select), Status (status: To Do | Doing | Done),
-// Priority (status: High | Medium | Low), Due (date), Description (text), Smart List (select: Someday).
+// Priority (status: High | Medium | Low), Due (date), Description (text), Smart List (select: Someday),
+// Project (relation to the Projects database; a Work project in the app).
 import { ctDateOf, ctMinutesOf, ctToISO } from "@/lib/time";
 import type { Task, TaskStatus } from "@/lib/types";
 
 export const NOTION_AREA = "Work";
 export const REQUIRED_PROPS: Record<string, string> = { Name: "title", Area: "select", Status: "status", Due: "date" };
-export const OPTIONAL_PROPS: Record<string, string> = { Priority: "status", Description: "rich_text", "Smart List": "select" };
+export const OPTIONAL_PROPS: Record<string, string> = { Priority: "status", Description: "rich_text", "Smart List": "select", Project: "relation" };
 
 export type SyncTask = Pick<
   Task,
-  "id" | "title" | "notes" | "area" | "status" | "priority" | "plan_date" | "due_at" | "notion_page_id" | "updated_at"
+  "id" | "title" | "notes" | "area" | "status" | "priority" | "plan_date" | "due_at" | "notion_page_id" | "updated_at" | "project_id"
 > & {
   notion_synced_at: string | null;
 };
@@ -24,6 +25,8 @@ export type NotionFields = {
   due: string | null;
   notes: string;
   someday: boolean;
+  /** The Notion page of the task's project, or null. */
+  project: string | null;
 };
 
 const STATUS_OUT: Record<TaskStatus, NotionFields["status"]> = { todo: "To Do", doing: "Doing", done: "Done", dropped: "To Do" };
@@ -34,8 +37,14 @@ const PRIORITY_IN: Record<string, number> = { High: 1, Medium: 2, Low: 3 };
 const MAX_TEXT = 2000; // Notion's limit per text object
 
 export const normInstant = (s: string) => new Date(s).toISOString();
+/** Notion ids come with or without dashes. */
+export const normId = (id: string) => id.replace(/-/g, "").toLowerCase();
 
-export function taskToFields(t: Pick<Task, "title" | "notes" | "status" | "priority" | "plan_date" | "due_at">): NotionFields {
+/** projectPage: the Notion page of the task's project, when it has one that's linked. */
+export function taskToFields(
+  t: Pick<Task, "title" | "notes" | "status" | "priority" | "plan_date" | "due_at">,
+  projectPage: string | null = null,
+): NotionFields {
   return {
     title: t.title.trim(),
     status: STATUS_OUT[t.status],
@@ -43,6 +52,7 @@ export function taskToFields(t: Pick<Task, "title" | "notes" | "status" | "prior
     due: t.due_at ? normInstant(t.due_at) : (t.plan_date ?? null),
     notes: (t.notes ?? "").trim(),
     someday: !t.plan_date && !t.due_at && t.status !== "done",
+    project: projectPage ? normId(projectPage) : null,
   };
 }
 
@@ -60,6 +70,7 @@ export function fieldsToProps(f: NotionFields, has: Set<string> = new Set(Object
   if (has.has("Priority")) props.Priority = { status: { name: f.priority } };
   if (has.has("Description")) props.Description = { rich_text: chunks };
   if (has.has("Smart List")) props["Smart List"] = { select: f.someday ? { name: "Someday" } : null };
+  if (has.has("Project")) props.Project = { relation: f.project ? [{ id: f.project }] : [] };
   return props;
 }
 
@@ -94,7 +105,14 @@ export function pageToFields(p: NotionPage): NotionFields {
     due: start ? (start.includes("T") ? normInstant(start) : start.slice(0, 10)) : null,
     notes: plain(pr.Description?.rich_text).trim(),
     someday: optName(pr["Smart List"], "select") === "Someday",
+    project: pageProject(p),
   };
+}
+
+/** The first project a Notion task is linked to (normalized id), or null. */
+export function pageProject(p: NotionPage): string | null {
+  const rel = p.properties.Project?.relation as { id: string }[] | undefined;
+  return rel?.length ? normId(rel[0].id) : null;
 }
 
 export const sameFields = (a: NotionFields, b: NotionFields) =>
@@ -103,7 +121,8 @@ export const sameFields = (a: NotionFields, b: NotionFields) =>
   a.priority === b.priority &&
   a.due === b.due &&
   a.notes === b.notes &&
-  a.someday === b.someday;
+  a.someday === b.someday &&
+  a.project === b.project;
 
 type TaskPatch = Partial<Pick<Task, "title" | "notes" | "status" | "priority" | "plan_date" | "due_at" | "completed_at">>;
 

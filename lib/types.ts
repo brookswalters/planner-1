@@ -17,6 +17,7 @@ export type Task = {
   rollover_count: number;
   source: string | null;
   notion_page_id: string | null;
+  project_id?: string | null; // a Work project (ba_projects)
   pencil_page_id?: string | null; // handwritten on the Pencil page
   money_entry_id?: string | null;
   card_ref?: string | null; // "Ship ..." task for a Card Vault sale ("sale:<id>") or lot ("lot:<id>") // a "Pay ..." task for a Money forecast entry
@@ -76,6 +77,8 @@ export type DraftTask = {
   start_at: string | null;
   due_at: string | null;
   notes: string | null;
+  /** Work project name, picked in the review tray; saved as project_id (created if new). */
+  project?: string | null;
 };
 
 export type Profile = {

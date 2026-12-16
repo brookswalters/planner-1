@@ -206,3 +206,14 @@ export function skillProgress(steps: SkillStep[]) {
   const done = sorted.filter((s) => s.done_on).length;
   return { done, total: sorted.length, next: sorted.find((s) => !s.done_on) ?? null };
 }
+
+/** How project names are matched: "RTC Project", "rtc" and "RTC proj." are the same project. */
+export const projectKey = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[.\s]+$/, "")
+    .replace(/\s+(project|proj)$/, "")
+    .replace(/\s+/g, " ");
+/** The name to show: what you typed, minus a trailing "Project". */
+export const projectName = (name: string) => name.trim().replace(/\s+(project|proj)\.?$/i, "").trim() || name.trim();

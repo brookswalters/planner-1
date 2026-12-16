@@ -17,12 +17,8 @@ describe("quickParse", () => {
 
   it("keeps the heading a nested list sits under", () => {
     const t = quickParse("FG Tablets\n  - Document and close defects\n  - Confirm IRW tags with Allen\n  - Conduct UAT", today)!;
-    expect(t.map((x) => x.title)).toEqual([
-      "Document and close defects (FG Tablets)",
-      "Confirm IRW tags with Allen (FG Tablets)",
-      "Conduct UAT (FG Tablets)",
-    ]);
-    expect(t.every((x) => x.area === "work" && x.duration_min === null)).toBe(true);
+    expect(t.map((x) => x.title)).toEqual(["Document and close defects", "Confirm IRW tags with Allen", "Conduct UAT"]);
+    expect(t.every((x) => x.area === "work" && x.duration_min === null && x.project === "FG Tablets")).toBe(true);
   });
 
   it("handles 'Heading:' with bullets under it and a weekday", () => {
@@ -64,12 +60,12 @@ describe("quickParse outlines", () => {
       "RTC Project\n- Confrm requirements with Amanda\n- Meet w/ Trey to confirm CBC ITEMS screens\n   - discuss solutions possible for what we learned\n   - meet with Terry after";
     const t = quickParse(text, today)!;
     expect(t.map((x) => x.title)).toEqual([
-      "Confrm requirements with Amanda (RTC)",
-      "Meet w/ Trey to confirm CBC ITEMS screens (RTC)",
-      "Discuss solutions possible for what we learned (RTC)",
-      "Meet with Terry after (RTC)",
+      "Confrm requirements with Amanda",
+      "Meet w/ Trey to confirm CBC ITEMS screens",
+      "Discuss solutions possible for what we learned",
+      "Meet with Terry after",
     ]);
-    expect(t.every((x) => x.area === "work")).toBe(true);
+    expect(t.every((x) => x.area === "work" && x.project === "RTC")).toBe(true);
     expect(t[2].notes).toBe("Part of: Meet w/ Trey to confirm CBC ITEMS screens");
     expect(t[0].notes).toBeNull();
   });
@@ -80,6 +76,15 @@ describe("quickParse outlines", () => {
       ["Buy treats (Hank)", "dog_care"],
       ["Nail trim (Hank)", "dog_care"],
     ]);
+  });
+
+  it("a heading that names one of your projects is that project, spelled your way", () => {
+    const t = quickParse("rtc project\n- call vendor\n- update timeline", today, undefined, ["RTC", "FG Tablets"])!;
+    expect(t.map((x) => [x.title, x.area, x.project])).toEqual([
+      ["Call vendor", "work", "RTC"],
+      ["Update timeline", "work", "RTC"],
+    ]);
+    expect(quickParse("Hank\n- buy treats", today, undefined, ["RTC"])![0].project).toBeNull();
   });
 
   it("an item's own words win, and one odd line doesn't recolor the list", () => {

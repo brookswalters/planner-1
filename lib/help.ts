@@ -37,7 +37,7 @@ export const HELP: HelpTopic[] = [
     paths: ["/today"],
     what: "Your plan for the day: Top 3, a timeline with your events, and everything else you want to get done.",
     steps: [
-      "Brain dump: type, dictate or scribble anything (“dentist call, groceries, finish report by 3”), tap Organize, check the tasks it suggests, then Add all. A plain list (one per line, bullets or commas) is split up right in the app without using Claude; it reads today/tomorrow/weekdays, “at 3pm”, “by 5” and lengths like “30m”. Put a project name on its own line above the bullets and each task gets it in brackets and the project's area; bullets indented under a task become its next steps, in the same area. Tap “Ask Claude instead” for a smarter read; messy writing goes to Claude on its own. Before adding, tap a chip to change it: area, time, day, or how long it takes (pick “No length” to leave it blank).",
+      "Brain dump: type, dictate or scribble anything (“dentist call, groceries, finish report by 3”), tap Organize, check the tasks it suggests, then Add all. A plain list (one per line, bullets or commas) is split up right in the app without using Claude; it reads today/tomorrow/weekdays, “at 3pm”, “by 5” and lengths like “30m”. Put a project name on its own line above Work bullets and the tasks go in that project (the 📁 chip; pick another or make a new one); other headings are added in brackets, like “(Hank)”. Bullets indented under a task become its next steps, in the same area. Tap “Ask Claude instead” for a smarter read; messy writing goes to Claude on its own. Before adding, tap a chip to change it: area, time, day, or how long it takes (pick “No length” to leave it blank).",
       "Top 3: tap Pick to choose up to three must-dos. Finish all three for a small celebration.",
       "Timeline: drag a block to move it, or tap an empty slot to put a task there. Whole day shows every hour; Compact shows the next few.",
       "Tap the circle to finish a task. Long-press a task to open it and change anything.",
@@ -424,10 +424,11 @@ export const HELP: HelpTopic[] = [
     title: "Work",
     emoji: "💼",
     paths: ["/work"],
-    what: "Wins for your 1:1, an on-call log, a project notebook and learning goals.",
+    what: "Wins for your 1:1, an on-call log, projects and learning goals.",
     steps: [
       "Wins: one line a day. Copy for 1:1 gathers everything since your last one.",
       "On-call log: what broke and how you fixed it, searchable.",
+      "Projects: requirements, decisions, questions and stakeholders, plus the project's open tasks. Work tasks land in a project from the brain dump (its name on a line above the bullets, or the 📁 chip), and projects sync with your Notion Projects database when it's connected.",
       "Learning: small steps that land on Today on their day.",
     ],
   },

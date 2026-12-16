@@ -13,11 +13,23 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-work-projects",
+    date: "2026-12-17",
+    title: "Work tasks go in projects, in Notion too",
+    items: [
+      "Put a project's name on a line above your Work bullets and the tasks go in that project. Change it with the 📁 chip before you add them, or make a new one there.",
+      "Projects sync with your Notion Projects database: one Notion doesn't have yet is added there, and a project you set on a task in Notion comes back here.",
+      "Work → Projects shows each project's open tasks, and you can tick them off there.",
+      "Personal and day-to-day lists work the same as before and never go to Notion.",
+    ],
+    href: "/work",
+  },
+  {
     id: "2026-12-17-quick-outline",
     date: "2026-12-17",
     title: "Project lists stay together",
     items: [
-      "A plain line over a list (“RTC Project” then bullets) is a heading: each bullet gets “(RTC)” after it, and the whole list takes the heading's area.",
+      "A plain line over a list (“RTC Project” then bullets) is a heading, not a task, and the whole list takes the heading's area. Outside Work, each bullet gets it in brackets, like “Buy treats (Hank)”.",
       "Bullets indented under a task are its next steps: each is its own task, in the same area, with a note saying which task it's part of.",
     ],
     href: "/today",

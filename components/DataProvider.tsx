@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { runDailyTasks } from "./dailyTasks";
 import { addDays, ctToISO, todayCT, weekDates } from "@/lib/time";
 import { cleanPriorities, mondayOf, type Priority } from "@/lib/review";
+import { projectKey, projectName } from "@/lib/work";
 import type { CalEvent, DayPlan, DraftTask, Goal, GoalCheckin, Profile, Task } from "@/lib/types";
 
 type WeekDone = Pick<Task, "id" | "area" | "completed_at">;
@@ -329,7 +330,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const addTasks = useCallback(
     async (drafts: DraftTask[], extra?: { source?: string; pencil_page_id?: string | null }) => {
       if (!drafts.length) return null;
-      const rows = drafts.map((d) => ({ ...d, source: "dump", ...extra }));
+      // Work projects by name: an existing one ("RTC" matches "RTC Project"), or a new one made here.
+      const want = [...new Set(drafts.filter((d) => d.area === "work" && d.project?.trim()).map((d) => projectName(d.project!)))];
+      const ids = new Map<string, string>();
+      if (want.length) {
+        const { data: have } = await supabase.from("ba_projects").select("id, name");
+        for (const p of have ?? []) ids.set(projectKey(p.name), p.id);
+        const add = want.filter((n) => !ids.has(projectKey(n)));
+        if (add.length) {
+          const { data: made, error } = await supabase.from("ba_projects").insert(add.map((name) => ({ name: name.slice(0, 120) }))).select("id, name");
+          if (error) return error.message;
+          for (const p of made ?? []) ids.set(projectKey(p.name), p.id);
+        }
+      }
+      const rows = drafts.map(({ project, ...d }) => {
+        const project_id = d.area === "work" && project ? ids.get(projectKey(project)) : undefined;
+        return { ...d, ...(project_id ? { project_id } : {}), source: "dump", ...extra };
+      });
       const { data, error } = await supabase.from("tasks").insert(rows).select("*");
       if (error) return error.message;
       const today = snapRef.current.today;

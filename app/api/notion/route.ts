@@ -22,6 +22,15 @@ export async function GET(req: Request) {
     .eq("enabled", true)
     .neq("user_id", uid);
   const body: Record<string, unknown> = { configured, settings: settings ?? null, takenByOther: (count ?? 0) > 0 };
+  if (configured && settings?.enabled && settings.data_source_id) {
+    // Whether projects sync too: "Projects [UT]" when its database is connected, "share" when it isn't yet.
+    try {
+      const ds = await describeDataSource(notionClient(), settings.data_source_id);
+      body.projects = ds.projects ? ds.projects.name : ds.projectsNotShared ? "share" : null;
+    } catch {
+      body.projects = null;
+    }
+  }
   if (configured && new URL(req.url).searchParams.get("sources")) {
     try {
       body.sources = await findDataSources();

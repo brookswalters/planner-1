@@ -21,8 +21,12 @@ export async function POST(req: Request) {
   // A plain list is split up here, without Claude (saves API use). "Ask Claude instead" sends claude: true.
   if (!body.data.claude) {
     // Your recent tasks teach it which area words like a project name belong to (stays on the server).
-    const { data: past } = await supabase.from("tasks").select("title, area").order("created_at", { ascending: false }).limit(800);
-    const quick = quickParse(body.data.text, todayCT(), areaLearner((past ?? []) as Parameters<typeof areaLearner>[0]));
+    const [{ data: past }, { data: projects }] = await Promise.all([
+      supabase.from("tasks").select("title, area").order("created_at", { ascending: false }).limit(800),
+      supabase.from("ba_projects").select("name").eq("active", true),
+    ]);
+    const learned = areaLearner((past ?? []) as Parameters<typeof areaLearner>[0]);
+    const quick = quickParse(body.data.text, todayCT(), learned, (projects ?? []).map((p) => p.name as string));
     if (quick) return NextResponse.json({ tasks: quick, memories: [], quick: true });
   }
 

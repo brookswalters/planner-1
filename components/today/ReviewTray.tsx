@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { IconX } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
@@ -7,6 +7,7 @@ import { KIND_META, MEMORY_KINDS, type MemoryDraft } from "@/lib/memories";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, formatTimeOf, fromTimeInput, prettyDate, toTimeInput } from "@/lib/time";
 import { AREAS, type DraftTask } from "@/lib/types";
+import { projectKey, projectName } from "@/lib/work";
 
 /** Review what Claude read (from the brain dump or a Pencil page) before anything is saved. */
 export function ReviewTray({
@@ -34,6 +35,21 @@ export function ReviewTray({
   const [memories, setMemories] = useState(initialMemories);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [projects, setProjects] = useState<string[]>([]);
+  const hasWork = drafts.some((d) => d.area === "work");
+  useEffect(() => {
+    if (!hasWork) return;
+    let live = true;
+    supabaseBrowser()
+      .from("ba_projects")
+      .select("name")
+      .eq("active", true)
+      .order("created_at")
+      .then(({ data }) => live && setProjects((data ?? []).map((p) => p.name as string)));
+    return () => {
+      live = false;
+    };
+  }, [hasWork]);
 
   const total = drafts.length + memories.length;
   const addAll = async () => {
@@ -88,6 +104,7 @@ export function ReviewTray({
             key={i}
             draft={d}
             today={today}
+            projects={projects}
             onChange={(p) => patch(i, p)}
             onRemove={() => setDrafts(drafts.filter((_, j) => j !== i))}
           />
@@ -130,11 +147,13 @@ const minutesLabel = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floo
 function DraftRow({
   draft,
   today,
+  projects,
   onChange,
   onRemove,
 }: {
   draft: DraftTask;
   today: string;
+  projects: string[];
   onChange: (p: Partial<DraftTask>) => void;
   onRemove: () => void;
 }) {
@@ -207,6 +226,7 @@ function DraftRow({
             ▾
           </span>
         </label>
+        {draft.area === "work" && <ProjectChip draft={draft} projects={projects} onChange={onChange} />}
         {draft.priority === 1 && (
           <button
             onClick={() => onChange({ priority: 2 })}
@@ -217,6 +237,51 @@ function DraftRow({
         )}
       </div>
     </li>
+  );
+}
+
+const NEW = "\u0000new";
+
+/** Which Work project a task goes in: one you have, the heading you typed (made when you add), or none. */
+function ProjectChip({
+  draft,
+  projects,
+  onChange,
+}: {
+  draft: DraftTask;
+  projects: string[];
+  onChange: (p: Partial<DraftTask>) => void;
+}) {
+  const current = draft.project ? (projects.find((p) => projectKey(p) === projectKey(draft.project!)) ?? projectName(draft.project)) : "";
+  const isNew = !!current && !projects.includes(current);
+  return (
+    <label className="relative flex min-h-9 items-center rounded-full bg-stone-100 text-sm focus-within:ring-2 focus-within:ring-stone-400 dark:bg-stone-800">
+      <span className="sr-only">Project for {draft.title || "this task"}</span>
+      <span className="pointer-events-none pl-3" aria-hidden>
+        📁
+      </span>
+      <select
+        value={current}
+        onChange={(e) => {
+          if (e.target.value !== NEW) return onChange({ project: e.target.value || null });
+          const name = window.prompt("New project name")?.trim();
+          if (name) onChange({ project: projectName(name) });
+        }}
+        className="min-h-9 max-w-48 cursor-pointer appearance-none truncate rounded-full bg-transparent pl-1.5 pr-7 outline-none"
+      >
+        <option value="">No project</option>
+        {projects.map((p) => (
+          <option key={p} value={p}>
+            {p}
+          </option>
+        ))}
+        {isNew && <option value={current}>{current} (new)</option>}
+        <option value={NEW}>New project…</option>
+      </select>
+      <span className="pointer-events-none absolute right-2.5 text-xs text-stone-500" aria-hidden>
+        ▾
+      </span>
+    </label>
   );
 }
 

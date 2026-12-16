@@ -2,6 +2,7 @@
 // Messy writing (sentences, stories, memories) returns null and goes to Claude as before.
 import { addDays, ctToISO, weekdayIndex } from "./time";
 import type { Area, DraftTask } from "./types";
+import { projectKey, projectName } from "./work";
 
 const BULLET = /^\s*(?:[-*•–·]|\d{1,2}[.)]|\[ ?[xX ]?\])\s+/;
 // Sounds like something that happened (a memory) or a story: leave it to Claude.
@@ -165,7 +166,7 @@ const keywordArea = (s: string): Area | null => AREA_WORDS.find(([, re]) => re.t
  * The area a heading's list is about: the heading's words (or where you usually file that name) count
  * double, each line once, and it takes two votes, so one odd line doesn't recolor the list.
  */
-function groupAreas(list: Item[], learned?: (text: string) => Area | null): Map<string, Area> {
+function groupAreas(list: Item[], learned?: (text: string) => Area | null, isProject?: (k: string) => boolean): Map<string, Area> {
   const votes = new Map<string, Map<Area, number>>();
   const add = (k: string, a: Area | null, n: number) => {
     if (!a) return;
@@ -173,7 +174,7 @@ function groupAreas(list: Item[], learned?: (text: string) => Area | null): Map<
     m.set(a, (m.get(a) ?? 0) + n);
     votes.set(k, m);
   };
-  for (const k of new Set(list.map((i) => i.context).filter((c): c is string => !!c))) add(k, keywordArea(k) ?? learned?.(k) ?? null, 2);
+  for (const k of new Set(list.map((i) => i.context).filter((c): c is string => !!c))) add(k, (isProject?.(k) ? "work" : null) ?? keywordArea(k) ?? learned?.(k) ?? null, 2);
   for (const it of list) if (it.context) add(it.context, keywordArea(it.text), 1);
   const out = new Map<string, Area>();
   for (const [k, m] of votes) {
@@ -187,11 +188,18 @@ function groupAreas(list: Item[], learned?: (text: string) => Area | null): Map<
  * Tasks from a plain list, or null when the text should go to Claude instead
  * (long sentences, something that sounds like a memory, or nothing list-like).
  */
-export function quickParse(text: string, today: string, learned?: (text: string) => Area | null): DraftTask[] | null {
+export function quickParse(
+  text: string,
+  today: string,
+  learned?: (text: string) => Area | null,
+  /** Your Work project names: a heading that matches one is that project. */
+  projects: string[] = [],
+): DraftTask[] | null {
   const list = items(text.trim());
   if (!list?.length) return null;
   if (list.some((i) => i.text.split(/\s+/).length > MAX_WORDS || STORY.test(i.text) || /[.?!]\s+\S/.test(i.text))) return null;
-  const groups = groupAreas(list, learned);
+  const known = new Map(projects.map((n) => [projectKey(n), n]));
+  const groups = groupAreas(list, learned, (k) => known.has(projectKey(k)));
   const out: DraftTask[] = [];
   // index in `list` -> what it became, so a step can take its task's area
   const made = new Map<number, { title: string; area: Area; known: boolean }>();
@@ -208,14 +216,18 @@ export function quickParse(text: string, today: string, learned?: (text: string)
     const base = tidy(l.s);
     if (!base) continue;
     // "RTC Project" reads as "(RTC)" after a task
-    const tag = it.context?.replace(/\s+(project|proj)$/i, "").trim() || it.context;
-    const title = tag && !base.toLowerCase().includes(tag.toLowerCase()) ? `${base} (${tag})` : base;
+    const tag = it.context ? projectName(it.context) : null;
+    const tagged = tag && !base.toLowerCase().includes(tag.toLowerCase()) ? `${base} (${tag})` : base;
     // Own words first, then the task it hangs under, then what the rest of its list is about.
     const parent = it.parent !== null ? made.get(it.parent) : undefined;
     const own = keywordArea(base);
     const inherited = (parent?.known ? parent.area : null) ?? (it.context ? groups.get(it.context) : undefined) ?? null;
-    const guess = own ?? inherited ?? learned?.(`${title} ${it.context ?? ""}`) ?? null;
+    const guess = own ?? inherited ?? learned?.(`${tagged} ${it.context ?? ""}`) ?? null;
     const area = guess ?? "personal";
+    // A Work list's heading is its project (the one you already have by that name, or a new one),
+    // so the title doesn't need it in brackets.
+    const project = area === "work" && tag ? (known.get(projectKey(tag)) ?? tag) : null;
+    const title = project ? base : tagged;
     made.set(idx, { title: base, area, known: guess !== null });
     out.push({
       title: title.slice(0, 200),
@@ -226,6 +238,7 @@ export function quickParse(text: string, today: string, learned?: (text: string)
       start_at: t.start !== null ? ctToISO(d.date, t.start) : null,
       due_at: t.due !== null ? ctToISO(d.date, t.due) : null,
       notes: parent ? `Part of: ${parent.title}` : null,
+      project,
     });
   }
   return out.length ? out : null;

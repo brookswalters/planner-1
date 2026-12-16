@@ -33,6 +33,7 @@ const ClaudeTask = z.object({
   start_at: z.string().nullable(),
   due_at: z.string().nullable(),
   notes: z.string().nullable(),
+  project: z.string().nullable().optional(),
 });
 const ClaudeMemory = z.object({
   kind: z.enum(MEMORY_KINDS),
@@ -68,6 +69,7 @@ export const DraftTaskSchema = z.object({
   start_at: isoInstant.nullable().catch(null),
   due_at: isoInstant.nullable().catch(null),
   notes: z.string().trim().max(1000).nullable().transform((s) => (s ? s : null)),
+  project: z.string().trim().max(120).nullable().optional().catch(null).transform((s) => (s ? s : null)),
 });
 export const DraftTaskListSchema = z.array(DraftTaskSchema);
 
@@ -93,6 +95,7 @@ Rules:
 - start_at: only when they name a time ("at 2", "after lunch" = 13:00, "morning" = leave null). Use ISO 8601 with the correct ${TZ} UTC offset, e.g. 2026-03-10T14:00:00-05:00. Never place a task on top of a CALENDAR event; if the named time collides, move it to the next free slot right after that event. Bare hours 1–6 mean PM, 7–11 mean AM.
 - due_at: only for a hard deadline ("due by Friday 5pm", "before the 3pm meeting"). ISO 8601 with offset. Otherwise null.
 - notes: only details that do not fit in the title (numbers, links, who asked). Otherwise null.
+- project: work tasks only. The name from PROJECTS when the task belongs to one, or the heading a work list sits under ("RTC Project" then bullets: project "RTC", and leave the project name out of the titles). Otherwise null.
 - If the dump contains nothing actionable, return an empty tasks list.
 
 Memories (a separate list):
@@ -113,6 +116,7 @@ export type ParseContext = {
   today: string; // YYYY-MM-DD in America/Chicago
   nowLocal: string; // human-readable current time in Chicago
   openTasks: { title: string; area: string; start_at: string | null }[];
+  projects: string[]; // active Work project names
   events: { title: string | null; start_at: string | null; end_at: string | null; all_day: boolean }[];
 };
 
@@ -135,6 +139,7 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
     `OPEN_TASKS (already planned for today, do not duplicate):\n${
       ctx.openTasks.length ? ctx.openTasks.map((t) => `- ${t.title} [${t.area}]${t.start_at ? ` @ ${t.start_at}` : ""}`).join("\n") : "(none)"
     }`,
+    `PROJECTS (their Work projects):\n${ctx.projects.length ? ctx.projects.map((p) => `- ${p}`).join("\n") : "(none)"}`,
     `CALENDAR (today's events, avoid these times):\n${
       ctx.events.length
         ? ctx.events.map((e) => `- ${e.title ?? "Busy"}: ${e.all_day ? "all day" : `${e.start_at} to ${e.end_at}`}`).join("\n")
@@ -186,7 +191,7 @@ export function validateDrafts(raw: unknown[], today: string): DraftTask[] {
     const r = DraftTaskSchema.safeParse(item);
     if (!r.success) continue;
     const t = r.data;
-    out.push({ ...t, plan_date: t.plan_date < today ? today : t.plan_date });
+    out.push({ ...t, plan_date: t.plan_date < today ? today : t.plan_date, project: t.area === "work" ? t.project : null });
   }
   return out;
 }

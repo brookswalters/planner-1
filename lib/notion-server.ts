@@ -6,6 +6,7 @@ import {
   OPTIONAL_PROPS,
   fieldsToProps,
   missingProps,
+  normId,
   notionWins,
   pageArea,
   pageToFields,
@@ -19,6 +20,7 @@ import {
   type SyncTask,
 } from "@/lib/notion";
 import { todayCT } from "@/lib/time";
+import { projectKey, projectName } from "@/lib/work";
 
 // Work-only task sync with one Notion database, using the NOTION_TOKEN internal integration.
 // Pushes every minute (cron), pulls every 15 minutes, and does a full check once a day.
@@ -44,7 +46,7 @@ export type Settings = {
 const PUSH_LIMIT = 40;
 const PULL_EVERY_MS = 15 * 60_000;
 const FULL_EVERY_MS = 24 * 60 * 60_000;
-const COLS = "id, title, notes, area, status, priority, plan_date, due_at, notion_page_id, updated_at, notion_synced_at";
+const COLS = "id, title, notes, area, status, priority, plan_date, due_at, notion_page_id, updated_at, notion_synced_at, project_id";
 
 const title = (rt: { plain_text?: string }[] | undefined) => (rt ?? []).map((r) => r.plain_text ?? "").join("") || "Untitled";
 
@@ -77,13 +79,140 @@ export async function findDataSources(notion = notionClient()) {
 export async function describeDataSource(notion: Client, id: string) {
   const ds = await notion.dataSources.retrieve({ data_source_id: id });
   if (!isFullDataSource(ds)) throw new Error("Notion didn't return the database's fields.");
-  const props = ds.properties as Record<string, { type: string }>;
+  const props = ds.properties as Record<string, { type: string; relation?: { data_source_id?: string } }>;
   const optional = new Set(
     Object.entries(OPTIONAL_PROPS)
       .filter(([n, t]) => props[n]?.type === t)
       .map(([n]) => n),
   );
-  return { id: ds.id, name: title(ds.title), missing: missingProps(props), optional };
+  // Projects sync only when the Projects database is shared with the integration too.
+  let projects: ProjectsDb | null = null;
+  const pid = props.Project?.relation?.data_source_id;
+  if (optional.has("Project") && pid) {
+    try {
+      const pds = await notion.dataSources.retrieve({ data_source_id: pid });
+      const pprops = (isFullDataSource(pds) ? pds.properties : {}) as Record<string, { type: string }>;
+      const titleProp = Object.entries(pprops).find(([, v]) => v.type === "title")?.[0];
+      if (titleProp)
+        projects = { id: pid, name: isFullDataSource(pds) ? title(pds.title) : "Projects", titleProp, hasStatus: pprops.Status?.type === "status" };
+    } catch (err) {
+      if (!notFound(err) && !(APIResponseError.isAPIResponseError(err) && err.code === "restricted_resource")) throw err;
+    }
+  }
+  const projectsNotShared = optional.has("Project") && !!pid && !projects; // there, but not connected to the integration
+  if (!projects) optional.delete("Project");
+  return { id: ds.id, name: title(ds.title), missing: missingProps(props), optional, projects, projectsNotShared };
+}
+
+type ProjectsDb = { id: string; name: string; titleProp: string; hasStatus: boolean };
+type LocalProject = { id: string; name: string; notion_page_id: string | null };
+
+/** Work projects <-> Notion Projects pages, matched by link first, then by name; made on either side when missing. */
+export class ProjectLinks {
+  private byId = new Map<string, LocalProject>();
+  private byPage = new Map<string, LocalProject>();
+  private byKey = new Map<string, LocalProject>();
+  constructor(
+    private admin: Admin,
+    private notion: Client,
+    private userId: string,
+    private db: ProjectsDb | null,
+  ) {}
+
+  async load() {
+    if (!this.db) return this;
+    const { data } = await this.admin.from("ba_projects").select("id, name, notion_page_id").eq("user_id", this.userId);
+    for (const p of (data ?? []) as LocalProject[]) this.remember(p);
+    return this;
+  }
+  private remember(p: LocalProject) {
+    this.byId.set(p.id, p);
+    if (p.notion_page_id) this.byPage.set(normId(p.notion_page_id), p);
+    if (!this.byKey.has(projectKey(p.name))) this.byKey.set(projectKey(p.name), p);
+  }
+
+  /** The linked Notion page of a project (no Notion calls). */
+  pageOf(projectId: string | null | undefined): string | null {
+    const p = projectId ? this.byId.get(projectId) : undefined;
+    return p?.notion_page_id ? normId(p.notion_page_id) : null;
+  }
+
+  /** The Notion page for a project, found by name or made in Notion (status Doing). */
+  async ensurePage(projectId: string | null | undefined): Promise<string | null> {
+    if (!this.db || !projectId) return null;
+    const p = this.byId.get(projectId);
+    if (!p) return null;
+    if (p.notion_page_id) return normId(p.notion_page_id);
+    const name = projectName(p.name);
+    const res = await this.notion.dataSources.query({
+      data_source_id: this.db.id,
+      filter: { property: this.db.titleProp, title: { contains: name } } as never,
+      page_size: 25,
+    });
+    const hit = res.results.find(
+      (r) => isFullPage(r as never) && !pageTrashed(r as unknown as NotionPage) && projectKey(this.pageTitle(r as unknown as NotionPage)) === projectKey(name),
+    );
+    let id = hit?.id;
+    if (!id) {
+      const props: Record<string, unknown> = { [this.db.titleProp]: { title: [{ text: { content: name } }] } };
+      if (this.db.hasStatus) props.Status = { status: { name: "Doing" } };
+      const page = await this.notion.pages
+        .create({ parent: { type: "data_source_id", data_source_id: this.db.id }, properties: props as never })
+        .catch((err) => {
+          // A Projects database without a "Doing" status: make it without one.
+          if (this.db!.hasStatus && APIResponseError.isAPIResponseError(err) && err.code === "validation_error")
+            return this.notion.pages.create({
+              parent: { type: "data_source_id", data_source_id: this.db!.id },
+              properties: { [this.db!.titleProp]: props[this.db!.titleProp] } as never,
+            });
+          throw err;
+        });
+      id = page.id;
+    }
+    await this.link(p, normId(id));
+    return normId(id);
+  }
+
+  /** The app project for a Notion project page: linked, same name, or new. */
+  async projectFor(page: string | null): Promise<string | null> {
+    if (!this.db || !page) return null;
+    const known = this.byPage.get(page);
+    if (known) return known.id;
+    let name: string;
+    try {
+      name = this.pageTitle((await this.notion.pages.retrieve({ page_id: page })) as unknown as NotionPage);
+    } catch (err) {
+      if (notFound(err)) return null;
+      throw err;
+    }
+    if (!name.trim() || name === "Untitled") return null;
+    const same = this.byKey.get(projectKey(name));
+    if (same && !same.notion_page_id) {
+      await this.link(same, page);
+      return same.id;
+    }
+    const { data, error } = await this.admin
+      .from("ba_projects")
+      .insert({ user_id: this.userId, name: name.trim().slice(0, 120), notion_page_id: page })
+      .select("id, name, notion_page_id")
+      .single();
+    if (error) throw new Error(error.message);
+    this.remember(data as LocalProject);
+    return (data as LocalProject).id;
+  }
+
+  private pageTitle(p: NotionPage) {
+    const prop = p.properties[this.db!.titleProp];
+    return ((prop?.title as { plain_text?: string }[] | undefined) ?? []).map((r) => r.plain_text ?? "").join("").trim();
+  }
+  private async link(p: LocalProject, page: string) {
+    // Two app projects can't share a page (unique per person); the second one just isn't linked.
+    const { error } = await this.admin.from("ba_projects").update({ notion_page_id: page }).eq("id", p.id).is("notion_page_id", null);
+    if (!error) {
+      p.notion_page_id = page;
+      this.byPage.set(page, p);
+    }
+  }
 }
 
 type Admin = SupabaseClient;
@@ -105,7 +234,7 @@ async function markSynced(admin: Admin, t: SyncTask, extra: Record<string, unkno
 }
 
 /** Send new and changed Work tasks (and deletions) to Notion. */
-export async function pushUser(admin: Admin, notion: Client, s: Settings, optional: Set<string>) {
+export async function pushUser(admin: Admin, notion: Client, s: Settings, optional: Set<string>, links?: ProjectLinks) {
   let pushed = 0;
   // Deleted tasks: move their pages to Notion's trash.
   const { data: gone } = await admin.from("notion_trash").select("page_id").eq("user_id", s.user_id).limit(PUSH_LIMIT);
@@ -124,11 +253,12 @@ export async function pushUser(admin: Admin, notion: Client, s: Settings, option
   for (const t of (data ?? []) as SyncTask[]) {
     const action = pushAction(t);
     if (action === "skip") continue;
-    const properties = fieldsToProps(taskToFields(t), optional) as never;
+    const page = action === "trash" || !optional.has("Project") ? null : await links?.ensurePage(t.project_id);
+    const properties = fieldsToProps(taskToFields(t, page ?? null), optional) as never;
     if (action === "create") {
-      const page = await notion.pages.create({ parent: { type: "data_source_id", data_source_id: s.data_source_id! }, properties });
-      const ok = await markSynced(admin, t, { notion_page_id: page.id });
-      if (!ok) await notion.pages.update({ page_id: page.id, in_trash: true }); // the task was deleted meanwhile
+      const made = await notion.pages.create({ parent: { type: "data_source_id", data_source_id: s.data_source_id! }, properties });
+      const ok = await markSynced(admin, t, { notion_page_id: made.id });
+      if (!ok) await notion.pages.update({ page_id: made.id, in_trash: true }); // the task was deleted meanwhile
       pushed++;
     } else if (action === "update") {
       try {
@@ -161,6 +291,7 @@ export async function pullUser(
   s: Settings,
   full: boolean,
   optional: Set<string> = new Set(Object.keys(OPTIONAL_PROPS)),
+  links?: ProjectLinks,
 ) {
   const today = todayCT();
   const nowISO = new Date().toISOString();
@@ -198,16 +329,19 @@ export async function pullUser(
   // Fields the database doesn't have read as "unchanged".
   const read = (page: NotionPage, t?: SyncTask) => {
     const f = pageToFields(page);
-    const mine = t ? taskToFields(t) : null;
+    const mine = t ? taskToFields(t, links?.pageOf(t.project_id) ?? null) : null;
     if (!optional.has("Priority")) f.priority = mine?.priority ?? "Medium";
     if (!optional.has("Description")) f.notes = mine?.notes ?? "";
     if (!optional.has("Smart List")) f.someday = mine?.someday ?? false;
+    if (!optional.has("Project")) f.project = mine?.project ?? null;
     return f;
   };
   const apply = async (t: SyncTask, page: NotionPage) => {
     const fields = read(page, t);
-    if (sameFields(taskToFields(t), fields) || !notionWins(t, page.last_edited_time)) return;
-    const patch = patchFromNotion(t, fields, nowISO);
+    const mine = taskToFields(t, links?.pageOf(t.project_id) ?? null);
+    if (sameFields(mine, fields) || !notionWins(t, page.last_edited_time)) return;
+    const patch: Record<string, unknown> = patchFromNotion(t, fields, nowISO);
+    if (fields.project !== mine.project) patch.project_id = (await links?.projectFor(fields.project)) ?? null;
     if (!Object.keys(patch).length) return;
     const { data } = await admin
       .from("tasks")
@@ -229,13 +363,15 @@ export async function pullUser(
     if (fields.status === "Done") continue;
     // An undated or overdue Notion task lands on today; leaving it unsynced sends that day back to Notion.
     const nt = taskFromNotion(fields, today, nowISO);
+    const project_id = (await links?.projectFor(fields.project)) ?? null;
     const { error } = await admin
       .from("tasks")
       .insert({
         ...nt,
+        ...(project_id ? { project_id } : {}),
         user_id: s.user_id,
         notion_page_id: page.id,
-        notion_synced_at: sameFields(taskToFields(nt), fields) ? nowISO : null,
+        notion_synced_at: sameFields(taskToFields(nt, project_id ? fields.project : null), fields) ? nowISO : null,
       });
     if (!error) pulled++;
     else if (!/duplicate key/.test(error.message)) throw new Error(error.message);
@@ -307,13 +443,14 @@ export async function syncNotion(admin: Admin, opts: { userId?: string; forcePul
     try {
       const ds = await describeDataSource(notion, s.data_source_id!);
       if (ds.missing.length) throw new Error(`The Notion database is missing ${ds.missing.join(", ")}.`);
+      const links = await new ProjectLinks(admin, notion, s.user_id, ds.projects).load();
       if (pullDue) {
         const startedAt = new Date().toISOString();
-        r.pulled = await pullUser(admin, notion, s, fullDue, ds.optional);
+        r.pulled = await pullUser(admin, notion, s, fullDue, ds.optional, links);
         stamp.last_pull_at = startedAt;
         if (fullDue) stamp.last_full_pull_at = startedAt;
       }
-      r.pushed = await pushUser(admin, notion, s, ds.optional);
+      r.pushed = await pushUser(admin, notion, s, ds.optional, links);
       if (r.pushed || pullDue) stamp.last_push_at = new Date().toISOString();
       stamp.last_error = null;
       stamp.last_error_at = null;

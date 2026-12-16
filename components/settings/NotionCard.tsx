@@ -14,7 +14,15 @@ type Settings = {
   pushed: number;
   pulled: number;
 };
-type Status = { configured: boolean; settings: Settings | null; takenByOther: boolean; sources?: Source[]; error?: string };
+type Status = {
+  configured: boolean;
+  settings: Settings | null;
+  takenByOther: boolean;
+  sources?: Source[];
+  error?: string;
+  /** The Projects database's name when projects sync, "share" when it isn't connected yet. */
+  projects?: string | null;
+};
 
 function ago(iso: string | null) {
   if (!iso) return "not yet";
@@ -87,6 +95,15 @@ export function NotionCard() {
             Work tasks sync with <strong>{s.data_source_name ?? "your Notion tasks"}</strong>: new and changed ones go to Notion within a
             minute, and Work tasks you add or change in Notion come in every 15 minutes. Other areas never go to Notion.
           </p>
+          {status.projects === "share" ? (
+            <p className="text-sm text-stone-600 dark:text-stone-400">
+              To sync projects too, open your Projects database in Notion → ⋯ → Connections and add your integration.
+            </p>
+          ) : status.projects ? (
+            <p className="text-sm text-stone-600 dark:text-stone-400">
+              Projects sync with <strong>{status.projects}</strong>: a Work project that isn&apos;t in Notion yet is added there.
+            </p>
+          ) : null}
           <p className="text-sm text-stone-500">
             Last sent {ago(s.last_push_at)} · last checked Notion {ago(s.last_pull_at)}
           </p>
