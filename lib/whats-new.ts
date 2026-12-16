@@ -13,6 +13,62 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-habits",
+    date: "2026-12-17",
+    title: "Habits & routines",
+    items: [
+      "Daily habits with streaks, your best run and a month of check-offs (More → Habits & routines). Counts work too, like 8 glasses of water.",
+      "Routines: a morning or bedtime checklist that shows on Today when it's time and starts fresh each day.",
+    ],
+    href: "/habits",
+  },
+  {
+    id: "2026-12-17-focus",
+    date: "2026-12-17",
+    title: "Focus timer and time log",
+    items: [
+      "Open a task and tap 15, 25 or 50 min. The timer keeps running as you move around the app, and the time is logged when it ends.",
+      "Week and the weekly review show your focus hours by area.",
+    ],
+    href: "/week",
+  },
+  {
+    id: "2026-12-17-mood",
+    date: "2026-12-17",
+    title: "Mood & energy check-in",
+    items: [
+      "Two taps in the evening on Today. Health → Mood shows the last 30 days and how mood lines up with sleep, gym days and busy days. Private, never sent to Claude.",
+    ],
+    href: "/health#mood",
+  },
+  {
+    id: "2026-12-17-documents",
+    date: "2026-12-17",
+    title: "Warranties & documents",
+    items: [
+      "Keep receipts, warranties, manuals, IDs and insurance with a photo or PDF (More → Warranties & documents).",
+      "Anything running out shows on Bills & renewals ahead of time.",
+    ],
+    href: "/documents",
+  },
+  {
+    id: "2026-12-17-recap",
+    date: "2026-12-17",
+    title: "Monthly recap and backups",
+    items: [
+      "More → Monthly recap: your month in numbers, with the highlights.",
+      "Settings → Your data → Download everything saves a copy of all your data. Today reminds you once a month.",
+    ],
+    href: "/recap",
+  },
+  {
+    id: "2026-12-17-cook",
+    date: "2026-12-17",
+    title: "Cook mode",
+    items: ["Open a recipe and tap 👩‍🍳 Cook mode: big steps one at a time, the screen stays on, and timers straight from the step."],
+    href: "/meals",
+  },
+  {
     id: "2026-12-17-radar",
     date: "2026-12-17",
     title: "Bills & renewals radar",

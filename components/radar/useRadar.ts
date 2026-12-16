@@ -22,7 +22,8 @@ export function useRadar(days?: number) {
       sb.from("health_meds").select("id, name, every_days, doses_left, refill_at, active").eq("active", true),
       sb.from("pet_meds").select("*").eq("active", true),
       sb.from("pets").select("id, name"),
-    ]).then(([r, c, ci, m, pm, p]) => {
+      sb.from("documents").select("id, kind, title, expires_on").not("expires_on", "is", null),
+    ]).then(([r, c, ci, m, pm, p, d]) => {
       if (!live) return;
       setItems(
         radarItems(
@@ -33,6 +34,7 @@ export function useRadar(days?: number) {
             meds: (m.data ?? []) as Parameters<typeof radarItems>[0]["meds"],
             petMeds: (pm.data ?? []) as PetMed[],
             pets: (p.data ?? []) as { id: string; name: string }[],
+            docs: (d.data ?? []) as Parameters<typeof radarItems>[0]["docs"],
           },
           today,
           days,

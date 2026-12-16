@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
+import { startFocus } from "@/components/focus/FocusTimer";
+import { LENGTHS } from "@/lib/focus";
 import { PencilOriginal } from "@/components/pencil/PencilOriginal";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
@@ -122,6 +124,24 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
         <button className="btn-primary w-full" onClick={save}>
           Save
         </button>
+
+        {!done && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Focus on this">
+            <span className="text-sm text-stone-500">🎯 Focus</span>
+            {LENGTHS.map((m) => (
+              <button
+                key={m}
+                className="btn-outline min-h-10 px-3 text-sm"
+                onClick={() => {
+                  startFocus({ id: task.id, title: title.trim() || task.title, area }, m);
+                  onClose();
+                }}
+              >
+                {m} min
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <button className="btn-outline" onClick={act(() => setDone(task.id, !done))}>

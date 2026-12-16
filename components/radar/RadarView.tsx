@@ -7,7 +7,7 @@ import { RADAR_DAYS, radarSum, type RadarKind } from "@/lib/radar";
 import { daysBetween, prettyDate } from "@/lib/time";
 import { useRadar } from "./useRadar";
 
-export const RADAR_ICON: Record<RadarKind, string> = { bill: "🧾", subscription: "🔁", car: "🚗", refill: "💊", pet: "🐾" };
+export const RADAR_ICON: Record<RadarKind, string> = { bill: "🧾", subscription: "🔁", car: "🚗", refill: "💊", pet: "🐾", document: "📄" };
 const FILTERS: { id: RadarKind | "all"; label: string }[] = [
   { id: "all", label: "All" },
   { id: "bill", label: "Bills" },
@@ -15,6 +15,7 @@ const FILTERS: { id: RadarKind | "all"; label: string }[] = [
   { id: "car", label: "Car" },
   { id: "refill", label: "Refills" },
   { id: "pet", label: "Pets" },
+  { id: "document", label: "Documents" },
 ];
 
 /** Everything coming due in the next 30 days, in one list. */
@@ -33,7 +34,7 @@ export function RadarView() {
     <div className="mx-auto max-w-3xl space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Bills &amp; renewals</h1>
-        <p className="text-stone-500">The next {RADAR_DAYS} days: bills, subscriptions, car dates, refills and pet meds.</p>
+        <p className="text-stone-500">The next {RADAR_DAYS} days: bills, subscriptions, car dates, refills, pet meds, and warranties and IDs running out.</p>
       </header>
       {week && month && (
         <div className="grid grid-cols-2 gap-3">
@@ -70,7 +71,8 @@ export function RadarView() {
       ) : shown.length === 0 ? (
         <p className="card p-4 text-stone-500">
           Nothing due. Bills come from <Link href="/money" className="underline">Money</Link>, renewals from <Link href="/car" className="underline">Car</Link>, refills from{" "}
-          <Link href="/health" className="underline">Health</Link> and <Link href="/pets" className="underline">Pets</Link>.
+          <Link href="/health" className="underline">Health</Link> and <Link href="/pets" className="underline">Pets</Link>, expiry dates from{" "}
+          <Link href="/documents" className="underline">Documents</Link>.
         </p>
       ) : (
         groups.map(
@@ -101,7 +103,7 @@ export function RadarView() {
             ),
         )
       )}
-      <p className="text-xs text-stone-500">Worked out on this device from your own Money, Car, Health and Pets screens. None of it is sent anywhere.</p>
+      <p className="text-xs text-stone-500">Worked out on this device from your own Money, Car, Health, Pets and Documents screens. None of it is sent anywhere.</p>
     </div>
   );
 }

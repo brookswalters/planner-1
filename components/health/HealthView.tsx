@@ -1,6 +1,7 @@
 "use client";
+import { MoodTab } from "@/components/mood/MoodTab";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   INFO_FIELDS,
   LOG_KINDS,
@@ -29,7 +30,7 @@ import { formatClock, fromTimeInput, prettyDate } from "@/lib/time";
 import { SleepSteps, dailyLine, useDaily } from "./SleepSteps";
 import { useHealth, type HealthApi } from "./useHealth";
 
-type Tab = "visits" | "meds" | "log" | "sleep" | "card";
+type Tab = "visits" | "meds" | "log" | "sleep" | "mood" | "card";
 const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{children}</h2>;
 const clock = (hhmm: string | null) => (hhmm ? formatClock(+hhmm.slice(0, 2) * 60 + +hhmm.slice(3, 5)) : "");
 const blank = (s: string) => s.trim() || null;
@@ -39,6 +40,14 @@ export function HealthView() {
   const h = useHealth();
   const daily = useDaily(h.userId, h.today);
   const [tab, setTab] = useState<Tab>("visits");
+  // /health#mood (from Today's check-in) opens on that tab.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const want = location.hash.slice(1);
+      if (["visits", "meds", "log", "sleep", "mood", "card"].includes(want)) setTab(want as Tab);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [err, setErr] = useState<string | null>(null);
 
   if (!h.loaded) return <p className="text-stone-500">Loading…</p>;
@@ -87,6 +96,7 @@ export function HealthView() {
             ["meds", `Meds${dueMeds.length ? ` (${dueMeds.length})` : ""}`],
             ["log", "Log"],
             ["sleep", "Sleep & steps"],
+            ["mood", "Mood"],
             ["card", "Info card"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -118,6 +128,7 @@ export function HealthView() {
       {tab === "meds" && <MedsTab h={h} onError={setErr} />}
       {tab === "log" && <LogTab h={h} onError={setErr} />}
       {tab === "sleep" && <SleepSteps rows={daily.rows} ready={daily.ready} today={h.today} />}
+      {tab === "mood" && <MoodTab />}
       {tab === "card" && <CardTab h={h} onError={setErr} />}
     </div>
   );

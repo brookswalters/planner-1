@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { FocusHours } from "@/components/focus/FocusHours";
 import { daysJournaled, type JournalEntry } from "@/lib/journal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
@@ -357,6 +358,7 @@ export function ReviewView() {
         )}
       </section>
 
+      <FocusHours weekStart={week} />
       <Trend history={history} selected={week} onPick={setWeek} />
 
       {/* Plan next week */}

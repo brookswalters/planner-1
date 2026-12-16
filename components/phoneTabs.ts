@@ -6,13 +6,13 @@ export const TAB_EVENT = "lifehub:phone-tabs-changed";
 export const TAB_OPTIONS: { href: string; label: string; also?: string[] }[] = [
   { href: "/today", label: "Today" },
   { href: "/lists", label: "Lists" },
-  { href: "/week", label: "Week", also: ["/review", "/plan"] },
+  { href: "/week", label: "Week", also: ["/review", "/plan", "/recap"] },
   { href: "/calendar", label: "Calendar" },
   { href: "/goals", label: "Goals" },
   { href: "/work", label: "Work" },
   { href: "/journal", label: "Personal", also: ["/media", "/trips"] },
   { href: "/money", label: "Money", also: ["/radar"] },
-  { href: "/home", label: "Home", also: ["/house"] },
+  { href: "/home", label: "Home", also: ["/house", "/documents"] },
   { href: "/car", label: "Car" },
   { href: "/search", label: "Search" },
   { href: "/meals", label: "Meals" },
@@ -23,6 +23,7 @@ export const TAB_OPTIONS: { href: string; label: string; also?: string[] }[] = [
   { href: "/pets", label: "Pets", also: ["/hank"] },
   { href: "/health", label: "Health" },
   { href: "/gym", label: "Gym" },
+  { href: "/habits", label: "Habits" },
 ];
 
 /** Three picks; the home tab is always first, so it's never one of them. */

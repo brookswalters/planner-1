@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { MoneyPaidToast } from "./money/MoneyPaidToast";
 import { QuickAdd } from "@/components/QuickAdd";
+import { FocusPill } from "@/components/focus/FocusTimer";
 import { UndoToast } from "./UndoToast";
 import { HelpFooter } from "./help/HelpFooter";
 import { NewsBanner } from "./help/NewsBanner";
@@ -32,7 +33,7 @@ import {
 
 const TODAY = { href: "/today", label: "Today", Icon: IconToday };
 const LISTS = { href: "/lists", label: "Lists", Icon: IconList };
-const WEEK = { href: "/week", label: "Week", Icon: IconWeek, also: ["/review", "/plan"] };
+const WEEK = { href: "/week", label: "Week", Icon: IconWeek, also: ["/review", "/plan", "/recap"] };
 const GOALS = { href: "/goals", label: "Goals", Icon: IconGoals };
 // iPad / desktop top bar has room for everything.
 const WIDE_REST = [
@@ -42,13 +43,13 @@ const WIDE_REST = [
   { href: "/work", label: "Work", Icon: IconWork },
   { href: "/journal", label: "Personal", Icon: IconPersonal, also: ["/media", "/trips"] },
   { href: "/money", label: "Money", Icon: IconMoney, also: ["/radar"] },
-  { href: "/home", label: "Home", Icon: IconHome, also: ["/house", "/car"] },
+  { href: "/home", label: "Home", Icon: IconHome, also: ["/house", "/car", "/documents"] },
   { href: "/meals", label: "Meals", Icon: IconMeals },
   { href: "/play", label: "Play", Icon: IconPlay },
   { href: "/memories", label: "Memories", Icon: IconMemories, roomy: true },
   { href: "/people", label: "People", Icon: IconPeople, also: ["/us"], roomy: true },
   { href: "/pets", label: "Pets", Icon: IconPaw, also: ["/hank"], roomy: true },
-  { href: "/health", label: "Health", Icon: IconHealth, also: ["/gym"], roomy: true },
+  { href: "/health", label: "Health", Icon: IconHealth, also: ["/gym", "/habits"], roomy: true },
   { href: "/settings", label: "Settings", Icon: IconSettings, roomy: true },
 ];
 // Below lg (iPad portrait) the "roomy" links fold into More so the bar fits.
@@ -73,6 +74,9 @@ const UNDER_MORE = [
   "/review",
   "/plan",
   "/radar",
+  "/habits",
+  "/recap",
+  "/documents",
   "/memories",
   "/people",
   "/us",
@@ -131,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabActive = (href: string) =>
     href === "/more"
       ? UNDER_MORE.filter((h) => !inTabs.has(h)).some(under) ||
-        ["/lists", "/today", "/week", "/goals", "/review", "/plan"].filter((h) => !inTabs.has(h)).some(under)
+        ["/lists", "/today", "/week", "/goals", "/review", "/plan", "/recap"].filter((h) => !inTabs.has(h)).some(under)
       : tabPaths(href).some(under);
   return (
     <div className="min-h-dvh pt-safe">
@@ -191,6 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <MoneyPaidToast />
       <UndoToast />
       <QuickAdd />
+      <FocusPill />
 
       {/* Bottom tabs: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-900/95">

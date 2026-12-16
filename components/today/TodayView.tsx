@@ -9,6 +9,9 @@ import { TripTile } from "@/components/trips/TripTile";
 import { TomorrowTile } from "@/components/calendar/TomorrowTile";
 import { PlanNudgeTile } from "@/components/plan/PlanNudgeTile";
 import { RadarTile } from "@/components/radar/RadarTile";
+import { HabitsTile } from "@/components/habits/HabitTiles";
+import { CheckinTile } from "@/components/mood/CheckinTile";
+import { BackupNudge } from "@/components/backup/BackupNudge";
 import { UsTile } from "@/components/us/UsTile";
 import { HankTile } from "@/components/hank/HankTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
@@ -110,6 +113,8 @@ export function TodayView() {
         <div className="flex min-w-0 flex-col gap-4">
           {wide && <BrainDump />}
           <TaskList onOpen={open} />
+          <HabitsTile />
+          <CheckinTile />
           <PlanNudgeTile />
           <TomorrowTile />
           <RadarTile />
@@ -121,6 +126,7 @@ export function TodayView() {
           <GymTile />
           <PlayTile />
           <CardsTile />
+          <BackupNudge />
           {!wide && reflect}
         </div>
       </div>

@@ -9,6 +9,7 @@ import { CalendarsCard } from "@/components/settings/CalendarsCard";
 import { WeatherCard } from "@/components/settings/WeatherCard";
 import { NotionCard } from "@/components/settings/NotionCard";
 import { PhoneTabsCard } from "@/components/settings/PhoneTabsCard";
+import { BackupCard } from "@/components/backup/BackupCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme, type Theme } from "@/lib/theme";
 
@@ -48,6 +49,7 @@ export default function SettingsPage() {
       <NotionCard />
       <SiriCard />
       <WeatherCard />
+      <BackupCard />
 
       <section className="card p-4" aria-label="Help and updates">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Help & updates</h2>

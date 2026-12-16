@@ -5,7 +5,8 @@ import { useData } from "@/components/DataProvider";
 import { TaskSheet } from "@/components/today/TaskSheet";
 import { SlippingTile, WeekTile } from "@/components/tiles/Tiles";
 import { SomedayRow } from "@/components/week/SomedayRow";
-import { weekdayIndex } from "@/lib/time";
+import { FocusHours } from "@/components/focus/FocusHours";
+import { addDays, weekdayIndex } from "@/lib/time";
 
 export default function WeekPage() {
   const { someday, bringToToday, deleteTask, slipping, today } = useData();
@@ -28,6 +29,7 @@ export default function WeekPage() {
         </div>
       </div>
       <WeekTile />
+      <FocusHours weekStart={addDays(today, -weekdayIndex(today))} title="Focus time this week" />
       <SlippingTile onOpen={(t) => setOpenId(t.id)} />
       <section className="card p-4">
         <div className="mb-2 flex items-baseline justify-between">

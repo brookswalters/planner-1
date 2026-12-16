@@ -1,4 +1,5 @@
 "use client";
+import { CookMode } from "./CookMode";
 import Link from "next/link";
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
@@ -433,9 +434,11 @@ function RecipesTab({ m, onOpen, onAdd }: { m: MealsApi; onOpen: (r: Recipe) => 
 function RecipeSheet({ m, recipe, onClose, onEdit }: { m: MealsApi; recipe: Recipe; onClose: () => void; onEdit: (r: Recipe) => void }) {
   const [day, setDay] = useState(m.today);
   const [msg, setMsg] = useState<string | null>(null);
+  const [cooking, setCooking] = useState(false);
   const rate = async (n: number) => {
     await m.saveRecipe({ ...recipe, rating: recipe.rating === n ? null : n });
   };
+  if (cooking) return <CookMode title={recipe.title} steps={recipe.steps} ingredients={recipe.ingredients} onExit={() => setCooking(false)} />;
   return (
     <Sheet open onClose={onClose} title={recipe.title} wide>
       <div className="space-y-4">
@@ -450,6 +453,11 @@ function RecipeSheet({ m, recipe, onClose, onEdit }: { m: MealsApi; recipe: Reci
             </a>
           )}
         </div>
+        {recipe.steps && (
+          <button className="btn-primary w-full sm:w-auto" onClick={() => setCooking(true)}>
+            👩‍🍳 Cook mode
+          </button>
+        )}
         <div className="flex gap-1" role="group" aria-label="Rating">
           {[1, 2, 3, 4, 5].map((n) => (
             <button

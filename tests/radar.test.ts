@@ -87,4 +87,14 @@ describe("bill & renewal radar", () => {
     expect(items[0].note).toBe("Was due 2026-12-10");
     expect(radarSum(items, T, 7)).toEqual({ count: 4, dollars: 16 });
   });
+
+  it("adds documents running out, with IDs months ahead on the full list only", () => {
+    const docs = [
+      { id: "w", kind: "warranty" as const, title: "Dishwasher", expires_on: "2027-01-02" },
+      { id: "p", kind: "id" as const, title: "Passport", expires_on: "2027-03-01" },
+      { id: "old", kind: "warranty" as const, title: "Old TV", expires_on: "2026-01-01" },
+    ];
+    expect(radarItems({ ...empty, docs }, T).map((i) => i.title)).toEqual(["Dishwasher", "Passport"]);
+    expect(radarItems({ ...empty, docs }, T, 7)).toEqual([]);
+  });
 });

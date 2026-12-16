@@ -6,8 +6,8 @@ import type { Memory, MemoryDraft } from "@/lib/memories";
 
 const BUCKET = "memories";
 
-/** Shrink a photo to at most 1600px JPEG before upload (phone photos are 3–10 MB). */
-export async function shrinkPhoto(file: File): Promise<Blob> {
+/** Shrink a photo to at most 1600px (or `max`) JPEG before upload (phone photos are 3–10 MB). */
+export async function shrinkPhoto(file: File, max = 1600): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -16,7 +16,7 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
       i.onerror = () => rej(new Error(`${file.name} isn't a photo this browser can open.`));
       i.src = url;
     });
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);

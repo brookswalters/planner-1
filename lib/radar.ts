@@ -1,11 +1,12 @@
 // Bill & renewal radar: what's coming due in the next few weeks, from Money, Car, Health and pets.
 // Pure and client-only. Nothing here is sent anywhere.
 import { itemState, type Car, type CarItem } from "@/lib/car";
+import { kindOf, leadDays, type Doc } from "@/lib/documents";
 import { medStatus, type PetMed } from "@/lib/hank";
 import { addMonths, datesInMonth, type Recurring } from "@/lib/money";
 import { addDays, daysBetween } from "@/lib/time";
 
-export type RadarKind = "bill" | "subscription" | "car" | "refill" | "pet";
+export type RadarKind = "bill" | "subscription" | "car" | "refill" | "pet" | "document";
 export type RadarItem = {
   key: string;
   day: string;
@@ -40,6 +41,7 @@ export function radarItems(
     meds: HealthMed[];
     petMeds: PetMed[];
     pets: Pet[];
+    docs?: Pick<Doc, "id" | "kind" | "title" | "expires_on">[];
   },
   today: string,
   days = RADAR_DAYS,
@@ -93,6 +95,13 @@ export function radarItems(
     // Monthly-ish meds (flea, heartworm) are worth seeing ahead; daily ones are just noise here.
     if (m.every_days >= 28 && s.due && s.due <= end)
       out.push({ key: `pd:${m.id}`, day: s.due < today ? today : s.due, kind: "pet", title: `${who}: ${m.name}`, note: s.text, href: "/pets" });
+  }
+  for (const d of src.docs ?? []) {
+    if (!d.expires_on || d.expires_on < today) continue;
+    // On the full radar, IDs show months ahead (renewing takes a while); the week view keeps to its week.
+    const lead = days >= RADAR_DAYS ? Math.max(days, leadDays(d.kind)) : days;
+    if (d.expires_on > addDays(today, lead)) continue;
+    out.push({ key: `d:${d.id}`, day: d.expires_on, kind: "document", title: d.title, note: kindOf(d.kind).expiresLabel, href: "/documents" });
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
 }

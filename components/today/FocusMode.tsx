@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
+import { startFocus, useFocus } from "@/components/focus/FocusTimer";
+import { LENGTHS, clockOf } from "@/lib/focus";
 import { formatClock } from "@/lib/time";
 import { useDayItems, useNowMinutes, type DayItem } from "./Timeline";
 
@@ -33,10 +35,46 @@ export function FocusMode({ onExit }: { onExit: () => void }) {
   const current = items.find((i) => i.start <= now && now < i.end) ?? null;
   const next = items.find((i) => i.start > now) ?? null;
   const top3Left = (dayPlan?.top3 ?? []).map((id) => tasks.find((t) => t.id === id)).filter((t) => t && t.status !== "done");
+  const f = useFocus();
+  // What a focus timer would be on: the task happening now, else the next Top 3.
+  const target = current?.kind === "task" ? current.task : (top3Left[0] ?? null);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-10 bg-stone-50 p-8 dark:bg-stone-950">
       <div className="tnum text-7xl font-light tracking-tight md:text-8xl">{clock}</div>
+      {f.run && f.left != null ? (
+        <div className="w-full max-w-3xl rounded-3xl bg-green-700 p-8 text-white" role="timer" aria-label={`Focus: ${f.run.title}`}>
+          <div className="mb-1 text-sm font-semibold uppercase tracking-widest text-green-100">Focusing on</div>
+          <div className="text-4xl font-bold leading-tight md:text-5xl">{f.run.title}</div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className={`tnum text-5xl font-light ${f.run.pausedAt ? "opacity-60" : ""}`}>{clockOf(f.left)}</span>
+            <button className="min-h-11 rounded-xl bg-white/15 px-4" onClick={f.run.pausedAt ? f.resume : f.pause}>
+              {f.run.pausedAt ? "Resume" : "Pause"}
+            </button>
+            <button className="min-h-11 rounded-xl bg-white/15 px-4" onClick={f.stop}>
+              Stop &amp; log
+            </button>
+          </div>
+        </div>
+      ) : f.finished ? (
+        <div className="flex flex-wrap items-center justify-center gap-3 text-xl" role="status">
+          🎯 {f.finished.minutes} min on {f.finished.title} logged.
+          <button className="btn-outline" onClick={f.clearFinished}>
+            OK
+          </button>
+        </div>
+      ) : (
+        target && (
+          <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Start a focus timer">
+            <span className="text-stone-500">🎯 Focus on {target.title}:</span>
+            {LENGTHS.map((m) => (
+              <button key={m} className="btn-outline min-h-11" onClick={() => startFocus({ id: target.id, title: target.title, area: target.area }, m)}>
+                {m} min
+              </button>
+            ))}
+          </div>
+        )
+      )}
       <Block label="Now" it={current} now={now} idle={top3Left[0]?.title ?? null} />
       <Block label="Next" it={next} now={now} idle={null} />
       <button onClick={onExit} className="btn-outline absolute right-6 top-[max(1.5rem,env(safe-area-inset-top))]">
