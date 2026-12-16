@@ -1,4 +1,5 @@
-// Car: pure helpers for maintenance, renewals and costs. Owner-only data, never sent to Claude.
+// Car: pure helpers for maintenance, renewals and costs. Owner-only data, never sent to Claude
+// (a shop receipt you pick is read by Claude, and only the receipt goes: see car-receipt-read.ts).
 // The due rules match car_due_tasks() in supabase/migrations/20270109000000_car.sql.
 import { addMonths } from "./health";
 import { daysBetween } from "./time";

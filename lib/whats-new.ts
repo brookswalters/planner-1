@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-16-car-receipt",
+    date: "2026-12-16",
+    title: "Car: snap the shop receipt",
+    items: [
+      "On the Car page, tap 🧾 Add a shop receipt and take a photo of the invoice, or pick the PDF.",
+      "Check what was read: oil changes, rotations, filters and the like reset that job, an inspection moves a year out, and everything is logged with its price.",
+      "The mileage on the receipt updates your car. Only the receipt goes to Claude.",
+    ],
+    href: "/car",
+  },
+  {
     id: "2026-12-16-repeat-meetings",
     date: "2026-12-16",
     title: "Repeating meetings from a screenshot",

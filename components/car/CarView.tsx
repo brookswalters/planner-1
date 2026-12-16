@@ -16,6 +16,7 @@ import {
   type CarLogKind,
 } from "@/lib/car";
 import { daysBetween, prettyDate } from "@/lib/time";
+import { ReceiptImportButton } from "./ReceiptImport";
 import { useCar, type CarApi } from "./useCar";
 
 type OnError = (e: string | null) => void;
@@ -283,6 +284,7 @@ function CarPage({ c, car, onError }: { c: CarApi; car: Car; onError: OnError })
           </p>
         )}
         {settings && <CarSettings c={c} car={car} onError={onError} patchCar={patchCar} />}
+        {!settings && <ReceiptImportButton c={c} car={car} />}
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">

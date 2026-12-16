@@ -187,9 +187,14 @@ export const HELP: HelpTopic[] = [
       "When something is due (within 2 weeks or 500 miles) it shows on Today as “Car: Oil change (Civic)”. Check it off there, or tap Done here to enter the real miles and what it cost.",
       "Update miles now and then. Between readings, the miles are estimated from your miles a month.",
       "Renewals: set registration, inspection and insurance dates. A reminder lands on Today two weeks before; checking it off moves the date to next time.",
+      "After the shop: tap 🧾 Add a shop receipt and take a photo of the invoice (or pick the PDF). Check what Claude read: each line shows what it counts as. Lines that match a job (oil change, rotation…) reset it, an inspection moves a year out, and the rest go in the log with their price. The mileage on the receipt updates the car.",
       "+ Log repairs, gas, washes and fees with their cost. Your car payment and insurance from Money show under Monthly.",
     ],
-    tips: ["Tap a job to change its schedule or when it was last done.", "Logging an odometer reading with an expense updates the car's miles too."],
+    tips: [
+      "Tap a job to change its schedule or when it was last done.",
+      "Logging an odometer reading with an expense updates the car's miles too.",
+      "Only the receipt you pick goes to Claude, to read it. Logging the same receipt twice asks first.",
+    ],
   },
   {
     id: "house",
