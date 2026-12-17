@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-grocery-misc",
+    date: "2026-12-17",
+    title: "Non-food on the grocery list",
+    items: [
+      "The grocery list has sections for Household, Personal care, Office & school and Pets, plus Misc for anything else. A dry erase board lands in Office & school.",
+      "Tap ⇄ next to something you added to move it to another section.",
+    ],
+    href: "/meals",
+  },
+  {
     id: "2026-12-17-grocery-dump",
     date: "2026-12-17",
     title: "Grocery lists in the brain dump",

@@ -5,6 +5,7 @@ import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import {
   AISLES,
+  aisleName,
   aisleOf,
   groupByAisle,
   matchRecipes,
@@ -750,7 +751,7 @@ function GroceriesTab({ m }: { m: MealsApi }) {
           className="input flex-1"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Add something: 2 lb apples, paper towels…"
+          placeholder="Add something: 2 lb apples, paper towels, dry erase markers…"
           aria-label="Add a grocery item"
           maxLength={200}
         />
@@ -787,6 +788,23 @@ function GroceriesTab({ m }: { m: MealsApi }) {
                         </span>
                       </label>
                       {!g.auto && (
+                        <label className="relative flex h-11 w-9 shrink-0 items-center justify-center text-stone-400" title="Move to another section">
+                          <span aria-hidden>⇄</span>
+                          <select
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                            aria-label={`Section for ${g.name}`}
+                            value={aisleName(g.aisle)}
+                            onChange={(e) => void m.grocery.move(g.id, e.target.value)}
+                          >
+                            {AISLES.map((a) => (
+                              <option key={a} value={a}>
+                                {a}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {!g.auto && (
                         <button
                           className="h-11 w-11 shrink-0 text-stone-400"
                           aria-label={`Remove ${g.name}`}
@@ -803,7 +821,9 @@ function GroceriesTab({ m }: { m: MealsApi }) {
           ))}
         </div>
       )}
-      <p className="text-xs text-stone-500">Sorted by store aisle: {AISLES.slice(0, 4).join(", ")}, and so on.</p>
+      <p className="text-xs text-stone-500">
+        Sorted by store aisle: {AISLES.slice(0, 4).join(", ")}, and so on, then Household, Personal care, Office &amp; school, Pets and Misc. Tap ⇄ to move something.
+      </p>
     </section>
   );
 }

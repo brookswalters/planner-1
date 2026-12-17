@@ -205,6 +205,10 @@ export function useMeals() {
         .insert({ name: name.trim().slice(0, 200), qty: qty.trim() || null, aisle, auto: false, week_of: week });
       await load();
     },
+    move: async (id: string, aisle: string) => {
+      setGroceries((list) => list.map((x) => (x.id === id ? { ...x, aisle } : x)));
+      await supabase.from("grocery_items").update({ aisle }).eq("id", id);
+    },
     remove: async (id: string) => {
       setGroceries((list) => list.filter((x) => x.id !== id));
       await supabase.from("grocery_items").delete().eq("id", id);

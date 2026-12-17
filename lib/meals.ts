@@ -15,7 +15,10 @@ export const AISLES = [
   "Condiments & oils",
   "Snacks & drinks",
   "Household",
-  "Other",
+  "Personal care",
+  "Office & school",
+  "Pets",
+  "Misc",
 ] as const;
 export type Aisle = (typeof AISLES)[number];
 
@@ -56,6 +59,20 @@ export const mondayOf = (date: string) => weekDates(date)[0];
 
 // First match wins, so more specific words come first ("chicken broth" is canned, not meat).
 const AISLE_WORDS: [Aisle, RegExp][] = [
+  // Not food: checked first so "dog food" isn't meat and "dry erase marker" isn't anything else.
+  ["Pets", /\b(dog|cat|puppy|kitten|pet)s?\b.*\b(food|treats?|litter|toys?|chews?|bones?|shampoo|bags)\b|\b(kibble|cat litter|litter|flea|heartworm|poop bags|rawhide|bully sticks?)\b/],
+  [
+    "Office & school",
+    /\b(dry[- ]erase|markers?|sharpies?|highlighters?|pens?|pencils?|crayons?|notebooks?|printer|paper clips?|post-?its?|sticky notes|scotch tape|packing tape|envelopes?|stamps|folders?|binders?|staples?|glue sticks?|index cards|whiteboard|erasers?|scissors)\b/,
+  ],
+  [
+    "Personal care",
+    /\b(shampoo|conditioner|body wash|soap bars?|bar soap|hand soap|deodorant|toothpaste|toothbrush(es)?|floss|mouthwash|razors?|shaving|lotion|sunscreen|chapstick|lip balm|tampons|pads|cotton (balls|swabs)|q-?tips|contacts? solution|vitamins?|ibuprofen|advil|tylenol|aspirin|allergy|claritin|zyrtec|band-?aids?|bandages|cough drops|medicine)\b/,
+  ],
+  [
+    "Household",
+    /\b(paper towels?|toilet paper|tp|tissues?|kleenex|foil|aluminum foil|plastic wrap|parchment|trash bags|garbage bags|ziploc|zip ?lock|storage bags|sandwich bags|dish soap|dishwasher|detergent|laundry|dryer sheets|fabric softener|bleach|cleaner|lysol|clorox|wipes|sponges?|napkins|paper plates|plastic cups|batteries|light ?bulbs?|candles?|air filters?|lighter|matches)\b/,
+  ],
   [
     "Canned & jarred",
     /\b(broth|stock|bouillon|canned|tomato (sauce|paste)|crushed tomatoes|diced tomatoes|(?<!green )beans|chickpeas|coconut milk|salsa|marinara|pasta sauce|tuna|olives|pickles?)\b/,
@@ -85,14 +102,16 @@ const AISLE_WORDS: [Aisle, RegExp][] = [
     "Produce",
     /\b(apples?|bananas?|lemons?|limes?|oranges?|berries|strawberr\w*|blueberr\w*|avocados?|tomato(es)?|onions?|garlic|shallots?|potato(es)?|carrots?|celery|lettuce|spinach|kale|cabbage|broccoli|cauliflower|peppers?|jalape\w*|zucchini|squash|cucumbers?|mushrooms?|cilantro|parsley|basil|mint|ginger|scallions?|green onions?|corn|peas|green beans|asparagus|herbs?)\b/,
   ],
-  ["Household", /\b(paper towels?|toilet paper|foil|plastic wrap|trash bags|dish soap|detergent|sponges?|napkins)\b/],
 ];
 
 export function aisleOf(name: string): Aisle {
   const n = name.toLowerCase();
   for (const [aisle, re] of AISLE_WORDS) if (re.test(n)) return aisle;
-  return "Other";
+  return "Misc";
 }
+
+/** Lists saved before "Misc" called it "Other". */
+export const aisleName = (a: string) => (a === "Other" ? "Misc" : a);
 
 // ---- Quantities --------------------------------------------------------------------------------
 
@@ -303,7 +322,7 @@ export function buildGroceries(
 
 export function sortByAisle<T extends { aisle: string; name: string }>(items: T[]): T[] {
   const order = (a: string) => {
-    const i = AISLES.indexOf(a as Aisle);
+    const i = AISLES.indexOf(aisleName(a) as Aisle);
     return i < 0 ? AISLES.length : i;
   };
   return [...items].sort((a, b) => order(a.aisle) - order(b.aisle) || a.name.localeCompare(b.name));
@@ -312,7 +331,7 @@ export function sortByAisle<T extends { aisle: string; name: string }>(items: T[
 /** Groups in store order, for the list. */
 export function groupByAisle<T extends { aisle: string; name: string }>(items: T[]): [string, T[]][] {
   const out = new Map<string, T[]>();
-  for (const i of sortByAisle(items)) out.set(i.aisle, [...(out.get(i.aisle) ?? []), i]);
+  for (const i of sortByAisle(items)) out.set(aisleName(i.aisle), [...(out.get(aisleName(i.aisle)) ?? []), i]);
   return [...out];
 }
 

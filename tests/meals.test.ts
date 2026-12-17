@@ -44,7 +44,17 @@ describe("aisles", () => {
     expect(aisleOf("shredded cheddar")).toBe("Dairy & eggs");
     expect(aisleOf("flour tortillas")).toBe("Bakery");
     expect(aisleOf("corn tortillas")).toBe("Bakery");
-    expect(aisleOf("something odd")).toBe("Other");
+    expect(aisleOf("something odd")).toBe("Misc");
+    expect(aisleOf("Dry erase board")).toBe("Office & school");
+    expect(aisleOf("dry erase markers")).toBe("Office & school");
+    expect(aisleOf("dog food")).toBe("Pets");
+    expect(aisleOf("cat litter")).toBe("Pets");
+    expect(aisleOf("hot dog buns")).toBe("Bakery");
+    expect(aisleOf("toothpaste")).toBe("Personal care");
+    expect(aisleOf("paper towels")).toBe("Household");
+    expect(aisleOf("AA batteries")).toBe("Household");
+    expect(aisleOf("ketchup")).toBe("Condiments & oils");
+    expect(aisleOf("penne")).toBe("Pasta, rice & grains");
   });
 });
 
@@ -176,5 +186,16 @@ describe("recipe pages", () => {
     expect(r.steps).toBe("1. Heat oven to 425.\n2. Roast 30 minutes.");
     expect(recipeFromJsonLd("<html>no data</html>")).toBeNull();
     expect(isoMinutes("PT1H10M")).toBe(70);
+  });
+});
+
+describe("Misc section", () => {
+  it("shows lists saved as Other under Misc, last", () => {
+    const g = groupByAisle([
+      { name: "thing", aisle: "Other" },
+      { name: "widget", aisle: "Misc" },
+      { name: "apples", aisle: "Produce" },
+    ]);
+    expect(g.map(([a, items]) => [a, items.length])).toEqual([["Produce", 1], ["Misc", 2]]);
   });
 });

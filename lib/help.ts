@@ -225,7 +225,7 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Recipes → Add: paste a recipe link or the recipe text. Claude tidies it into ingredients and steps; check it and save.",
       "Plan: tap a breakfast, lunch or dinner slot and pick a recipe (on iPad you can drag recipes onto days).",
-      "Groceries: everything the week's recipes need, grouped by aisle. Check items off as you shop; Clear checked tidies up. You can add your own items too.",
+      "Groceries: everything the week's recipes need, grouped by aisle. Check items off as you shop; Clear checked tidies up. You can add your own items too. Non-food things get their own sections (Household, Personal care, Office & school, Pets, and Misc for anything else); tap ⇄ next to an item you added to move it to another section.",
       "Fridge tab: see what's in your fridge. Type what you have (commas for several) and tap Add; tap × when it's gone.",
       "Anything in the fridge is left off the grocery list, and the Fridge tab shows which saved recipes you can make, plus Claude ideas.",
       "👩‍🍳 Cook mode (open a recipe): big text, one step at a time, and the screen stays on. Swipe or tap Next. Times in a step (“bake 25 minutes”) become ⏱ timer buttons that ring when done; Ingredients lets you tick things off.",
