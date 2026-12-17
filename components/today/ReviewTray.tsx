@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
+import { DueChip } from "@/components/DueChip";
 import { IconX } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
 import { KIND_META, MEMORY_KINDS, type MemoryDraft } from "@/lib/memories";
@@ -250,6 +251,7 @@ function DraftRow({
             ▾
           </span>
         </label>
+        <DueChip due={draft.due_at} today={today} name={draft.title} onChange={(due_at) => onChange({ due_at })} />
         {draft.area === "work" && <ProjectChip draft={draft} projects={projects} onChange={onChange} />}
         {after && (
           <button

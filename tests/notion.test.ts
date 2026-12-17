@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { dueOnDay, isDayDeadline } from "@/lib/due";
+import { ctDateOf } from "@/lib/time";
 import {
   fieldsToProps,
   missingProps,
@@ -69,6 +71,17 @@ describe("notion mapping", () => {
     });
     expect(taskToFields(task({ due_at: "2026-12-18T23:00:00+00:00" })).due).toBe("2026-12-18T23:00:00.000Z");
     expect(taskToFields(task({ plan_date: null })).someday).toBe(true);
+  });
+
+  it("a day-only deadline goes to Notion as a plain date and comes back unchanged", () => {
+    const t = task({ plan_date: "2026-12-16", due_at: dueOnDay("2026-12-18") });
+    const f = taskToFields(t);
+    expect(f.due).toBe("2026-12-18");
+    expect(patchFromNotion(t, f, "2026-12-16T12:00:00Z")).toEqual({});
+    // moved to another day in Notion: still a day deadline
+    const p = patchFromNotion(t, { ...f, due: "2026-12-21" }, "2026-12-16T12:00:00Z");
+    expect(isDayDeadline(p.due_at!)).toBe(true);
+    expect(ctDateOf(p.due_at!)).toBe("2026-12-21");
   });
 
   it("builds properties, skipping fields the database lacks", () => {

@@ -4,6 +4,7 @@ import { useData } from "@/components/DataProvider";
 import { showUndo } from "@/components/UndoToast";
 import { IconCheck, IconStar } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
+import { DUE_TONE, dueLabel } from "@/lib/due";
 import type { Task } from "@/lib/types";
 
 const REVEAL = 168; // px of actions behind a swiped row
@@ -53,7 +54,7 @@ export function TaskRow({
   waitingOn?: string | null;
   steps?: { done: number; total: number } | null;
 }) {
-  const { setDone, pushToTomorrow, deleteTask, moveToSomeday, dayPlan, updateTask, refresh } = useData();
+  const { setDone, pushToTomorrow, deleteTask, moveToSomeday, dayPlan, updateTask, refresh, today } = useData();
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
   const [tracking, setTracking] = useState(false);
@@ -141,6 +142,7 @@ export function TaskRow({
   };
 
   const meta = AREA_META[task.area];
+  const due = task.due_at && !done ? dueLabel(task.due_at, today) : null;
   const pastDone = dx >= doneAt;
   const pastTomorrow = dx <= -tomorrowAt;
   return (
@@ -220,6 +222,7 @@ export function TaskRow({
                 ☑ {steps.done}/{steps.total}
               </span>
             )}
+            {due && <span className={`tnum rounded-full px-2 py-0.5 font-medium ${DUE_TONE[due.tone]}`}>⏰ {due.text}</span>}
             {partOf && <span className="max-w-48 truncate">↳ part of {partOf}</span>}
             {waitingOn && !done && (
               <span className="max-w-56 truncate rounded-full bg-violet-100 px-2 py-0.5 text-violet-900 dark:bg-violet-950 dark:text-violet-200">

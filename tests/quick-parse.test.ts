@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { quickParse } from "@/lib/quick-parse";
-import { ctMinutesOf } from "@/lib/time";
+import { isDayDeadline } from "@/lib/due";
+import { ctDateOf, ctMinutesOf } from "@/lib/time";
 
 const today = "2026-12-16"; // a Wednesday
 
@@ -131,5 +132,36 @@ describe("quickParse outlines", () => {
     const t = quickParse("Errands\n- pay the water bill\n- pick up dry cleaning", today)!;
     expect(t[0].area).toBe("money");
     expect(t[1].area).toBe("personal");
+  });
+});
+
+describe("quickParse deadlines", () => {
+  it("reads a day-only deadline as the end of that day and keeps it on today's list", () => {
+    const [t] = quickParse("Wrap gifts by Friday", today)!;
+    expect(t).toMatchObject({ title: "Wrap gifts", plan_date: today, start_at: null });
+    expect(ctDateOf(t.due_at!)).toBe("2026-12-18");
+    expect(isDayDeadline(t.due_at!)).toBe(true);
+  });
+
+  it("reads dates, holidays and times", () => {
+    const t = quickParse("Send report due 12/24 at 5pm\nOrder cake before Christmas Eve\nBuy tree by tomorrow noon\nFinish deck by Friday at 3\nPay rent by Jan 1st", today)!;
+    expect(t.map((x) => x.title)).toEqual(["Send report", "Order cake", "Buy tree", "Finish deck", "Pay rent"]);
+    expect([ctDateOf(t[0].due_at!), ctMinutesOf(t[0].due_at!)]).toEqual(["2026-12-24", 17 * 60]);
+    expect([ctDateOf(t[1].due_at!), isDayDeadline(t[1].due_at!)]).toEqual(["2026-12-24", true]);
+    expect([ctDateOf(t[2].due_at!), ctMinutesOf(t[2].due_at!)]).toEqual(["2026-12-17", 12 * 60]);
+    expect([ctDateOf(t[3].due_at!), ctMinutesOf(t[3].due_at!)]).toEqual(["2026-12-18", 15 * 60]);
+    expect(ctDateOf(t[4].due_at!)).toBe("2027-01-01");
+    expect(t.every((x) => x.plan_date === today && x.start_at === null)).toBe(true);
+  });
+
+  it("a past month/day means next year, and ordinary words are left alone", () => {
+    expect(ctDateOf(quickParse("Book flight by 12/1", today)![0].due_at!)).toBe("2027-12-01");
+    expect(quickParse("Clean before guests arrive", today)![0]).toMatchObject({ title: "Clean before guests arrive", due_at: null });
+  });
+
+  it("still plans a day and sets a deadline in one line", () => {
+    const [t] = quickParse("Draft speech Monday by Thursday", today)!;
+    expect(t).toMatchObject({ title: "Draft speech", plan_date: "2026-12-21" });
+    expect(ctDateOf(t.due_at!)).toBe("2026-12-17");
   });
 });

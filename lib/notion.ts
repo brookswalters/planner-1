@@ -3,6 +3,7 @@
 // Priority (status: High | Medium | Low), Due (date), Description (text), Smart List (select: Someday),
 // Project (relation to the Projects database; a Work project in the app), Parent Task (relation to
 // the same database: a step of another task).
+import { isDayDeadline } from "@/lib/due";
 import { ctDateOf, ctMinutesOf, ctToISO } from "@/lib/time";
 import type { Task, TaskStatus } from "@/lib/types";
 
@@ -53,7 +54,8 @@ export function taskToFields(
     title: t.title.trim(),
     status: STATUS_OUT[t.status],
     priority: PRIORITY_OUT[t.priority ?? 2] ?? "Medium",
-    due: t.due_at ? normInstant(t.due_at) : (t.plan_date ?? null),
+    // a day-only deadline ("by Friday") goes over as a plain date
+    due: t.due_at ? (isDayDeadline(t.due_at) ? ctDateOf(t.due_at) : normInstant(t.due_at)) : (t.plan_date ?? null),
     notes: (t.notes ?? "").trim(),
     someday: !t.plan_date && !t.due_at && t.status !== "done",
     project: projectPage ? normId(projectPage) : null,

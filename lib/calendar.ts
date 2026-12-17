@@ -1,4 +1,5 @@
 // Month calendar: which days to show and what lands on each (pure; the page loads the rows).
+import { isDayDeadline } from "@/lib/due";
 import { addDays, ctDateOf, ctMinutesOf, weekdayIndex } from "@/lib/time";
 import type { Area } from "@/lib/types";
 
@@ -114,7 +115,8 @@ export function buildDays(src: Sources, from: string, to: string, show: Set<CalK
         day: ctDateOf(t.due_at),
         kind: "due",
         title: `Due: ${t.title}`,
-        min: ctMinutesOf(t.due_at),
+        // "Due Friday" with no time sits with the day's all-day items, not at 11:59 PM
+        min: isDayDeadline(t.due_at) ? null : ctMinutesOf(t.due_at),
         area: t.area,
         taskId: t.id,
       });

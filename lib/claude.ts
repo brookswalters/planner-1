@@ -93,7 +93,7 @@ Rules:
 - duration_min: a realistic estimate in minutes (5–240), or null if truly unknowable. Quick errands 10–15, emails 5–10, reports 45–90.
 - plan_date: the day they intend to do it, as YYYY-MM-DD. Default TODAY. Resolve "tomorrow", "Friday", "next week" (= next Monday) relative to TODAY.
 - start_at: only when they name a time ("at 2", "after lunch" = 13:00, "morning" = leave null). Use ISO 8601 with the correct ${TZ} UTC offset, e.g. 2026-03-10T14:00:00-05:00. Never place a task on top of a CALENDAR event; if the named time collides, move it to the next free slot right after that event. Bare hours 1–6 mean PM, 7–11 mean AM.
-- due_at: only for a hard deadline ("due by Friday 5pm", "before the 3pm meeting"). ISO 8601 with offset. Otherwise null.
+- due_at: only for a deadline ("due by Friday 5pm", "before the 3pm meeting", "by Christmas Eve"). ISO 8601 with offset. A deadline with no time of day ("by Friday") is 23:59 local that day. plan_date stays the day to work on it (today unless they said otherwise). Otherwise null.
 - notes: only details that do not fit in the title (numbers, links, who asked). Otherwise null.
 - project: work tasks only. The name from PROJECTS when the task belongs to one, or the heading a work list sits under ("RTC Project" then bullets: project "RTC", and leave the project name out of the titles). Otherwise null.
 - If the dump contains nothing actionable, return an empty tasks list.

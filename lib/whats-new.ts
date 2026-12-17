@@ -13,6 +13,19 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-due-dates",
+    date: "2026-12-17",
+    title: "Due dates for time-sensitive tasks",
+    items: [
+      "Write “by Friday”, “due 12/24”, “before Christmas Eve” or “by Friday 5pm” in a brain dump and the task gets a deadline.",
+      "Tasks show ⏰ Due Fri: amber when it's close, red when it's late. Sooner deadlines sort first.",
+      "Use the “＋ Due date” chip before adding, or “Due by” when you open a task.",
+      "⏰ Due soon on Today lists deadlines in the next week for tasks planned another day, with “Do today”.",
+      "A day-only deadline goes to Notion as a plain date and doesn't send a late-night reminder.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-group-headings",
     date: "2026-12-17",
     title: "Headings become a task with steps",

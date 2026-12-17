@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isDayDeadline } from "@/lib/due";
 import { inQuiet, scheduledState } from "@/lib/notify-rules";
 import { sendToUser, takePushSlot } from "@/lib/push";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -80,6 +81,8 @@ export async function GET(req: Request) {
   for (const t of timed ?? []) {
     const lead = prefs.get(t.user_id)?.task_remind_min;
     if (lead == null) continue;
+    // "Due Friday" (no time) is a day deadline: it shows on the task, it doesn't buzz at 11:44 PM.
+    if (!t.start_at && isDayDeadline(t.due_at)) continue;
     const when = t.start_at ?? t.due_at;
     const at = new Date(when).getTime();
     if (at - lead * 60_000 > now.getTime()) continue; // not yet

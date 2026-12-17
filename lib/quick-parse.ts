@@ -1,5 +1,6 @@
 // Brain dump without Claude: when what you typed is already a list, split it into tasks here.
 // Messy writing (sentences, stories, memories) returns null and goes to Claude as before.
+import { dueOnDay } from "./due";
 import { addDays, ctToISO, weekdayIndex } from "./time";
 import type { Area, DraftTask } from "./types";
 import { projectKey, projectName } from "./work";
@@ -67,6 +68,61 @@ function takeDay(s: string, today: string): { s: string; date: string } {
     return { s: s.replace(m[0], " "), date: addDays(today, ahead) };
   }
   return { s, date: today };
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?";
+const DUE_DAY =
+  "today|tonight|tomorrow|tmrw|tmr|next week|end of (?:the )?week|eow|christmas eve|christmas|new year'?s eve|new year'?s|" +
+  "(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|sday|urday|rsday)?|" +
+  `\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?`;
+const AMPM = "(a\\.?m\\.?|p\\.?m\\.?|am|pm)";
+// "at 3" / "@ 3:30pm" / "5pm" / "noon" right after the day
+const DUE_TIME = `(?:\\s*(?:at|@)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}?|\\s*(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}|\\s*(?:at\\s+)?(noon))?`;
+const DUE_RE = new RegExp(`\\b(?:due(?:\\s+(?:by|on))?|by|before|deadline:?)\\s+(?:the\\s+)?(?:(?:this|on)\\s+)?(${DUE_DAY})\\b${DUE_TIME}`, "i");
+
+/** A month and day on or after today (12/1 typed on Dec 17 means next year). */
+function nextDate(today: string, month: number, day: number, year?: number): string | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  let y = year ?? Number(today.slice(0, 4));
+  if (year !== undefined && year < 100) y = 2000 + year;
+  let d = `${y}-${pad(month)}-${pad(day)}`;
+  if (year === undefined && d < today) d = `${y + 1}-${pad(month)}-${pad(day)}`;
+  return d;
+}
+
+/** The day a deadline word means. */
+function dueDate(word: string, today: string): string | null {
+  const w = word.toLowerCase().replace(/\s+/g, " ");
+  if (w === "today" || w === "tonight") return today;
+  if (/^(tomorrow|tmrw|tmr)$/.test(w)) return addDays(today, 1);
+  if (w === "next week") return addDays(today, 7 - weekdayIndex(today));
+  if (/^(end of (the )?week|eow)$/.test(w)) return addDays(today, (4 - weekdayIndex(today) + 7) % 7); // Friday
+  if (w === "christmas eve") return nextDate(today, 12, 24);
+  if (w === "christmas") return nextDate(today, 12, 25);
+  if (/^new year'?s eve$/.test(w)) return nextDate(today, 12, 31);
+  if (/^new year'?s$/.test(w)) return nextDate(today, 1, 1);
+  let m = w.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+  if (m) return nextDate(today, Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : undefined);
+  m = w.match(/^([a-z]{3})[a-z]*\.?\s+(\d{1,2})/);
+  if (m && MONTHS.includes(m[1])) return nextDate(today, MONTHS.indexOf(m[1]) + 1, Number(m[2]));
+  const want = DAYS.indexOf(w.slice(0, 3));
+  if (want >= 0) return addDays(today, (want - weekdayIndex(today) + 7) % 7);
+  return null;
+}
+
+/** "by Friday", "due 12/24 at 5pm", "before Christmas Eve": a deadline. With no time it's due by the end of that day. */
+function takeDue(s: string, today: string): { s: string; due: string | null } {
+  const m = s.match(DUE_RE);
+  if (!m) return { s, due: null };
+  const date = dueDate(m[1], today);
+  if (!date) return { s, due: null };
+  let mins: number | null = null;
+  if (m[8]) mins = 720;
+  else if (m[2]) mins = clock(m[2], m[3] || undefined, m[4] || undefined);
+  else if (m[5]) mins = clock(m[5], m[6] || undefined, m[7] || undefined);
+  return { s: s.replace(m[0], " "), due: mins !== null ? ctToISO(date, mins) : dueOnDay(date) };
 }
 
 /** Minutes after midnight from "3", "3pm", "3:30 pm", "15:00", "noon". */
@@ -196,7 +252,7 @@ function groupAreas(list: Item[], learned?: (text: string) => Area | null, isPro
   return out;
 }
 
-/** One line's task: day, time, length, priority and "then …" / "… after" taken out of the words. */
+/** One line's task: deadline, day, time, length, priority and "then …" / "… after" taken out of the words. */
 function readLine(text: string, today: string) {
   let s = text;
   let waits = false;
@@ -209,7 +265,8 @@ function readLine(text: string, today: string) {
     priority = 1;
     s = s.replace(/!+\s*$/, " ").replace(/\b(asap|urgent|important)\b/i, " ");
   }
-  const d = takeDay(s, today);
+  const due = takeDue(s, today);
+  const d = takeDay(due.s, today);
   const t = takeTime(d.s);
   const l = takeLength(t.s);
   return {
@@ -220,7 +277,7 @@ function readLine(text: string, today: string) {
       duration_min: l.minutes,
       plan_date: d.date,
       start_at: t.start !== null ? ctToISO(d.date, t.start) : null,
-      due_at: t.due !== null ? ctToISO(d.date, t.due) : null,
+      due_at: due.due ?? (t.due !== null ? ctToISO(d.date, t.due) : null),
     },
   };
 }

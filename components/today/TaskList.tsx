@@ -15,7 +15,10 @@ export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
   const done = unscheduled.filter((t) => t.status === "done");
   const links = useLinks(tasks);
   // waiting tasks sink to the bottom of their area until what they wait on is done
-  const order = (a: Task, b: Task) => Number(!!links.waitingOn(a)) - Number(!!links.waitingOn(b)) || (a.priority ?? 2) - (b.priority ?? 2);
+  // then by priority, then the sooner deadline first
+  const dueMs = (t: Task) => (t.due_at ? Date.parse(t.due_at) : Infinity);
+  const order = (a: Task, b: Task) =>
+    Number(!!links.waitingOn(a)) - Number(!!links.waitingOn(b)) || (a.priority ?? 2) - (b.priority ?? 2) || (dueMs(a) === dueMs(b) ? 0 : dueMs(a) < dueMs(b) ? -1 : 1);
 
   return (
     <section className="card p-4" aria-label="Unscheduled">

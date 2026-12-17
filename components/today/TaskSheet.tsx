@@ -7,7 +7,8 @@ import { PencilOriginal } from "@/components/pencil/PencilOriginal";
 import { TaskLinks } from "./TaskLinks";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
-import { fromTimeInput, toTimeInput } from "@/lib/time";
+import { dueOnDay, isDayDeadline } from "@/lib/due";
+import { ctDateOf, fromTimeInput, toTimeInput } from "@/lib/time";
 import { AREAS, type Area, type Task } from "@/lib/types";
 
 const DURATIONS = [10, 15, 30, 45, 60, 90, 120];
@@ -26,6 +27,8 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const [duration, setDuration] = useState<number | null>(task.duration_min);
   const [priority, setPriority] = useState(task.priority ?? 2);
   const [notes, setNotes] = useState(task.notes ?? "");
+  const [dueDay, setDueDay] = useState(task.due_at ? ctDateOf(task.due_at) : "");
+  const [dueTime, setDueTime] = useState(task.due_at && !isDayDeadline(task.due_at) ? toTimeInput(task.due_at) : "");
 
   const top3 = dayPlan?.top3 ?? [];
   const inTop3 = top3.includes(task.id);
@@ -39,6 +42,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
       duration_min: duration,
       priority,
       notes: notes.trim() || null,
+      due_at: dueDay ? (dueTime ? fromTimeInput(dueDay, dueTime) : dueOnDay(dueDay)) : null,
     });
     onClose();
   };
@@ -104,6 +108,28 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
                 ))}
             </select>
           </label>
+        </div>
+
+        <div className="text-sm">
+          <span className="mb-1 block text-stone-500">Due by</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="date" className="input w-auto" aria-label="Due date" value={dueDay} min={dueDay && dueDay < today ? dueDay : today} onChange={(e) => setDueDay(e.target.value)} />
+            {dueDay && (
+              <input type="time" step={900} className="input tnum w-auto" aria-label="Due time (optional)" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+            )}
+            {dueDay && (
+              <button
+                className="btn-ghost px-2 text-sm"
+                onClick={() => {
+                  setDueDay("");
+                  setDueTime("");
+                }}
+              >
+                No due date
+              </button>
+            )}
+          </div>
+          {dueDay && !dueTime && <p className="mt-1 text-xs text-stone-500">Due any time that day. Add a time to get a reminder before it.</p>}
         </div>
 
         <div className="flex gap-2">
