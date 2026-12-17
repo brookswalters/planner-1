@@ -202,9 +202,16 @@ export function quickParse(
   const groups = groupAreas(list, learned, (k) => known.has(projectKey(k)));
   const out: DraftTask[] = [];
   // index in `list` -> what it became, so a step can take its task's area
-  const made = new Map<number, { title: string; area: Area; known: boolean }>();
+  const made = new Map<number, { title: string; area: Area; known: boolean; ref: string }>();
+  // the last task at each level, for "then …" / "… after": it waits on the one before it
+  const lastAt = new Map<string, string>();
   for (const [idx, it] of list.entries()) {
     let s = it.text;
+    let waits = false;
+    if (/^\s*(then|after that|afterwards),?\s+/i.test(s) || /\s+(after|afterwards|after that)\s*$/i.test(s)) {
+      waits = true;
+      s = s.replace(/^\s*(then|after that|afterwards),?\s+/i, "").replace(/\s+(after|afterwards|after that)\s*$/i, "");
+    }
     let priority: 1 | 2 = 2;
     if (/!{1,3}\s*$|\b(asap|urgent|important)\b/i.test(s)) {
       priority = 1;
@@ -228,7 +235,11 @@ export function quickParse(
     // so the title doesn't need it in brackets.
     const project = area === "work" && tag ? (known.get(projectKey(tag)) ?? tag) : null;
     const title = project ? base : tagged;
-    made.set(idx, { title: base, area, known: guess !== null });
+    const ref = `q${idx}`;
+    const level = `${it.parent ?? ""}|${it.context ?? ""}`;
+    const before = lastAt.get(level) ?? parent?.ref ?? null;
+    made.set(idx, { title: base, area, known: guess !== null, ref });
+    lastAt.set(level, ref);
     out.push({
       title: title.slice(0, 200),
       area,
@@ -237,8 +248,11 @@ export function quickParse(
       plan_date: d.date,
       start_at: t.start !== null ? ctToISO(d.date, t.start) : null,
       due_at: t.due !== null ? ctToISO(d.date, t.due) : null,
-      notes: parent ? `Part of: ${parent.title}` : null,
+      notes: null,
       project,
+      ref,
+      parent_ref: parent?.ref ?? null,
+      after_ref: waits ? before : null,
     });
   }
   return out.length ? out : null;

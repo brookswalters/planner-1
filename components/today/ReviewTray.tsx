@@ -105,8 +105,21 @@ export function ReviewTray({
             draft={d}
             today={today}
             projects={projects}
+            step={!!d.parent_ref && drafts.some((o) => o.ref === d.parent_ref)}
+            after={d.after_ref ? (drafts.find((o) => o.ref === d.after_ref)?.title ?? null) : null}
             onChange={(p) => patch(i, p)}
-            onRemove={() => setDrafts(drafts.filter((_, j) => j !== i))}
+            onRemove={() =>
+              // a removed task's steps stand on their own, and nothing waits on it any more
+              setDrafts(
+                drafts
+                  .filter((_, j) => j !== i)
+                  .map((o) => ({
+                    ...o,
+                    parent_ref: d.ref && o.parent_ref === d.ref ? null : o.parent_ref,
+                    after_ref: d.ref && o.after_ref === d.ref ? null : o.after_ref,
+                  })),
+              )
+            }
           />
         ))}
       </ul>
@@ -148,12 +161,18 @@ function DraftRow({
   draft,
   today,
   projects,
+  step,
+  after,
   onChange,
   onRemove,
 }: {
   draft: DraftTask;
   today: string;
   projects: string[];
+  /** A step of the task above it. */
+  step: boolean;
+  /** The title of the task this one waits on. */
+  after: string | null;
   onChange: (p: Partial<DraftTask>) => void;
   onRemove: () => void;
 }) {
@@ -162,8 +181,13 @@ function DraftRow({
   const nextArea = AREAS[(AREAS.indexOf(draft.area) + 1) % AREAS.length];
 
   return (
-    <li className="rounded-xl bg-white p-2 dark:bg-stone-900">
+    <li className={`rounded-xl bg-white p-2 dark:bg-stone-900 ${step ? "ml-6 border-l-2 border-stone-300 dark:border-stone-600" : ""}`}>
       <div className="flex items-start gap-2">
+        {step && (
+          <span className="mt-2.5 shrink-0 text-stone-400" aria-label="Step of the task above">
+            ↳
+          </span>
+        )}
         <input
           value={draft.title}
           onChange={(e) => onChange({ title: e.target.value })}
@@ -227,6 +251,15 @@ function DraftRow({
           </span>
         </label>
         {draft.area === "work" && <ProjectChip draft={draft} projects={projects} onChange={onChange} />}
+        {after && (
+          <button
+            onClick={() => onChange({ after_ref: null })}
+            className="min-h-9 max-w-full truncate rounded-full bg-violet-100 px-3 text-sm text-violet-900 dark:bg-violet-950 dark:text-violet-200"
+            aria-label={`Waits on ${after}. Tap to remove.`}
+          >
+            ⏳ After: {after} ✕
+          </button>
+        )}
         {draft.priority === 1 && (
           <button
             onClick={() => onChange({ priority: 2 })}

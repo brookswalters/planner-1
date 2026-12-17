@@ -18,6 +18,8 @@ export type Task = {
   source: string | null;
   notion_page_id: string | null;
   project_id?: string | null; // a Work project (ba_projects)
+  parent_id?: string | null; // a step of this task (Notion's Parent Task)
+  after_id?: string | null; // waits on this task (Life Hub only)
   pencil_page_id?: string | null; // handwritten on the Pencil page
   money_entry_id?: string | null;
   card_ref?: string | null; // "Ship ..." task for a Card Vault sale ("sale:<id>") or lot ("lot:<id>") // a "Pay ..." task for a Money forecast entry
@@ -79,6 +81,10 @@ export type DraftTask = {
   notes: string | null;
   /** Work project name, picked in the review tray; saved as project_id (created if new). */
   project?: string | null;
+  /** Links inside one review tray: ref names this draft; parent_ref / after_ref point at another's ref. */
+  ref?: string;
+  parent_ref?: string | null;
+  after_ref?: string | null;
 };
 
 export type Profile = {

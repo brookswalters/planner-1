@@ -1,17 +1,18 @@
 // Notion ↔ planner task mapping for the Work-only sync (pure; the server side is lib/notion-server.ts).
 // Notion "Tasks [UT]" fields: Name (title), Area (select), Status (status: To Do | Doing | Done),
 // Priority (status: High | Medium | Low), Due (date), Description (text), Smart List (select: Someday),
-// Project (relation to the Projects database; a Work project in the app).
+// Project (relation to the Projects database; a Work project in the app), Parent Task (relation to
+// the same database: a step of another task).
 import { ctDateOf, ctMinutesOf, ctToISO } from "@/lib/time";
 import type { Task, TaskStatus } from "@/lib/types";
 
 export const NOTION_AREA = "Work";
 export const REQUIRED_PROPS: Record<string, string> = { Name: "title", Area: "select", Status: "status", Due: "date" };
-export const OPTIONAL_PROPS: Record<string, string> = { Priority: "status", Description: "rich_text", "Smart List": "select", Project: "relation" };
+export const OPTIONAL_PROPS: Record<string, string> = { Priority: "status", Description: "rich_text", "Smart List": "select", Project: "relation", "Parent Task": "relation" };
 
 export type SyncTask = Pick<
   Task,
-  "id" | "title" | "notes" | "area" | "status" | "priority" | "plan_date" | "due_at" | "notion_page_id" | "updated_at" | "project_id"
+  "id" | "title" | "notes" | "area" | "status" | "priority" | "plan_date" | "due_at" | "notion_page_id" | "updated_at" | "project_id" | "parent_id"
 > & {
   notion_synced_at: string | null;
 };
@@ -27,6 +28,8 @@ export type NotionFields = {
   someday: boolean;
   /** The Notion page of the task's project, or null. */
   project: string | null;
+  /** The Notion page of the task this is a step of, or null. */
+  parent: string | null;
 };
 
 const STATUS_OUT: Record<TaskStatus, NotionFields["status"]> = { todo: "To Do", doing: "Doing", done: "Done", dropped: "To Do" };
@@ -44,6 +47,7 @@ export const normId = (id: string) => id.replace(/-/g, "").toLowerCase();
 export function taskToFields(
   t: Pick<Task, "title" | "notes" | "status" | "priority" | "plan_date" | "due_at">,
   projectPage: string | null = null,
+  parentPage: string | null = null,
 ): NotionFields {
   return {
     title: t.title.trim(),
@@ -53,6 +57,7 @@ export function taskToFields(
     notes: (t.notes ?? "").trim(),
     someday: !t.plan_date && !t.due_at && t.status !== "done",
     project: projectPage ? normId(projectPage) : null,
+    parent: parentPage ? normId(parentPage) : null,
   };
 }
 
@@ -71,6 +76,7 @@ export function fieldsToProps(f: NotionFields, has: Set<string> = new Set(Object
   if (has.has("Description")) props.Description = { rich_text: chunks };
   if (has.has("Smart List")) props["Smart List"] = { select: f.someday ? { name: "Someday" } : null };
   if (has.has("Project")) props.Project = { relation: f.project ? [{ id: f.project }] : [] };
+  if (has.has("Parent Task")) props["Parent Task"] = { relation: f.parent ? [{ id: f.parent }] : [] };
   return props;
 }
 
@@ -106,7 +112,14 @@ export function pageToFields(p: NotionPage): NotionFields {
     notes: plain(pr.Description?.rich_text).trim(),
     someday: optName(pr["Smart List"], "select") === "Someday",
     project: pageProject(p),
+    parent: pageParent(p),
   };
+}
+
+/** The task a Notion task is a step of (normalized id), or null. */
+export function pageParent(p: NotionPage): string | null {
+  const rel = p.properties["Parent Task"]?.relation as { id: string }[] | undefined;
+  return rel?.length ? normId(rel[0].id) : null;
 }
 
 /** The first project a Notion task is linked to (normalized id), or null. */
@@ -122,7 +135,8 @@ export const sameFields = (a: NotionFields, b: NotionFields) =>
   a.due === b.due &&
   a.notes === b.notes &&
   a.someday === b.someday &&
-  a.project === b.project;
+  a.project === b.project &&
+  a.parent === b.parent;
 
 type TaskPatch = Partial<Pick<Task, "title" | "notes" | "status" | "priority" | "plan_date" | "due_at" | "completed_at">>;
 

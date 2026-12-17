@@ -4,6 +4,7 @@ import { Sheet } from "@/components/Sheet";
 import { startFocus } from "@/components/focus/FocusTimer";
 import { LENGTHS } from "@/lib/focus";
 import { PencilOriginal } from "@/components/pencil/PencilOriginal";
+import { TaskLinks } from "./TaskLinks";
 import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { fromTimeInput, toTimeInput } from "@/lib/time";
@@ -120,6 +121,8 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
         <textarea className="input min-h-20" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
 
         {task.pencil_page_id && <PencilOriginal pageId={task.pencil_page_id} />}
+
+        <TaskLinks task={task} />
 
         <button className="btn-primary w-full" onClick={save}>
           Save

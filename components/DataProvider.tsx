@@ -343,11 +343,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
           for (const p of made ?? []) ids.set(projectKey(p.name), p.id);
         }
       }
-      const rows = drafts.map(({ project, ...d }) => {
+      // Steps and "waiting on" links inside the tray: give linked drafts their ids up front, so one
+      // insert saves them all (a step always comes after its task in the list).
+      const refIds = new Map<string, string>();
+      for (const d of drafts) if (d.ref && drafts.some((o) => o.parent_ref === d.ref || o.after_ref === d.ref)) refIds.set(d.ref, crypto.randomUUID());
+      const rows = drafts.map(({ project, ref, parent_ref, after_ref, ...d }) => {
         const project_id = d.area === "work" && project ? ids.get(projectKey(project)) : undefined;
-        return { ...d, ...(project_id ? { project_id } : {}), source: "dump", ...extra };
+        const id = ref ? refIds.get(ref) : undefined;
+        const parent_id = parent_ref ? refIds.get(parent_ref) : undefined;
+        const after_id = after_ref ? refIds.get(after_ref) : undefined;
+        return {
+          ...d,
+          ...(id ? { id } : {}),
+          ...(project_id ? { project_id } : {}),
+          ...(parent_id ? { parent_id } : {}),
+          ...(after_id ? { after_id } : {}),
+          source: "dump",
+          ...extra,
+        };
       });
-      const { data, error } = await supabase.from("tasks").insert(rows).select("*");
+      const { data, error } = await supabase.from("tasks").insert(rows, { defaultToNull: false }).select("*");
       if (error) return error.message;
       const today = snapRef.current.today;
       setSnap((s) => ({ ...s, tasks: [...s.tasks, ...((data as Task[]) ?? []).filter((t) => t.plan_date === today)] }));

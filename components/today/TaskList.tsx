@@ -4,6 +4,7 @@ import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { AREAS, type Task } from "@/lib/types";
 import { TaskRow } from "./TaskRow";
+import { useLinks, withSteps } from "./useLinks";
 
 /** Today's tasks with no time block, grouped by area. */
 export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
@@ -12,6 +13,9 @@ export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
   const unscheduled = tasks.filter((t) => !t.start_at);
   const open = unscheduled.filter((t) => t.status !== "done");
   const done = unscheduled.filter((t) => t.status === "done");
+  const links = useLinks(tasks);
+  // waiting tasks sink to the bottom of their area until what they wait on is done
+  const order = (a: Task, b: Task) => Number(!!links.waitingOn(a)) - Number(!!links.waitingOn(b)) || (a.priority ?? 2) - (b.priority ?? 2);
 
   return (
     <section className="card p-4" aria-label="Unscheduled">
@@ -26,9 +30,10 @@ export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
 
       <div className="space-y-4">
         {AREAS.map((area) => {
-          const list = open
-            .filter((t) => t.area === area)
-            .sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2));
+          const list = withSteps(
+            open.filter((t) => t.area === area),
+            order,
+          );
           if (!list.length) return null;
           return (
             <div key={area}>
@@ -37,8 +42,16 @@ export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
                 {AREA_META[area].label}
               </div>
               <ul className="divide-y divide-stone-100 dark:divide-stone-800">
-                {list.map((t) => (
-                  <TaskRow key={t.id} task={t} onOpen={onOpen} />
+                {list.map(({ task: t, depth }) => (
+                  <TaskRow
+                    key={t.id}
+                    task={t}
+                    onOpen={onOpen}
+                    depth={depth}
+                    partOf={depth === 0 ? (links.get(t.parent_id)?.title ?? null) : null}
+                    waitingOn={links.waitingOn(t)?.title ?? null}
+                    steps={links.steps(t.id)}
+                  />
                 ))}
               </ul>
             </div>

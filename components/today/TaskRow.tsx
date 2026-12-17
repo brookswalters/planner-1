@@ -35,7 +35,24 @@ export function CheckCircle({ done, onToggle, size = "md" }: { done: boolean; on
 
 /** A task row: tap circle = done, tap text = edit. Swipe right = done, short swipe left = actions,
  *  long swipe left = tomorrow (both with Undo). Long-press = edit. */
-export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => void }) {
+export function TaskRow({
+  task,
+  onOpen,
+  depth = 0,
+  partOf = null,
+  waitingOn = null,
+  steps = null,
+}: {
+  task: Task;
+  onOpen: (t: Task) => void;
+  /** 1+ when shown right under the task it's a step of. */
+  depth?: number;
+  /** The task it's a step of, when that isn't shown just above. */
+  partOf?: string | null;
+  /** An unfinished task this one waits on. */
+  waitingOn?: string | null;
+  steps?: { done: number; total: number } | null;
+}) {
   const { setDone, pushToTomorrow, deleteTask, moveToSomeday, dayPlan, updateTask, refresh } = useData();
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
@@ -174,6 +191,11 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => voi
           onOpen(task);
         }}
       >
+        {depth > 0 && (
+          <span className="shrink-0 text-stone-400" style={{ marginLeft: (depth - 1) * 20 + 4 }} aria-hidden>
+            ↳
+          </span>
+        )}
         <CheckCircle done={done} onToggle={() => void finish()} />
         <button
           className="min-w-0 flex-1 text-left"
@@ -187,10 +209,23 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (t: Task) => voi
             onOpen(task);
           }}
         >
-          <div className={`truncate text-[17px] leading-snug ${done ? "text-stone-400 line-through" : ""}`}>{task.title}</div>
+          <div className={`truncate text-[17px] leading-snug ${done ? "text-stone-400 line-through" : waitingOn ? "text-stone-500" : ""}`}>
+            {task.title}
+          </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
             <span className={`inline-block h-2 w-2 rounded-full ${meta.dot}`} />
             {task.duration_min ? <span className="tnum">{task.duration_min}m</span> : null}
+            {steps && (
+              <span className="tnum" aria-label={`${steps.done} of ${steps.total} steps done`}>
+                ☑ {steps.done}/{steps.total}
+              </span>
+            )}
+            {partOf && <span className="max-w-48 truncate">↳ part of {partOf}</span>}
+            {waitingOn && !done && (
+              <span className="max-w-56 truncate rounded-full bg-violet-100 px-2 py-0.5 text-violet-900 dark:bg-violet-950 dark:text-violet-200">
+                ⏳ Waiting on {waitingOn}
+              </span>
+            )}
             {task.priority === 1 && <span className="font-semibold text-red-600 dark:text-red-400">High</span>}
             {task.rollover_count >= 3 && !done && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">

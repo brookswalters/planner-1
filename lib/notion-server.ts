@@ -9,6 +9,7 @@ import {
   normId,
   notionWins,
   pageArea,
+  pageParent,
   pageToFields,
   pageTrashed,
   patchFromNotion,
@@ -46,7 +47,7 @@ export type Settings = {
 const PUSH_LIMIT = 40;
 const PULL_EVERY_MS = 15 * 60_000;
 const FULL_EVERY_MS = 24 * 60 * 60_000;
-const COLS = "id, title, notes, area, status, priority, plan_date, due_at, notion_page_id, updated_at, notion_synced_at, project_id";
+const COLS = "id, title, notes, area, status, priority, plan_date, due_at, notion_page_id, updated_at, notion_synced_at, project_id, parent_id";
 
 const title = (rt: { plain_text?: string }[] | undefined) => (rt ?? []).map((r) => r.plain_text ?? "").join("") || "Untitled";
 
@@ -217,6 +218,40 @@ export class ProjectLinks {
 
 type Admin = SupabaseClient;
 
+/** A normalized Notion id back in the dashed form Notion returns (and the app stores). */
+const dashed = (n: string) => (/^[0-9a-f]{32}$/.test(n) ? `${n.slice(0, 8)}-${n.slice(8, 12)}-${n.slice(12, 16)}-${n.slice(16, 20)}-${n.slice(20)}` : n);
+
+/** Which Notion page each task has, both ways, for Parent Task links. Loaded as needed. */
+class TaskPages {
+  private page = new Map<string, string | null>(); // task id -> normalized page id
+  private task = new Map<string, string>(); // normalized page id -> task id
+  constructor(
+    private admin: Admin,
+    private userId: string,
+  ) {}
+  set(taskId: string, page: string | null) {
+    this.page.set(taskId, page ? normId(page) : null);
+    if (page) this.task.set(normId(page), taskId);
+  }
+  async loadIds(ids: (string | null | undefined)[]) {
+    const want = [...new Set(ids.filter((x): x is string => !!x && !this.page.has(x)))];
+    for (let i = 0; i < want.length; i += 100) {
+      const { data } = await this.admin.from("tasks").select("id, notion_page_id").eq("user_id", this.userId).in("id", want.slice(i, i + 100));
+      for (const id of want.slice(i, i + 100)) if (!this.page.has(id)) this.page.set(id, null);
+      for (const t of data ?? []) this.set(t.id, t.notion_page_id);
+    }
+  }
+  async loadPages(pages: (string | null | undefined)[]) {
+    const want = [...new Set(pages.filter((x): x is string => !!x && !this.task.has(normId(x))).map((x) => dashed(normId(x))))];
+    for (let i = 0; i < want.length; i += 100) {
+      const { data } = await this.admin.from("tasks").select("id, notion_page_id").eq("user_id", this.userId).in("notion_page_id", want.slice(i, i + 100));
+      for (const t of data ?? []) this.set(t.id, t.notion_page_id);
+    }
+  }
+  pageOf = (taskId: string | null | undefined) => (taskId ? (this.page.get(taskId) ?? null) : null);
+  taskOf = (page: string | null) => (page ? this.task.get(normId(page)) : undefined);
+}
+
 async function markSynced(admin: Admin, t: SyncTask, extra: Record<string, unknown>) {
   // Only if the task didn't change while we talked to Notion; otherwise it goes out again next run.
   const { data } = await admin
@@ -250,15 +285,26 @@ export async function pushUser(admin: Admin, notion: Client, s: Settings, option
 
   const { data, error } = await admin.rpc("notion_pending", { p_user: s.user_id, p_limit: PUSH_LIMIT });
   if (error) throw new Error(error.message);
-  for (const t of (data ?? []) as SyncTask[]) {
+  // Tasks before their steps, so a step made in the same run can point at its task's new page.
+  const list = ((data ?? []) as SyncTask[]).sort((a, b) => Number(!!a.parent_id) - Number(!!b.parent_id));
+  const steps = optional.has("Parent Task");
+  const tp = new TaskPages(admin, s.user_id);
+  if (steps) await tp.loadIds(list.map((t) => t.parent_id));
+  for (const t of list) {
     const action = pushAction(t);
     if (action === "skip") continue;
     const page = action === "trash" || !optional.has("Project") ? null : await links?.ensurePage(t.project_id);
-    const properties = fieldsToProps(taskToFields(t, page ?? null), optional) as never;
+    const parentPage = action === "trash" || !steps ? null : tp.pageOf(t.parent_id);
+    const properties = fieldsToProps(taskToFields(t, page ?? null, parentPage), optional) as never;
     if (action === "create") {
       const made = await notion.pages.create({ parent: { type: "data_source_id", data_source_id: s.data_source_id! }, properties });
       const ok = await markSynced(admin, t, { notion_page_id: made.id });
       if (!ok) await notion.pages.update({ page_id: made.id, in_trash: true }); // the task was deleted meanwhile
+      else if (steps) {
+        tp.set(t.id, made.id);
+        // Its steps already in Notion get linked to it on the next run.
+        await admin.from("tasks").update({ notion_synced_at: null }).eq("parent_id", t.id).not("notion_page_id", "is", null);
+      }
       pushed++;
     } else if (action === "update") {
       try {
@@ -326,22 +372,44 @@ export async function pullUser(
     for (const t of (data ?? []) as SyncTask[]) linked.set(t.notion_page_id!, t);
   }
 
+  const steps = optional.has("Parent Task");
+  const tp = new TaskPages(admin, s.user_id);
+  if (steps) {
+    await tp.loadIds([...linked.values()].map((t) => t.parent_id));
+    await tp.loadPages(pages.map(pageParent));
+    for (const t of linked.values()) tp.set(t.id, t.notion_page_id);
+  }
+  // A step whose task isn't in the app yet: linked once the whole pull is in.
+  // synced: whether the task is otherwise in step with Notion (else it goes back out on the push).
+  const later: { taskId: string; page: string; synced: boolean }[] = [];
+  const mineOf = (t: SyncTask) => taskToFields(t, links?.pageOf(t.project_id) ?? null, steps ? tp.pageOf(t.parent_id) : null);
+
   // Fields the database doesn't have read as "unchanged".
   const read = (page: NotionPage, t?: SyncTask) => {
     const f = pageToFields(page);
-    const mine = t ? taskToFields(t, links?.pageOf(t.project_id) ?? null) : null;
+    const mine = t ? mineOf(t) : null;
     if (!optional.has("Priority")) f.priority = mine?.priority ?? "Medium";
     if (!optional.has("Description")) f.notes = mine?.notes ?? "";
     if (!optional.has("Smart List")) f.someday = mine?.someday ?? false;
     if (!optional.has("Project")) f.project = mine?.project ?? null;
+    if (!steps) f.parent = mine?.parent ?? null;
     return f;
   };
   const apply = async (t: SyncTask, page: NotionPage) => {
+    if (steps) {
+      await tp.loadIds([t.parent_id]);
+      await tp.loadPages([pageParent(page)]);
+    }
     const fields = read(page, t);
-    const mine = taskToFields(t, links?.pageOf(t.project_id) ?? null);
+    const mine = mineOf(t);
     if (sameFields(mine, fields) || !notionWins(t, page.last_edited_time)) return;
     const patch: Record<string, unknown> = patchFromNotion(t, fields, nowISO);
     if (fields.project !== mine.project) patch.project_id = (await links?.projectFor(fields.project)) ?? null;
+    if (fields.parent !== mine.parent) {
+      const pid = tp.taskOf(fields.parent);
+      if (fields.parent && !pid) later.push({ taskId: t.id, page: fields.parent, synced: true });
+      else patch.parent_id = pid ?? null;
+    }
     if (!Object.keys(patch).length) return;
     const { data } = await admin
       .from("tasks")
@@ -364,17 +432,35 @@ export async function pullUser(
     // An undated or overdue Notion task lands on today; leaving it unsynced sends that day back to Notion.
     const nt = taskFromNotion(fields, today, nowISO);
     const project_id = (await links?.projectFor(fields.project)) ?? null;
-    const { error } = await admin
+    const parent_id = steps ? tp.taskOf(fields.parent) : undefined;
+    const projectPage = project_id ? fields.project : null;
+    const { data: made, error } = await admin
       .from("tasks")
       .insert({
         ...nt,
         ...(project_id ? { project_id } : {}),
+        ...(parent_id ? { parent_id } : {}),
         user_id: s.user_id,
         notion_page_id: page.id,
-        notion_synced_at: sameFields(taskToFields(nt, project_id ? fields.project : null), fields) ? nowISO : null,
-      });
-    if (!error) pulled++;
-    else if (!/duplicate key/.test(error.message)) throw new Error(error.message);
+        notion_synced_at: sameFields(taskToFields(nt, projectPage, parent_id ? fields.parent : null), fields) ? nowISO : null,
+      })
+      .select("id")
+      .single();
+    if (!error) {
+      pulled++;
+      if (steps) {
+        tp.set(made.id, page.id);
+        if (fields.parent && !parent_id)
+          later.push({ taskId: made.id, page: fields.parent, synced: sameFields(taskToFields(nt, projectPage, fields.parent), fields) });
+      }
+    } else if (!/duplicate key/.test(error.message)) throw new Error(error.message);
+  }
+
+  for (const l of later) {
+    await tp.loadPages([l.page]);
+    const pid = tp.taskOf(l.page);
+    // Its task isn't a Work task in the app: leave it unlinked. A loop of steps is refused by the database.
+    if (pid) await admin.from("tasks").update({ parent_id: pid, ...(l.synced ? { notion_synced_at: nowISO } : {}) }).eq("id", l.taskId);
   }
 
   if (full) {

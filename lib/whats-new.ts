@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-linked-tasks",
+    date: "2026-12-17",
+    title: "Steps and “waiting on” for tasks",
+    items: [
+      "Bullets indented under a task become its steps. They sit right under it on Today, and it shows how many are done (☑ 1/2).",
+      "Start a line with “then”, or end it with “after”, and it waits on the line before. A waiting task is greyed out with ⏳ until that one is done.",
+      "Open any task to add steps, or pick what it's part of and what it's waiting on.",
+      "Work steps show in Notion's Parent Task and Sub-Tasks. “Waiting on” stays in Life Hub.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-work-projects",
     date: "2026-12-17",
     title: "Work tasks go in projects, in Notion too",

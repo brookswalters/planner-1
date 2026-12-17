@@ -63,11 +63,16 @@ describe("quickParse outlines", () => {
       "Confrm requirements with Amanda",
       "Meet w/ Trey to confirm CBC ITEMS screens",
       "Discuss solutions possible for what we learned",
-      "Meet with Terry after",
+      "Meet with Terry",
     ]);
     expect(t.every((x) => x.area === "work" && x.project === "RTC")).toBe(true);
-    expect(t[2].notes).toBe("Part of: Meet w/ Trey to confirm CBC ITEMS screens");
-    expect(t[0].notes).toBeNull();
+    // the nested two are steps of the meeting; "… after" waits on the step before it
+    expect(t[2].parent_ref).toBe(t[1].ref);
+    expect(t[3].parent_ref).toBe(t[1].ref);
+    expect(t[0].parent_ref).toBeNull();
+    expect(t[3]).toMatchObject({ title: "Meet with Terry", after_ref: t[2].ref });
+    expect(t[2].after_ref).toBeNull();
+    expect(t.every((x) => x.notes === null)).toBe(true);
   });
 
   it("a plain list under a plain heading takes the heading's area", () => {
@@ -85,6 +90,15 @@ describe("quickParse outlines", () => {
       ["Update timeline", "work", "RTC"],
     ]);
     expect(quickParse("Hank\n- buy treats", today, undefined, ["RTC"])![0].project).toBeNull();
+  });
+
+  it("“then …” waits on the line before; the first step of a task waits on the task", () => {
+    const t = quickParse("- order parts\n- then install them\n- test it after", today)!;
+    expect(t.map((x) => x.title)).toEqual(["Order parts", "Install them", "Test it"]);
+    expect(t[1].after_ref).toBe(t[0].ref);
+    expect(t[2].after_ref).toBe(t[1].ref);
+    const n = quickParse("- launch\n  - then announce", today)!;
+    expect(n[1]).toMatchObject({ parent_ref: n[0].ref, after_ref: n[0].ref });
   });
 
   it("an item's own words win, and one odd line doesn't recolor the list", () => {
