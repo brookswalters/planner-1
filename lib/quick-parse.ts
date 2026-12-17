@@ -4,7 +4,8 @@ import { addDays, ctToISO, weekdayIndex } from "./time";
 import type { Area, DraftTask } from "./types";
 import { projectKey, projectName } from "./work";
 
-const BULLET = /^\s*(?:[-*•–·]|\d{1,2}[.)]|\[ ?[xX ]?\])\s+/;
+// "-", "*", "•", "=" / "+" / ">" (easy typos for a dash), "1." / "1)", "[ ]" / "[x]"
+const BULLET = /^\s*(?:[-*•–·=+>]|\d{1,2}[.)]|\[ ?[xX ]?\])\s+/;
 // Sounds like something that happened (a memory) or a story: leave it to Claude.
 const STORY = /\b(went|was|were|saw|watched|won|lost|played|met|had a|last night|yesterday)\b/i;
 const MAX_WORDS = 14;
@@ -116,7 +117,18 @@ function tidy(s: string): string {
   return t ? t[0].toUpperCase() + t.slice(1) : t;
 }
 
-type Item = { text: string; context: string | null; parent: number | null };
+/** group: the heading reads like a task ("Wrap all the gifts", "(Gifts group)"), so it becomes one with these as its steps. */
+type Item = { text: string; context: string | null; parent: number | null; group?: boolean };
+
+/** "(Wrap all gifts Group):" -> "Wrap all gifts", and whether it reads like a task of its own. */
+function headingOf(body: string): { text: string; group: boolean } {
+  let t = body.replace(/:$/, "").trim();
+  const wrapped = /^[([{].*[)\]}]$/.test(t);
+  if (wrapped) t = t.slice(1, -1).trim();
+  const named = /\s+(group|list)$/i.test(t);
+  if (named) t = t.replace(/\s+(group|list)$/i, "").trim();
+  return { text: t, group: wrapped || named || t.split(/\s+/).length >= 2 };
+}
 type Line = { indent: number; bulleted: boolean; body: string };
 
 const lineOf = (l: string): Line => ({
@@ -141,7 +153,7 @@ function items(text: string): Item[] | null {
   const out: Item[] = [];
   // "nested" headings own the indented lines under them; "list" headings ("FG Tablets:", or a plain
   // line followed by bullets) own the bullets after them, even at the same indent.
-  let heading: { text: string; indent: number; kind: "nested" | "list" } | null = null;
+  let heading: { text: string; group: boolean; indent: number; kind: "nested" | "list" } | null = null;
   let stack: { indent: number; idx: number }[] = [];
   lines.forEach(({ indent, bulleted, body }, i) => {
     const next = lines[i + 1];
@@ -149,12 +161,12 @@ function items(text: string): Item[] | null {
     const colon = /:$/.test(body);
     const plainOverList = !bulleted && next && (next.indent > indent || (next.bulleted && next.indent >= indent));
     if (next && (colon || plainOverList)) {
-      heading = { text: body.replace(/:$/, "").trim(), indent, kind: next.indent > indent ? "nested" : "list" };
+      heading = { ...headingOf(body), indent, kind: next.indent > indent ? "nested" : "list" };
       stack = stack.filter((s) => s.indent < indent);
       return;
     }
     stack = stack.filter((s) => s.indent < indent);
-    out.push({ text: body, context: heading?.text ?? null, parent: stack.at(-1)?.idx ?? null });
+    out.push({ text: body, context: heading?.text ?? null, group: heading?.group, parent: stack.at(-1)?.idx ?? null });
     stack.push({ indent, idx: out.length - 1 });
   });
   return out;
@@ -184,6 +196,35 @@ function groupAreas(list: Item[], learned?: (text: string) => Area | null, isPro
   return out;
 }
 
+/** One line's task: day, time, length, priority and "then …" / "… after" taken out of the words. */
+function readLine(text: string, today: string) {
+  let s = text;
+  let waits = false;
+  if (/^\s*(then|after that|afterwards),?\s+/i.test(s) || /\s+(after|afterwards|after that)\s*$/i.test(s)) {
+    waits = true;
+    s = s.replace(/^\s*(then|after that|afterwards),?\s+/i, "").replace(/\s+(after|afterwards|after that)\s*$/i, "");
+  }
+  let priority: 1 | 2 = 2;
+  if (/!{1,3}\s*$|\b(asap|urgent|important)\b/i.test(s)) {
+    priority = 1;
+    s = s.replace(/!+\s*$/, " ").replace(/\b(asap|urgent|important)\b/i, " ");
+  }
+  const d = takeDay(s, today);
+  const t = takeTime(d.s);
+  const l = takeLength(t.s);
+  return {
+    base: tidy(l.s),
+    waits,
+    draft: {
+      priority,
+      duration_min: l.minutes,
+      plan_date: d.date,
+      start_at: t.start !== null ? ctToISO(d.date, t.start) : null,
+      due_at: t.due !== null ? ctToISO(d.date, t.due) : null,
+    },
+  };
+}
+
 /**
  * Tasks from a plain list, or null when the text should go to Claude instead
  * (long sentences, something that sounds like a memory, or nothing list-like).
@@ -205,28 +246,28 @@ export function quickParse(
   const made = new Map<number, { title: string; area: Area; known: boolean; ref: string }>();
   // the last task at each level, for "then …" / "… after": it waits on the one before it
   const lastAt = new Map<string, string>();
+  // A heading that reads like a task becomes one, and its list becomes its steps (not Work: there it's the project).
+  const headTask = new Map<string, { ref: string; area: Area; known: boolean } | null>();
   for (const [idx, it] of list.entries()) {
-    let s = it.text;
-    let waits = false;
-    if (/^\s*(then|after that|afterwards),?\s+/i.test(s) || /\s+(after|afterwards|after that)\s*$/i.test(s)) {
-      waits = true;
-      s = s.replace(/^\s*(then|after that|afterwards),?\s+/i, "").replace(/\s+(after|afterwards|after that)\s*$/i, "");
+    if (it.context && it.group && !headTask.has(it.context)) {
+      const ctx = it.context;
+      const gArea = groups.get(ctx) ?? keywordArea(ctx) ?? learned?.(ctx) ?? null;
+      const h = gArea === "work" || known.has(projectKey(ctx)) ? null : readLine(ctx, today);
+      if (h?.base) {
+        const ref = `h${idx}`;
+        headTask.set(ctx, { ref, area: gArea ?? "personal", known: gArea !== null });
+        out.push({ ...h.draft, title: h.base.slice(0, 200), area: gArea ?? "personal", notes: null, project: null, ref, parent_ref: null, after_ref: null });
+      } else headTask.set(ctx, null);
     }
-    let priority: 1 | 2 = 2;
-    if (/!{1,3}\s*$|\b(asap|urgent|important)\b/i.test(s)) {
-      priority = 1;
-      s = s.replace(/!+\s*$/, " ").replace(/\b(asap|urgent|important)\b/i, " ");
-    }
-    const d = takeDay(s, today);
-    const t = takeTime(d.s);
-    const l = takeLength(t.s);
-    const base = tidy(l.s);
+    const head = it.context ? headTask.get(it.context) : undefined;
+    const line = readLine(it.text, today);
+    const { base, waits, draft } = line;
     if (!base) continue;
-    // "RTC Project" reads as "(RTC)" after a task
-    const tag = it.context ? projectName(it.context) : null;
+    // "RTC Project" reads as "(RTC)" after a task (not needed when the heading is the task it's a step of)
+    const tag = it.context && !head ? projectName(it.context) : null;
     const tagged = tag && !base.toLowerCase().includes(tag.toLowerCase()) ? `${base} (${tag})` : base;
     // Own words first, then the task it hangs under, then what the rest of its list is about.
-    const parent = it.parent !== null ? made.get(it.parent) : undefined;
+    const parent = it.parent !== null ? made.get(it.parent) : head && it.parent === null ? { ...head, title: it.context! } : undefined;
     const own = keywordArea(base);
     const inherited = (parent?.known ? parent.area : null) ?? (it.context ? groups.get(it.context) : undefined) ?? null;
     const guess = own ?? inherited ?? learned?.(`${tagged} ${it.context ?? ""}`) ?? null;
@@ -241,13 +282,9 @@ export function quickParse(
     made.set(idx, { title: base, area, known: guess !== null, ref });
     lastAt.set(level, ref);
     out.push({
+      ...draft,
       title: title.slice(0, 200),
       area,
-      priority,
-      duration_min: l.minutes,
-      plan_date: d.date,
-      start_at: t.start !== null ? ctToISO(d.date, t.start) : null,
-      due_at: t.due !== null ? ctToISO(d.date, t.due) : null,
       notes: null,
       project,
       ref,

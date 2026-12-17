@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-group-headings",
+    date: "2026-12-17",
+    title: "Headings become a task with steps",
+    items: [
+      "Outside Work, a heading like “Wrap all the gifts” (or “(Gifts group)”) becomes a task, and the bullets under it become its steps.",
+      "A one-word heading like “Hank” still just goes in brackets after each task.",
+      "Lines starting with “=”, “+” or “>” count as bullets too, so a typo doesn't break the list.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-linked-tasks",
     date: "2026-12-17",
     title: "Steps and “waiting on” for tasks",

@@ -101,6 +101,32 @@ describe("quickParse outlines", () => {
     expect(n[1]).toMatchObject({ parent_ref: n[0].ref, after_ref: n[0].ref });
   });
 
+  it("a heading that reads like a task becomes one, with the list as its steps", () => {
+    const text =
+      "Get Sam another gift for secret santa ($15)\nGet another gift for the gift exchange ($15)\n(Wrap all Christmas gifts Group)\n- Wrap Alex's gifts\n= Nephew and niece's gifts\n- Parents gifts\n- Secret Santa gifts";
+    const t = quickParse(text, today)!;
+    expect(t.map((x) => x.title)).toEqual([
+      "Get Sam another gift for secret santa ($15)",
+      "Get another gift for the gift exchange ($15)",
+      "Wrap all Christmas gifts",
+      "Wrap Alex's gifts",
+      "Nephew and niece's gifts",
+      "Parents gifts",
+      "Secret Santa gifts",
+    ]);
+    const wrap = t[2];
+    expect(t.slice(3).every((x) => x.parent_ref === wrap.ref && x.area === "personal")).toBe(true);
+    expect(t[0].parent_ref).toBeNull();
+    expect(wrap.parent_ref).toBeNull();
+  });
+
+  it("a one-word heading stays a tag; “Gifts:” too", () => {
+    expect(quickParse("Gifts:\n- wrap them\n- ship them", today)!.map((x) => [x.title, x.parent_ref])).toEqual([
+      ["Wrap them (Gifts)", null],
+      ["Ship them (Gifts)", null],
+    ]);
+  });
+
   it("an item's own words win, and one odd line doesn't recolor the list", () => {
     const t = quickParse("Errands\n- pay the water bill\n- pick up dry cleaning", today)!;
     expect(t[0].area).toBe("money");
