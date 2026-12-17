@@ -48,7 +48,7 @@ export function CalendarsCard() {
   };
 
   return (
-    <section className="card p-4" aria-label="Calendars">
+    <section className="card scroll-mt-20 p-4" aria-label="Calendars" id="calendars">
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">Calendars</h2>
       <p className="mb-3 text-stone-600 dark:text-stone-400">Your events show as grey blocks on the Today timeline, and the brain dump plans around them. Read-only.</p>
 

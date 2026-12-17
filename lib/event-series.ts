@@ -24,7 +24,15 @@ export type EventSeries = {
   moves?: Record<string, { start: string; end: string }>;
   location?: string | null;
   source?: "screenshot" | "app";
+  /** Weekly / every-other-week on these ISO weekdays (1 = Mon ... 7 = Sun); empty = the first meeting's weekday. */
+  days?: number[];
 };
+
+/** ISO weekday (1 = Monday ... 7 = Sunday) of a YYYY-MM-DD day. */
+export const isoDay = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** The weekdays a weekly series meets on: its own list, or the first meeting's weekday. */
+export const seriesDays = (firstDay: string, days?: number[] | null) => (days?.length ? [...days].sort((a, b) => a - b) : [isoDay(firstDay)]);
 
 const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const ORD = ["1st", "2nd", "3rd", "4th", "last"];
@@ -36,7 +44,7 @@ const dom = (d: string) => parse(d).getUTCDate();
 const nth = (d: string) => Math.floor((dom(d) - 1) / 7);
 const isLast = (d: string) => parse(d).getUTCMonth() !== new Date(parse(d).getTime() + 7 * 864e5).getUTCMonth();
 
-export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & { skips?: string[] }, d: string): boolean {
+export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & { skips?: string[]; days?: number[] }, d: string): boolean {
   if (d < s.first_day || (s.until && d > s.until) || s.skips?.includes(d)) return false;
   const w = dow(d);
   switch (s.freq) {
@@ -53,8 +61,14 @@ export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & 
     case "weekdays":
       return w >= 1 && w <= 5;
     case "weekly":
-      return w === dow(s.first_day);
+      return s.days?.length ? s.days.includes(w || 7) : w === dow(s.first_day);
     case "biweekly": {
+      if (s.days?.length) {
+        // Monday-to-Sunday weeks, every other one from the first meeting's week
+        const monday = (x: string) => parse(x).getTime() - ((dow(x) + 6) % 7) * 864e5;
+        const weeks = Math.round((monday(d) - monday(s.first_day)) / (7 * 864e5));
+        return s.days.includes(w || 7) && weeks % 2 === 0;
+      }
       const days = Math.round((parse(d).getTime() - parse(s.first_day).getTime()) / 864e5);
       return w === dow(s.first_day) && Math.floor(days / 7) % 2 === 0;
     }
@@ -63,9 +77,14 @@ export function occursOn(s: Pick<EventSeries, "freq" | "first_day" | "until"> & 
   }
 }
 
-/** "Every weekday", "Every Tuesday", "Every other Tuesday", "Monthly on the 2nd Tuesday". */
-export function repeatLabel(freq: Repeats | Freq, firstDay: string): string {
+/** "Every weekday", "Every Tuesday", "Every Mon, Wed, Fri", "Every other Tuesday", "Monthly on the 2nd Tuesday". */
+export function repeatLabel(freq: Repeats | Freq, firstDay: string, days?: number[] | null): string {
   const w = WD[dow(firstDay)];
+  if ((freq === "weekly" || freq === "biweekly") && days && days.length > 1) {
+    const list = seriesDays(firstDay, days);
+    if (freq === "weekly" && list.join() === "1,2,3,4,5") return "Every weekday";
+    return `Every ${freq === "biweekly" ? "other week on " : ""}${list.map((d) => DAY_SHORT[d - 1]).join(", ")}`;
+  }
   switch (freq) {
     case "none":
     case "once":

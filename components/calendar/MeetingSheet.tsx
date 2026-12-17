@@ -72,7 +72,7 @@ export function MeetingSheet({ seriesId, day, onClose }: { seriesId: string; day
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-stone-500">
-            {s.freq === "once" ? prettyDate(day, today) : `↻ ${repeatLabel(s.freq, s.first_day)} · this one is ${prettyDate(day, today).toLowerCase().startsWith("today") ? "today" : prettyDate(day, today)}`}
+            {s.freq === "once" ? prettyDate(day, today) : `↻ ${repeatLabel(s.freq, s.first_day, s.days)} · this one is ${prettyDate(day, today).toLowerCase().startsWith("today") ? "today" : prettyDate(day, today)}`}
             {!s.all_day ? ` · ${hm(s.moves?.[day]?.start ?? s.start_time)}–${hm(s.moves?.[day]?.end ?? s.end_time)}` : " · all day"}
             {moved ? " (moved)" : ""}
             {s.location ? ` · 📍 ${s.location}` : ""}

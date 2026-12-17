@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { occursOn, repeatLabel, seriesKey, seriesOfEvent } from "@/lib/event-series";
+import { isoDay, occursOn, repeatLabel, seriesDays, seriesKey, seriesOfEvent } from "@/lib/event-series";
 
 const s = (freq: "weekdays" | "weekly" | "biweekly" | "monthly", first_day: string, until: string | null = null) => ({ freq, first_day, until });
 
@@ -57,3 +57,24 @@ describe("event series", () => {
   });
 });
 const s2 = (freq: "once" | "daily" | "yearly", first_day: string) => ({ freq, first_day, until: null });
+
+describe("repeating on several weekdays", () => {
+  const mwf = { freq: "weekly" as const, first_day: "2026-12-14", until: null, days: [1, 3, 5] };
+  it("meets on each picked day", () => {
+    const week = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"];
+    expect(week.filter((d) => occursOn(mwf, d))).toEqual(["2026-12-14", "2026-12-16", "2026-12-18"]);
+    expect(repeatLabel("weekly", "2026-12-14", [5, 1, 3])).toBe("Every Mon, Wed, Fri");
+    expect(repeatLabel("weekly", "2026-12-14", [1, 2, 3, 4, 5])).toBe("Every weekday");
+  });
+  it("every other week counts whole weeks from the first one", () => {
+    const tth = { freq: "biweekly" as const, first_day: "2026-12-15", until: null, days: [2, 4] };
+    const days = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026, 11, 14 + i)).toISOString().slice(0, 10));
+    expect(days.filter((d) => occursOn(tth, d))).toEqual(["2026-12-15", "2026-12-17", "2026-12-29", "2026-12-31"]);
+    expect(repeatLabel("biweekly", "2026-12-15", [2, 4])).toBe("Every other week on Tue, Thu");
+  });
+  it("one day or none keeps the old label", () => {
+    expect(repeatLabel("weekly", "2026-12-14", [1])).toBe("Every Monday");
+    expect(seriesDays("2026-12-16", [])).toEqual([3]);
+    expect(isoDay("2026-12-20")).toBe(7);
+  });
+});

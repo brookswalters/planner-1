@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-repeat-days",
+    date: "2026-12-17",
+    title: "Repeating meetings on several days",
+    items: [
+      "A meeting can repeat on a few weekdays, like Mon, Wed and Fri, every week or every other week. Pick the days under Repeats.",
+      "The Calendar page has a new “Add or fix meetings” section: screenshot import and your repeating meetings, without going to Settings.",
+    ],
+    href: "/calendar",
+  },
+  {
     id: "2026-12-17-meeting-tags",
     date: "2026-12-17",
     title: "Tag meetings with Work and a project",

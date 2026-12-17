@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
-import { FREQS, repeatLabel, type EventSeries, type Freq } from "@/lib/event-series";
+import { FREQS, isoDay, repeatLabel, seriesDays, type EventSeries, type Freq } from "@/lib/event-series";
+import { DayPicker } from "./DayPicker";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 const hm = (t: string | null | undefined) => (t ?? "").slice(0, 5);
@@ -22,6 +23,10 @@ export function EventSheet({ event, day, onClose, onSaved }: { event?: EventSeri
   const [end, setEnd] = useState(hm(event?.end_time) || "");
   const [freq, setFreq] = useState<Freq>(event?.freq ?? "once");
   const [until, setUntil] = useState(event?.until ?? "");
+  // null until you pick: then it's just the chosen day's weekday, and follows the date
+  const [picked, setDays] = useState<number[] | null>(event?.days?.length ? event.days : null);
+  const days = picked ?? seriesDays(date, null);
+  const weekly = freq === "weekly" || freq === "biweekly";
   const [cal, setCal] = useState<"personal" | "work">(event?.calendar ?? "personal");
   const [location, setLocation] = useState(event?.location ?? "");
   const [err, setErr] = useState<string | null>(null);
@@ -40,6 +45,8 @@ export function EventSheet({ event, day, onClose, onSaved }: { event?: EventSeri
       start_time: allDay ? null : start,
       end_time: e,
       freq,
+      // one day that's just the first meeting's weekday needs no list
+      days: weekly && !(days.length === 1 && days[0] === isoDay(date)) ? days : [],
       until: freq !== "once" && until ? until : null,
       calendar: cal,
       location: location.trim() || null,
@@ -98,12 +105,13 @@ export function EventSheet({ event, day, onClose, onSaved }: { event?: EventSeri
           <select className="input w-full" value={freq} onChange={(e) => setFreq(e.target.value as Freq)} aria-label="Repeats">
             {FREQS.map((f) => (
               <option key={f} value={f}>
-                {repeatLabel(f, date)}
+                {repeatLabel(f, date, f === freq && weekly ? days : null)}
               </option>
             ))}
           </select>
           {freq !== "once" && <input type="date" className="input w-full" min={date} value={until} onChange={(e) => setUntil(e.target.value)} aria-label="Last one (optional)" title="Last one (optional)" />}
         </div>
+        {weekly && <DayPicker days={days} onChange={setDays} />}
         <div className="grid gap-2 sm:grid-cols-2">
           <input className="input w-full" value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} placeholder="Where (optional)" aria-label="Where" />
           <select className="input w-full" value={cal} onChange={(e) => setCal(e.target.value as "personal" | "work")} aria-label="Calendar">

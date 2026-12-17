@@ -5,6 +5,8 @@ import { useData } from "@/components/DataProvider";
 import { TaskSheet } from "@/components/today/TaskSheet";
 import { EventSheet } from "@/components/calendar/EventSheet";
 import { MeetingSheet } from "@/components/calendar/MeetingSheet";
+import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
+import { RepeatingMeetings } from "@/components/settings/RepeatingMeetings";
 import { EventInfoSheet } from "@/components/calendar/EventInfoSheet";
 import { WeekView, loadBadge } from "@/components/calendar/WeekView";
 import { seriesOfEvent } from "@/lib/event-series";
@@ -491,6 +493,17 @@ export function CalendarView() {
           </p>
         </section>
       </div>
+      <section className="card p-4" aria-label="Your meetings">
+        <h2 className="mb-2 font-semibold">Add or fix meetings</h2>
+        <div className="flex flex-wrap gap-2">
+          <ScreenshotImportButton className="btn-outline text-sm" label="📷 Outlook screenshot" />
+          <ScreenshotImportButton className="btn-outline text-sm" calendar="apple" label="📷 Apple Calendar screenshot" />
+          <Link href="/settings#calendars" className="btn-ghost text-sm">
+            Calendar links →
+          </Link>
+        </div>
+        <RepeatingMeetings />
+      </section>
       {info && <EventInfoSheet event={info} onClose={() => setInfo(null)} />}
       {newEvent && <EventSheet day={selected} onClose={() => setNewEvent(false)} onSaved={load} />}
       {meeting && (

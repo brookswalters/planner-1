@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { FREQS as ALL_FREQS, type EventSeries, type Freq, occursOn, repeatLabel } from "@/lib/event-series";
+import { DayPicker } from "@/components/calendar/DayPicker";
+import { FREQS as ALL_FREQS, type EventSeries, type Freq, occursOn, repeatLabel, seriesDays } from "@/lib/event-series";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate, todayCT } from "@/lib/time";
 
@@ -19,7 +20,7 @@ export function RepeatingMeetings() {
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from("event_series").select("id, calendar, title, start_time, end_time, all_day, freq, first_day, until, skips, moves").neq("freq", "once").order("start_time");
+    const { data, error } = await supabase.from("event_series").select("id, calendar, title, start_time, end_time, all_day, freq, first_day, until, skips, moves, days").neq("freq", "once").order("start_time");
     setList(error ? [] : ((data as EventSeries[]) ?? []));
   }, [supabase]);
   useEffect(() => {
@@ -49,7 +50,7 @@ export function RepeatingMeetings() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{s.title}</span>
                 <span className="block text-xs text-stone-500">
-                  {repeatLabel(s.freq, s.first_day)} · {s.all_day ? "All day" : `${clock(s.start_time)}–${clock(s.end_time)}`}
+                  {repeatLabel(s.freq, s.first_day, s.days)} · {s.all_day ? "All day" : `${clock(s.start_time)}–${clock(s.end_time)}`}
                   {s.until ? ` · until ${new Date(`${s.until}T12:00:00`).toLocaleDateString([], { month: "short", day: "numeric" })}` : ""}
                 </span>
               </span>
@@ -62,11 +63,17 @@ export function RepeatingMeetings() {
                   <select className="input w-full" value={s.freq} onChange={(e) => save(s.id, { freq: e.target.value as Freq })}>
                     {FREQS.map((f) => (
                       <option key={f} value={f}>
-                        {repeatLabel(f, s.first_day)}
+                        {repeatLabel(f, s.first_day, f === s.freq ? s.days : null)}
                       </option>
                     ))}
                   </select>
                 </label>
+                {(s.freq === "weekly" || s.freq === "biweekly") && (
+                  <div className="text-sm sm:col-span-2">
+                    <span className="mb-1 block text-stone-500">On</span>
+                    <DayPicker days={seriesDays(s.first_day, s.days)} onChange={(days) => save(s.id, { days })} />
+                  </div>
+                )}
                 <label className="text-sm">
                   <span className="mb-1 block text-stone-500">Last meeting (optional)</span>
                   <input type="date" className="input w-full" min={s.first_day} value={s.until ?? ""} onChange={(e) => save(s.id, { until: e.target.value || null })} />
