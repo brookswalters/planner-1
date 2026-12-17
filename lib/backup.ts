@@ -5,7 +5,7 @@ export const BACKUP_TABLES = [
   "profiles", "tasks", "day_plans", "week_plans", "weekly_reviews", "goals", "goal_checkins",
   "list_sections", "list_items", "captures",
   "habits", "habit_checks", "routines", "routine_steps", "routine_checks", "checkins", "focus_sessions",
-  "event_series", "meeting_tags", "trips", "trip_items", "packing_template",
+  "event_series", "meeting_tags", "meeting_notes", "one_on_one_topics", "trips", "trip_items", "packing_template",
   "people", "person_notes", "us_items", "us_dates", "memories", "journal", "media", "media_settings",
   "money_settings", "accounts", "money_recurring", "money_entries", "transactions", "budgets", "money_goals",
   "home_settings", "upkeep_items", "house_settings", "house_steps", "house_listings", "house_prices",

@@ -1,4 +1,5 @@
 "use client";
+import { OneOnOneTopics } from "./OneOnOneTopics";
 import { useMemo, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { addDays, prettyDate } from "@/lib/time";
@@ -37,7 +38,7 @@ export function Wins({ w, onLinks }: { w: WorkApi; onLinks: () => void }) {
   }, [shown]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="space-y-4">
         <AddWin w={w} />
         {picking && (
@@ -205,6 +206,7 @@ function OneOnOneCard({ w, onLinks }: { w: WorkApi; onLinks: () => void }) {
           Who&apos;s your 1:1 with?
         </button>
       )}
+      <OneOnOneTopics onSent={() => void w.reload()} />
     </section>
   );
 }

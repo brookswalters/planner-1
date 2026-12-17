@@ -5,6 +5,8 @@ import { AREA_META } from "@/lib/areas";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate } from "@/lib/time";
 import { AREAS, type Area } from "@/lib/types";
+import { openNotion, useNotionHub } from "@/components/work/notionHub";
+import { meetingKey } from "@/lib/meetings";
 import { saveMeetingTag, useMeetingTags } from "./useMeetingTags";
 
 /** Tag a meeting (every one with this name) Work and a project, and add a follow-up task to it. */
@@ -29,6 +31,23 @@ export function MeetingTags({ title, day }: { title: string; day: string }) {
     };
   }, []);
   const area = tag?.area ?? null;
+  const hub = useNotionHub();
+  const [notesUrl, setNotesUrl] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!hub?.meetings_ds) return;
+    let live = true;
+    supabaseBrowser()
+      .from("meeting_notes")
+      .select("url")
+      .eq("title_key", meetingKey(title))
+      .eq("day", day)
+      .maybeSingle()
+      .then(({ data }) => live && setNotesUrl((data?.url as string | undefined) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [hub?.meetings_ds, title, day]);
   const set = async (a: Area | null, project: string | null) => setErr(await saveMeetingTag(title, a, project));
   const addFollowUp = async () => {
     const t = follow.trim();
@@ -93,6 +112,28 @@ export function MeetingTags({ title, day }: { title: string; day: string }) {
           Add
         </button>
       </form>
+      {hub?.meetings_ds && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            className="btn-outline text-sm"
+            disabled={opening}
+            onClick={async () => {
+              setOpening(true);
+              const j = await openNotion({ action: "meeting-note", title, day, project_id: area === "work" ? tag?.project_id : null });
+              setOpening(false);
+              if (j.error) return setErr(j.error);
+              setNotesUrl(j.url ?? null);
+            }}
+          >
+            {opening ? "Opening…" : notesUrl ? "📝 Open meeting notes" : "📝 Start notes in Notion"}
+          </button>
+          {notesUrl && (
+            <a className="text-sm text-stone-500 underline" href={notesUrl} target="_blank" rel="noreferrer">
+              Notes link ↗
+            </a>
+          )}
+        </div>
+      )}
       {note && <p className="text-sm text-green-700 dark:text-green-400">{note}</p>}
       {err && <p className="text-sm text-red-600">{err}</p>}
     </div>

@@ -10,17 +10,18 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, prettyDate } from "@/lib/time";
 import { AREAS, type Area } from "@/lib/types";
 
-type Kind = "task" | "event" | "grocery" | "someday";
+type Kind = "task" | "event" | "grocery" | "someday" | "topic";
 const KINDS: { id: Kind; label: string }[] = [
   { id: "task", label: "Task" },
   { id: "event", label: "Event" },
   { id: "grocery", label: "Grocery" },
   { id: "someday", label: "Someday" },
+  { id: "topic", label: "1 on 1" },
 ];
 // Screens with their own big add box, or where a floating button would sit on top of the work.
 const HIDE = ["/search", "/pencil"];
 
-/** The floating + (and the N key): add a task, event, grocery or Someday item from any screen. */
+/** The floating + (and the N key): add a task, event, grocery, Someday item or 1 on 1 topic from any screen. */
 export function QuickAdd() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -92,7 +93,11 @@ function QuickAddSheet({ kind, setKind, onClose }: { kind: Kind; setKind: (k: Ki
     setMsg(null);
     let error: { message: string } | null = null;
     let done = "";
-    if (kind === "grocery") {
+    if (kind === "topic") {
+      ({ error } = await supabase.from("one_on_one_topics").insert({ user_id: userId, text: clean.slice(0, 300) }));
+      done = "Saved for your next 1 on 1 (Work → Wins).";
+      window.dispatchEvent(new Event("lifehub:one-on-one"));
+    } else if (kind === "grocery") {
       const g = parseIngredientLine(clean);
       ({ error } = await supabase
         .from("grocery_items")
@@ -121,7 +126,7 @@ function QuickAddSheet({ kind, setKind, onClose }: { kind: Kind; setKind: (k: Ki
           save();
         }}
       >
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800" role="group" aria-label="What to add">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800" role="group" aria-label="What to add">
           {KINDS.map((k) => (
             <button
               type="button"
@@ -142,8 +147,8 @@ function QuickAddSheet({ kind, setKind, onClose }: { kind: Kind; setKind: (k: Ki
           className="input w-full"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          aria-label={kind === "grocery" ? "Grocery item" : kind === "someday" ? "Someday idea" : "Task"}
-          placeholder={kind === "grocery" ? "2 lb chicken thighs" : kind === "someday" ? "Learn to make pasta" : "Call the vet"}
+          aria-label={kind === "grocery" ? "Grocery item" : kind === "someday" ? "Someday idea" : kind === "topic" ? "1 on 1 topic" : "Task"}
+          placeholder={kind === "grocery" ? "2 lb chicken thighs" : kind === "someday" ? "Learn to make pasta" : kind === "topic" ? "Ask about the Q1 roadmap" : "Call the vet"}
           maxLength={200}
         />
         {kind !== "grocery" && (
@@ -174,6 +179,7 @@ function QuickAddSheet({ kind, setKind, onClose }: { kind: Kind; setKind: (k: Ki
           </div>
         )}
         {kind === "grocery" && <p className="text-xs text-stone-500">Goes on this week&rsquo;s list. Amounts like &ldquo;2 lb&rdquo; are split out for you.</p>}
+        {kind === "topic" && <p className="text-xs text-stone-500">Goes on your list for the next 1 on 1. It stays in the app until you start the 1 on 1 page.</p>}
         {kind === "someday" && <p className="text-xs text-stone-500">No day yet. It waits on the Someday list until you plan it.</p>}
         <button className="btn-primary w-full" disabled={busy || !text.trim()}>
           Add

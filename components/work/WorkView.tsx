@@ -152,7 +152,7 @@ function LinksSheet({ w, onClose }: { w: WorkApi; onClose: () => void }) {
         <Field label="Your 1:1 is with">
           <input className="input" value={manager} onChange={(e) => setManager(e.target.value)} placeholder="Your manager's name" />
         </Field>
-        <p className="text-sm text-stone-500">Notion pages open in Notion. The app never reads them.</p>
+        <p className="text-sm text-stone-500">Notion pages open in Notion. The app only reads titles and dates of meeting notes and docs linked to a project, to list them there.</p>
         <Field label="Work page (Notion)">
           <input
             className="input"

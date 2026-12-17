@@ -13,6 +13,19 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-notion-work-pages",
+    date: "2026-12-17",
+    title: "Meeting notes, 1 on 1s and project docs in Notion",
+    items: [
+      "Pick your Meeting Notes, 1 on 1 and Document Hub databases in Settings → Notion → Your work pages.",
+      "Tap a meeting → “Start notes in Notion” makes a notes page (dated, linked to the meeting's project) with Notes, Decisions and Action items. Tap again to open the same page.",
+      "Jot 1 on 1 topics on Work → Wins or with the + button. “Start 1 on 1 page in Notion” puts them on a new page with your wins since last time.",
+      "Each project in Work → Projects has an “In Notion” card: its Notion page plus the meeting notes and documents linked to it.",
+      "Also fixed: a long win no longer makes the Work page wider than a phone screen.",
+    ],
+    href: "/work",
+  },
+  {
     id: "2026-12-17-repeat-days",
     date: "2026-12-17",
     title: "Repeating meetings on several days",

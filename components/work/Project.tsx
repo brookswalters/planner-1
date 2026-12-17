@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { useNotionHub } from "./notionHub";
 import { useMeetingTags } from "@/components/calendar/useMeetingTags";
 import { meetingKey } from "@/lib/meetings";
 import { addDays, ctDateOf, ctToISO, formatTimeOf, prettyDate } from "@/lib/time";
@@ -64,6 +65,7 @@ export function ProjectNotebook({ w }: { w: WorkApi }) {
       </div>
       <ProjectTasks key={project.id} projectId={project.id} />
       <ProjectMeetings key={"m" + project.id} projectId={project.id} />
+      <ProjectInNotion key={"n" + project.id} projectId={project.id} />
       <div className="grid gap-4 md:grid-cols-2">
         {BA_SECTIONS.map((s) => (
           <Section key={s.kind} w={w} project={project} kind={s.kind} />
@@ -119,6 +121,69 @@ function ProjectMeetings({ projectId }: { projectId: string }) {
           <div className="mt-2 text-xs font-medium uppercase tracking-wide text-stone-500">Recent</div>
           <ul>{past.map(row)}</ul>
         </>
+      )}
+    </section>
+  );
+}
+
+type NotionLink = { title: string; url: string; date: string | null };
+type InNotion = { page: string | null; meetings: NotionLink[] | null; docs: NotionLink[] | null };
+
+/** The project's page in Notion plus the meeting notes and documents linked to it there (read when you open it). */
+function ProjectInNotion({ projectId }: { projectId: string }) {
+  const hub = useNotionHub();
+  const { today } = useData();
+  const [got, setGot] = useState<{ data?: InNotion; error?: string } | null>(null);
+  const on = !!hub;
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    fetch(`/api/notion/work?project_id=${encodeURIComponent(projectId)}`)
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (live) setGot(r.ok ? { data: j as InNotion } : { error: (j as { error?: string }).error ?? "Couldn't reach Notion." });
+      })
+      .catch(() => live && setGot({ error: "Couldn't reach Notion." }));
+    return () => {
+      live = false;
+    };
+  }, [on, projectId]);
+  if (!hub) return null;
+  const list = (label: string, items: NotionLink[] | null | undefined, none: string) =>
+    items === null || items === undefined ? null : (
+      <div className="mt-2">
+        <div className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</div>
+        {!items.length && <p className="text-sm text-stone-500">{none}</p>}
+        <ul>
+          {items.map((l) => (
+            <li key={l.url} className="flex min-h-10 items-center gap-2 text-sm">
+              {l.date && <span className="tnum w-24 shrink-0 text-stone-500">{prettyDate(l.date, today)}</span>}
+              <a className="truncate underline-offset-2 hover:underline" href={l.url} target="_blank" rel="noreferrer">
+                {l.title} ↗
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  const d = got?.data;
+  return (
+    <section className="card p-4" aria-label="Project in Notion">
+      <div className="flex flex-wrap items-center gap-2">
+        <H2>In Notion</H2>
+        {d?.page && (
+          <a className="btn-outline ml-auto text-sm" href={d.page} target="_blank" rel="noreferrer">
+            Open in Notion ↗
+          </a>
+        )}
+      </div>
+      {!got && <p className="mt-1 text-sm text-stone-500">Loading…</p>}
+      {got?.error && <p className="mt-1 text-sm text-red-700">{got.error}</p>}
+      {d && !d.page && <p className="mt-1 text-sm text-stone-500">This project isn&apos;t in Notion yet. It gets a page the next time a task in it syncs.</p>}
+      {d?.page && list("Meeting notes", d.meetings, hub.meetings_ds ? "No meeting notes linked to this project yet." : "")}
+      {d?.page && list("Documents", d.docs, hub.docs_ds ? "No documents linked to this project yet." : "")}
+      {d?.page && !hub.meetings_ds && !hub.docs_ds && (
+        <p className="mt-1 text-sm text-stone-500">Pick your Meeting Notes and Document Hub databases in Settings → Notion to list them here.</p>
       )}
     </section>
   );

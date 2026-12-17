@@ -13,6 +13,12 @@ type Settings = {
   last_error_at: string | null;
   pushed: number;
   pulled: number;
+  meetings_ds?: string | null;
+  meetings_ds_name?: string | null;
+  oneonone_ds?: string | null;
+  oneonone_ds_name?: string | null;
+  docs_ds?: string | null;
+  docs_ds_name?: string | null;
 };
 type Status = {
   configured: boolean;
@@ -112,6 +118,7 @@ export function NotionCard() {
               {s.last_error}
             </p>
           )}
+          <WorkPages settings={s} onSaved={() => load()} />
           <div className="flex flex-wrap gap-2">
             <button className="btn-outline" disabled={!!busy} onClick={() => act("sync", "sync")}>
               {busy === "sync" ? "Syncing…" : "Sync now"}
@@ -175,5 +182,102 @@ export function NotionCard() {
       )}
       {msg && <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">{msg}</p>}
     </section>
+  );
+}
+
+const HUB = [
+  { key: "meetings_ds", label: "Meeting notes", guess: /meeting/i, use: "“Start notes in Notion” on a work meeting makes a page here." },
+  { key: "oneonone_ds", label: "1 on 1s", guess: /1.?on.?1|one.?on.?one/i, use: "“Start 1 on 1 page” makes a page here with your topics and wins." },
+  { key: "docs_ds", label: "Documents", guess: /doc/i, use: "Documents linked to a project show on that project in Work." },
+] as const;
+type HubKey = (typeof HUB)[number]["key"];
+
+/** Pick the Notion databases for meeting notes, 1 on 1s and documents (only pages the app makes or links to). */
+function WorkPages({ settings, onSaved }: { settings: Settings; onSaved: () => void }) {
+  const [sources, setSources] = useState<Source[] | null>(null);
+  const [pick, setPick] = useState<Record<HubKey, string>>({ meetings_ds: "", oneonone_ds: "", docs_ds: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const names = HUB.filter((h) => settings[h.key]).map((h) => `${h.label}: ${settings[`${h.key}_name` as const] ?? "connected"}`);
+
+  const open = async () => {
+    setBusy(true);
+    setMsg(null);
+    const r = await fetch("/api/notion?sources=1");
+    const j = (await r.json().catch(() => ({}))) as Status;
+    setBusy(false);
+    const list = (j.sources ?? []).filter((x) => x.id !== settings.data_source_id);
+    if (!list.length) {
+      setMsg(j.error ?? "Notion didn't share any other databases. In Notion, open the database → ⋯ → Connections → add Life Hub, then try again.");
+      return;
+    }
+    setSources(list);
+    const next = { meetings_ds: "", oneonone_ds: "", docs_ds: "" } as Record<HubKey, string>;
+    for (const h of HUB) next[h.key] = settings[h.key] ?? list.find((x) => h.guess.test(x.name))?.id ?? "";
+    setPick(next);
+  };
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    const r = await fetch("/api/notion/work", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "hub", ...pick }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return setMsg(j.error ?? "Something went wrong.");
+    setSources(null);
+    setMsg("Saved.");
+    onSaved();
+  };
+
+  return (
+    <div className="rounded-lg border border-stone-200 p-3 dark:border-stone-700" aria-label="Your work pages">
+      <div className="text-sm font-medium">Your work pages</div>
+      {!sources ? (
+        <>
+          <p className="text-sm text-stone-600 dark:text-stone-400">
+            {names.length
+              ? names.join(" · ")
+              : "Connect your Meeting Notes, 1 on 1 and Document Hub databases to start notes from a meeting, send 1 on 1 topics to a new page, and see each project's notes and docs."}
+          </p>
+          <button className="btn-outline mt-2 text-sm" disabled={busy} onClick={open}>
+            {busy ? "Looking…" : names.length ? "Change" : "Pick databases"}
+          </button>
+        </>
+      ) : (
+        <div className="mt-1 space-y-2">
+          {HUB.map((h) => (
+            <label key={h.key} className="block text-sm">
+              <span className="font-medium">{h.label}</span>
+              <select
+                className="input mt-1 w-full"
+                aria-label={`${h.label} database`}
+                value={pick[h.key]}
+                onChange={(e) => setPick((p) => ({ ...p, [h.key]: e.target.value }))}
+              >
+                <option value="">Not used</option>
+                {sources.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-stone-500">{h.use}</span>
+            </label>
+          ))}
+          <div className="flex gap-2">
+            <button className="btn-primary text-sm" disabled={busy} onClick={save}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+            <button className="btn-ghost text-sm" disabled={busy} onClick={() => setSources(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {msg && <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">{msg}</p>}
+    </div>
   );
 }
