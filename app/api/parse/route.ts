@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parseBrainDump, ParseError } from "@/lib/claude";
 import { parseContext } from "@/lib/parse-context";
+import { takeGroceries } from "@/lib/grocery-dump";
 import { areaLearner, quickParse } from "@/lib/quick-parse";
 import { todayCT } from "@/lib/time";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -18,6 +19,22 @@ export async function POST(req: Request) {
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Type something first." }, { status: 400 });
 
+  // Grocery lines ("Grocery list:", "add eggs to groceries") go to the grocery list; the rest are tasks.
+  const { groceries, rest } = takeGroceries(body.data.text);
+  let groceryTask = false;
+  if (groceries.length) {
+    // Offer a "Get groceries" task unless one is already open.
+    const { count } = await supabase
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["todo", "doing"])
+      .ilike("title", "%grocer%");
+    groceryTask = !count;
+    if (!rest) return NextResponse.json({ tasks: [], memories: [], quick: true, groceries, groceryTask });
+  }
+  const text = rest;
+  const extra = groceries.length ? { groceries, groceryTask } : {};
+
   // A plain list is split up here, without Claude (saves API use). "Ask Claude instead" sends claude: true.
   if (!body.data.claude) {
     // Your recent tasks teach it which area words like a project name belong to (stays on the server).
@@ -26,13 +43,13 @@ export async function POST(req: Request) {
       supabase.from("ba_projects").select("name").eq("active", true),
     ]);
     const learned = areaLearner((past ?? []) as Parameters<typeof areaLearner>[0]);
-    const quick = quickParse(body.data.text, todayCT(), learned, (projects ?? []).map((p) => p.name as string));
-    if (quick) return NextResponse.json({ tasks: quick, memories: [], quick: true });
+    const quick = quickParse(text, todayCT(), learned, (projects ?? []).map((p) => p.name as string));
+    if (quick) return NextResponse.json({ tasks: quick, memories: [], quick: true, ...extra });
   }
 
   try {
-    const { tasks, memories } = await parseBrainDump({ ...(await parseContext(supabase)), text: body.data.text });
-    return NextResponse.json({ tasks, memories });
+    const { tasks, memories } = await parseBrainDump({ ...(await parseContext(supabase)), text });
+    return NextResponse.json({ tasks, memories, ...extra });
   } catch (err) {
     if (err instanceof ParseError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("parse failed", err);

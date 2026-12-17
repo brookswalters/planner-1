@@ -23,6 +23,7 @@ export function BrainDump() {
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftTask[] | null>(null);
   const [memories, setMemories] = useState<MemoryDraft[]>([]);
+  const [groceries, setGroceries] = useState<{ items: string[]; task: boolean }>({ items: [], task: false });
   const [quick, setQuick] = useState(false);
   const [round, setRound] = useState(0); // a fresh tray for each Organize
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -69,10 +70,12 @@ export function BrainDump() {
       if (!res.ok) throw new Error(json.error ?? `Parse failed (${res.status})`);
       const tasks = (json.tasks ?? []) as DraftTask[];
       const mems = (json.memories ?? []) as MemoryDraft[];
-      if (!tasks.length && !mems.length) setError("Didn't find anything to do in that. Try again with a bit more detail?");
+      const groc = (json.groceries ?? []) as string[];
+      if (!tasks.length && !mems.length && !groc.length) setError("Didn't find anything to do in that. Try again with a bit more detail?");
       else {
         setDrafts(tasks);
         setMemories(mems);
+        setGroceries({ items: groc, task: !!json.groceryTask });
         setQuick(!!json.quick);
         setRound((r) => r + 1);
       }
@@ -157,6 +160,8 @@ export function BrainDump() {
           asking={busy}
           onAskClaude={() => void organize(true)}
           memories={memories}
+          groceries={groceries.items}
+          groceryTask={groceries.task}
           onCancel={() => {
             setDrafts(null);
             setMemories([]);

@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-grocery-dump",
+    date: "2026-12-17",
+    title: "Grocery lists in the brain dump",
+    items: [
+      "Write “Grocery list:” with items under it (or “Groceries: eggs, milk”, or “add eggs to groceries”) and tap Organize. The items go to this week's grocery list instead of becoming tasks.",
+      "The review tray suggests a “Get groceries” task for today with the items in its notes. Remove it with ✕ if you don't want it.",
+      "Tap ✕ on an item to leave it off. Items already on the list aren't added twice.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-notion-work-pages",
     date: "2026-12-17",
     title: "Meeting notes, 1 on 1s and project docs in Notion",

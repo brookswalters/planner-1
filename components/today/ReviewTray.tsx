@@ -5,6 +5,7 @@ import { DueChip } from "@/components/DueChip";
 import { TaskPicker, type PickTask } from "./TaskPicker";
 import { IconX } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
+import { mondayOf, normName, parseIngredientLine } from "@/lib/meals";
 import { KIND_META, MEMORY_KINDS, type MemoryDraft } from "@/lib/memories";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, formatTimeOf, fromTimeInput, prettyDate, toTimeInput } from "@/lib/time";
@@ -19,11 +20,17 @@ export function ReviewTray({
   quick,
   asking,
   onAskClaude,
+  groceries: initialGroceries = [],
+  groceryTask = false,
   onCancel,
   onSaved,
 }: {
   tasks: DraftTask[];
   memories: MemoryDraft[];
+  /** Lines from a grocery list in the dump: they go to this week's grocery list. */
+  groceries?: string[];
+  /** Also suggest a "Get groceries" task (no open one yet). */
+  groceryTask?: boolean;
   origin?: { source: string; pencil_page_id: string | null };
   /** Split up in the app (a plain list), not by Claude. */
   quick?: boolean;
@@ -33,7 +40,15 @@ export function ReviewTray({
   onSaved: (counts: { tasks: number; memories: number }) => void;
 }) {
   const { addTasks, today, userId } = useData();
-  const [drafts, setDrafts] = useState(tasks);
+  const [drafts, setDrafts] = useState<DraftTask[]>(() =>
+    groceryTask && initialGroceries.length
+      ? [
+          ...tasks,
+          { title: "Get groceries", area: "meals", priority: 2, duration_min: null, plan_date: today, start_at: null, due_at: null, notes: null, ref: GROCERY_REF },
+        ]
+      : tasks,
+  );
+  const [groceries, setGroceries] = useState(initialGroceries);
   const [memories, setMemories] = useState(initialMemories);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +68,29 @@ export function ReviewTray({
     };
   }, [hasWork]);
 
-  const total = drafts.length + memories.length;
+  const total = drafts.length + memories.length + groceries.length;
   const addAll = async () => {
     if (!total) return;
     setSaving(true);
-    let err = drafts.length ? await addTasks(drafts, origin) : null;
+    let err: string | null = null;
+    if (groceries.length) {
+      // this week's list, skipping what's already on it
+      const supabase = supabaseBrowser();
+      const week = mondayOf(today);
+      const { data: have } = await supabase.from("grocery_items").select("name").eq("week_of", week);
+      const onList = new Set((have ?? []).map((g) => normName(g.name as string)));
+      const rows = groceries
+        .map(parseIngredientLine)
+        .filter((g) => g.name && !onList.has(normName(g.name)))
+        .map((g) => ({ name: g.name.slice(0, 200), qty: g.qty || null, aisle: g.aisle, auto: false, week_of: week }));
+      if (rows.length) {
+        const { error } = await supabase.from("grocery_items").insert(rows);
+        if (error) err = `The groceries didn't save: ${error.message}`;
+      }
+    }
+    // the "Get groceries" task lists what's on the list from this dump
+    const list = drafts.map((d) => (d.ref === GROCERY_REF ? { ...d, notes: groceries.length ? `Grocery list: ${groceries.join(", ")}` : null } : d));
+    if (!err && list.length) err = await addTasks(list, origin);
     if (!err && memories.length) {
       const { error } = await supabaseBrowser()
         .from("memories")
@@ -86,6 +119,7 @@ export function ReviewTray({
           {[
             drafts.length ? `${drafts.length} task${drafts.length === 1 ? "" : "s"}` : "",
             memories.length ? `${memories.length} memor${memories.length === 1 ? "y" : "ies"}` : "",
+            groceries.length ? `${groceries.length} grocer${groceries.length === 1 ? "y" : "ies"}` : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -125,6 +159,26 @@ export function ReviewTray({
           />
         ))}
       </ul>
+      {groceries.length > 0 && (
+        <div className="mt-3 rounded-xl bg-white p-3 dark:bg-stone-900" aria-label="Grocery drafts">
+          <h4 className="text-sm font-semibold uppercase tracking-wide text-stone-500">🛒 To your grocery list</h4>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {groceries.map((g, i) => (
+              <li key={g} className="flex min-h-9 items-center gap-1 rounded-full bg-stone-100 pl-3 text-sm dark:bg-stone-800">
+                {g}
+                <button
+                  className="flex size-9 items-center justify-center rounded-full text-stone-500"
+                  aria-label={`Don't add ${g}`}
+                  onClick={() => setGroceries(groceries.filter((_, j) => j !== i))}
+                >
+                  <IconX width={14} height={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-stone-500">Goes on this week&rsquo;s list in Meals → Groceries. Ones already there are skipped.</p>
+        </div>
+      )}
       {memories.length > 0 && (
         <>
           <h4 className="mb-2 mt-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Memories</h4>
@@ -153,6 +207,8 @@ export function ReviewTray({
     </div>
   );
 }
+
+const GROCERY_REF = "groceries";
 
 const LENGTHS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 /** The usual lengths, plus whatever Claude guessed if it's something else. */
