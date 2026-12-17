@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-notion-projects-pull",
+    date: "2026-12-17",
+    title: "All your Notion projects come into Work",
+    items: [
+      "Every project in your Notion Projects database now shows up in Work, even ones with no tasks yet.",
+      "Renaming a project or marking it Done in Notion follows here. A name that already matches (“RTC” and “RTC Project”) keeps your spelling.",
+      "Done projects are tucked behind “+ N done” in Work → Projects, and aren't offered in the 📁 chip.",
+    ],
+    href: "/work",
+  },
+  {
     id: "2026-12-17-multi-links",
     date: "2026-12-17",
     title: "Easier steps, and waiting on more than one task",

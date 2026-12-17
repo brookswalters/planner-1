@@ -429,7 +429,7 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Wins: one line a day. Copy for 1:1 gathers everything since your last one.",
       "On-call log: what broke and how you fixed it, searchable.",
-      "Projects: requirements, decisions, questions and stakeholders, plus the project's open tasks. Work tasks land in a project from the brain dump (its name on a line above the bullets, or the 📁 chip), and projects sync with your Notion Projects database when it's connected.",
+      "Projects: requirements, decisions, questions and stakeholders, plus the project's open tasks. Work tasks land in a project from the brain dump (its name on a line above the bullets, or the 📁 chip), and projects sync with your Notion Projects database when it's connected: every project there shows up here (within 15 minutes), a rename or Done status in Notion follows, and a project you make here is added there. Done projects hide behind “+ N done”.",
       "Learning: small steps that land on Today on their day.",
     ],
   },

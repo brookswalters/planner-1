@@ -106,7 +106,9 @@ export async function describeDataSource(notion: Client, id: string) {
 }
 
 type ProjectsDb = { id: string; name: string; titleProp: string; hasStatus: boolean };
-type LocalProject = { id: string; name: string; notion_page_id: string | null };
+type LocalProject = { id: string; name: string; notion_page_id: string | null; active?: boolean };
+/** A Notion project with one of these statuses is finished: it goes to "past projects" in Work. */
+const FINISHED = /^(done|complete(d)?|finished|archived?|cancel(l)?ed|closed)$/i;
 
 /** Work projects <-> Notion Projects pages, matched by link first, then by name; made on either side when missing. */
 export class ProjectLinks {
@@ -122,7 +124,7 @@ export class ProjectLinks {
 
   async load() {
     if (!this.db) return this;
-    const { data } = await this.admin.from("ba_projects").select("id, name, notion_page_id").eq("user_id", this.userId);
+    const { data } = await this.admin.from("ba_projects").select("id, name, notion_page_id, active").eq("user_id", this.userId);
     for (const p of (data ?? []) as LocalProject[]) this.remember(p);
     return this;
   }
@@ -130,6 +132,68 @@ export class ProjectLinks {
     this.byId.set(p.id, p);
     if (p.notion_page_id) this.byPage.set(normId(p.notion_page_id), p);
     if (!this.byKey.has(projectKey(p.name))) this.byKey.set(projectKey(p.name), p);
+  }
+
+  /**
+   * Every project in the Notion Projects database comes over to Work: new ones are added (or matched by
+   * name), and a rename or a Done status in Notion follows. `since` limits it to recent edits.
+   * Returns how many projects changed here.
+   */
+  async pullAll(since: string | null): Promise<number> {
+    if (!this.db) return 0;
+    const pages: NotionPage[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 5; i++) {
+      const res = await this.notion.dataSources.query({
+        data_source_id: this.db.id,
+        ...(since ? { filter: { timestamp: "last_edited_time", last_edited_time: { on_or_after: since } } as never } : {}),
+        start_cursor: cursor,
+        page_size: 100,
+      });
+      for (const r of res.results) if (isFullPage(r as never) && !pageTrashed(r as unknown as NotionPage)) pages.push(r as unknown as NotionPage);
+      if (!res.has_more || !res.next_cursor) break;
+      cursor = res.next_cursor;
+    }
+    let changed = 0;
+    for (const page of pages) {
+      const name = this.pageTitle(page).slice(0, 120).trim();
+      if (!name || name === "Untitled") continue;
+      const id = normId(page.id);
+      const status = this.db.hasStatus ? ((page.properties.Status?.status as { name?: string } | null)?.name ?? "") : "";
+      const active = !FINISHED.test(status.trim());
+      let p = this.byPage.get(id);
+      if (!p) {
+        const same = this.byKey.get(projectKey(name));
+        if (same && !same.notion_page_id) {
+          await this.link(same, id);
+          p = same.notion_page_id === id ? same : undefined;
+        }
+      }
+      if (!p) {
+        const { data, error } = await this.admin
+          .from("ba_projects")
+          .insert({ user_id: this.userId, name, notion_page_id: id, active })
+          .select("id, name, notion_page_id, active")
+          .single();
+        if (error) {
+          if (error.code === "23505") continue; // linked to another project already
+          throw new Error(error.message);
+        }
+        this.remember(data as LocalProject);
+        changed++;
+        continue;
+      }
+      const patch: Partial<LocalProject> = {};
+      // renamed in Notion ("RTC" and "RTC Project" are the same name, so yours stays)
+      if (projectKey(p.name) !== projectKey(name)) patch.name = name;
+      if (p.active !== active) patch.active = active;
+      if (!Object.keys(patch).length) continue;
+      const { error } = await this.admin.from("ba_projects").update(patch).eq("id", p.id);
+      if (error) throw new Error(error.message);
+      Object.assign(p, patch);
+      changed++;
+    }
+    return changed;
   }
 
   /** The linked Notion page of a project (no Notion calls). */
@@ -532,7 +596,10 @@ export async function syncNotion(admin: Admin, opts: { userId?: string; forcePul
       const links = await new ProjectLinks(admin, notion, s.user_id, ds.projects).load();
       if (pullDue) {
         const startedAt = new Date().toISOString();
-        r.pulled = await pullUser(admin, notion, s, fullDue, ds.optional, links);
+        // Projects first, so tasks that point at a new one find it.
+        const since = !fullDue && s.last_pull_at ? new Date(new Date(s.last_pull_at).getTime() - 5 * 60_000).toISOString() : null;
+        r.pulled += await links.pullAll(since);
+        r.pulled += await pullUser(admin, notion, s, fullDue, ds.optional, links);
         stamp.last_pull_at = startedAt;
         if (fullDue) stamp.last_full_pull_at = startedAt;
       }

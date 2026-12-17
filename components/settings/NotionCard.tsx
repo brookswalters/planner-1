@@ -101,7 +101,7 @@ export function NotionCard() {
             </p>
           ) : status.projects ? (
             <p className="text-sm text-stone-600 dark:text-stone-400">
-              Projects sync with <strong>{status.projects}</strong>: a Work project that isn&apos;t in Notion yet is added there.
+              Projects sync with <strong>{status.projects}</strong>: every project there shows up in Work (ones marked Done there show as done), and a Work project that isn&apos;t in Notion yet is added there.
             </p>
           ) : null}
           <p className="text-sm text-stone-500">

@@ -22,6 +22,7 @@ const STATUS_STYLE: Record<string, string> = {
 export function ProjectNotebook({ w }: { w: WorkApi }) {
   const [pid, setPid] = useState<string | null>(null);
   const [editProject, setEditProject] = useState<Partial<BaProject> | null>(null);
+  const [showDone, setShowDone] = useState(false);
   const active = w.projects.filter((p) => p.active);
   const project = w.projects.find((p) => p.id === pid) ?? active[active.length - 1] ?? w.projects[w.projects.length - 1] ?? null;
 
@@ -31,12 +32,19 @@ export function ProjectNotebook({ w }: { w: WorkApi }) {
       <div className="flex flex-wrap items-center gap-2">
         {w.projects.length > 1 && (
           <div className="flex flex-wrap gap-1" role="group" aria-label="Project">
-            {w.projects.map((p) => (
-              <Chip key={p.id} on={p.id === project.id} onClick={() => setPid(p.id)}>
-                {p.name}
-                {!p.active && " (done)"}
-              </Chip>
-            ))}
+            {w.projects
+              .filter((p) => p.active || showDone || p.id === project.id)
+              .map((p) => (
+                <Chip key={p.id} on={p.id === project.id} onClick={() => setPid(p.id)}>
+                  {p.name}
+                  {!p.active && " (done)"}
+                </Chip>
+              ))}
+            {w.projects.some((p) => !p.active) && (
+              <button className="btn-ghost min-h-9 px-2 text-sm text-stone-500" onClick={() => setShowDone((v) => !v)}>
+                {showDone ? "Hide done" : `+ ${w.projects.filter((p) => !p.active && p.id !== project.id).length} done`}
+              </button>
+            )}
           </div>
         )}
         <h2 className="mr-auto text-xl font-semibold">{project.name}</h2>
