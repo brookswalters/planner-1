@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-meeting-tags",
+    date: "2026-12-17",
+    title: "Tag meetings with Work and a project",
+    items: [
+      "Tap any meeting on Today or the Calendar to tag it Work (or another area) and pick a project. Every meeting with that name gets the tag.",
+      "Tagged meetings show a colored dot, and the project lists them in Work → Projects.",
+      "Add a follow-up task right from the meeting. It lands on today in that project, and Work ones go to Notion like your other Work tasks.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-notion-projects-pull",
     date: "2026-12-17",
     title: "All your Notion projects come into Work",

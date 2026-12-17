@@ -1,5 +1,7 @@
 "use client";
 import { MeetingSheet } from "@/components/calendar/MeetingSheet";
+import { EventInfoSheet } from "@/components/calendar/EventInfoSheet";
+import { useMeetingTags } from "@/components/calendar/useMeetingTags";
 import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
@@ -7,7 +9,7 @@ import { useData } from "@/components/DataProvider";
 import { AREA_META } from "@/lib/areas";
 import { seriesOfEvent } from "@/lib/event-series";
 import { ctDateOf, ctMinutesOf, ctToISO, formatClock, todayCT } from "@/lib/time";
-import type { Task } from "@/lib/types";
+import type { CalEvent, Task } from "@/lib/types";
 
 export const DAY_START = 6 * 60;
 export const DAY_END = 22 * 60;
@@ -79,6 +81,14 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
   const [drag, setDrag] = useState<{ id: string; startY: number; orig: number; minutes: number; moved: boolean } | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
   const [meeting, setMeeting] = useState<{ seriesId: string; day: string } | null>(null);
+  const [info, setInfo] = useState<CalEvent | null>(null);
+  const { tagOf } = useMeetingTags();
+  // A repeating meeting opens its own sheet; one from a calendar feed opens the tag sheet.
+  const openEvent = (e: CalEvent) => {
+    const ser = seriesOfEvent(e.id);
+    if (ser) setMeeting(ser);
+    else setInfo(e);
+  };
   const gridRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Compact (default): a window of a few hours that opens at "now". Whole day: every hour at once.
@@ -141,15 +151,12 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
       {allDay.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1 pl-12">
           {allDay.map((e) => {
-            const ser = seriesOfEvent(e.id);
-            return ser ? (
-              <button key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300" onClick={() => setMeeting(ser)}>
+            const tag = tagOf(e.title);
+            return (
+              <button key={e.id} className="flex items-center gap-1 rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300" onClick={() => openEvent(e)}>
+                {tag && <span className={`h-2 w-2 rounded-full ${AREA_META[tag.area].dot}`} aria-hidden />}
                 {e.title}
               </button>
-            ) : (
-              <span key={e.id} className="rounded-md bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-                {e.title}
-              </span>
             );
           })}
         </div>
@@ -193,24 +200,31 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
                 width: `calc(${100 / pos.lanes}% - 4px)`,
               };
               if (it.kind === "event") {
-                const ser = seriesOfEvent(it.id);
+                const ev = events.find((e) => e.id === it.id);
+                const tag = tagOf(it.title);
+                const open = () => ev && openEvent(ev);
                 return (
                   <div
                     key={"e" + it.id}
                     style={style}
-                    role={ser ? "button" : undefined}
-                    tabIndex={ser ? 0 : undefined}
-                    aria-label={ser ? `${it.title}: open` : undefined}
-                    onClick={ser ? () => setMeeting(ser) : undefined}
-                    onKeyDown={ser ? (e) => (e.key === "Enter" || e.key === " ") && setMeeting(ser) : undefined}
-                    className={`absolute overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 ${ser ? "cursor-pointer hover:border-stone-400" : ""}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${it.title}: open`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      open();
+                    }}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open()}
+                    className={`absolute cursor-pointer overflow-hidden rounded-lg border border-stone-300 bg-stone-200 px-2 text-sm leading-tight hover:border-stone-400 ${short ? "flex items-center py-0" : "py-1"} text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300`}
                   >
-                    <div className="truncate font-medium">
-                      {it.title}
+                    <div className="flex items-center gap-1.5 truncate font-medium">
+                      {tag && <span className={`h-2 w-2 shrink-0 rounded-full ${AREA_META[tag.area].dot}`} aria-label={AREA_META[tag.area].label} />}
+                      <span className="truncate">{it.title}</span>
                     </div>
                     {!short && (
-                      <div className="tnum text-xs opacity-70">
+                      <div className="tnum truncate text-xs opacity-70">
                         {formatClock(it.start)}–{formatClock(it.end)}
+                        {tag ? ` · ${tag.project ?? AREA_META[tag.area].label}` : ""}
                       </div>
                     )}
                   </div>
@@ -288,6 +302,16 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
         )}
       </Sheet>
       {meeting && <MeetingSheet seriesId={meeting.seriesId} day={meeting.day} onClose={() => setMeeting(null)} />}
+      {info && (
+        <EventInfoSheet
+          event={{
+            title: info.title ?? "Busy",
+            day: today,
+            when: info.all_day ? "all day" : info.start_at ? `${formatClock(ctMinutesOf(info.start_at))}${info.end_at ? `–${formatClock(ctMinutesOf(info.end_at))}` : ""}` : null,
+          }}
+          onClose={() => setInfo(null)}
+        />
+      )}
     </section>
   );
 }

@@ -219,7 +219,7 @@ export function WeekView({
                       >
                         {it.title}
                       </button>
-                    ) : it.eventId?.startsWith("ser|") ? (
+                    ) : it.kind === "event" && it.eventId ? (
                       <button className="w-full truncate rounded bg-stone-200 px-1 py-1 text-left text-xs text-stone-800 dark:bg-stone-700 dark:text-stone-100" onClick={() => onOpenEvent(it)} title={it.title}>
                         {it.title}
                       </button>
@@ -298,7 +298,7 @@ export function WeekView({
                             {inner}
                           </button>
                         );
-                      return it.eventId?.startsWith("ser|") ? (
+                      return it.kind === "event" && it.eventId ? (
                         <button key={it.key} style={style} className={`${cls} hover:border-stone-400`} aria-label={label} onClick={() => onOpenEvent(it)}>
                           {inner}
                         </button>

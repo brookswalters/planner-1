@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { prettyDate } from "@/lib/time";
-import type { Task } from "@/lib/types";
+import { useMeetingTags } from "@/components/calendar/useMeetingTags";
+import { meetingKey } from "@/lib/meetings";
+import { addDays, ctDateOf, ctToISO, formatTimeOf, prettyDate } from "@/lib/time";
+import type { CalEvent, Task } from "@/lib/types";
 import { BA_SECTIONS, type BaItem, type BaKind, type BaProject } from "@/lib/work";
 import type { WorkApi } from "./useWork";
 import { Chip, Field, Group, H2 } from "./WorkView";
@@ -61,6 +63,7 @@ export function ProjectNotebook({ w }: { w: WorkApi }) {
         </button>
       </div>
       <ProjectTasks key={project.id} projectId={project.id} />
+      <ProjectMeetings key={"m" + project.id} projectId={project.id} />
       <div className="grid gap-4 md:grid-cols-2">
         {BA_SECTIONS.map((s) => (
           <Section key={s.kind} w={w} project={project} kind={s.kind} />
@@ -68,6 +71,56 @@ export function ProjectNotebook({ w }: { w: WorkApi }) {
       </div>
       {editProject && <ProjectSheet w={w} project={editProject} onClose={() => setEditProject(null)} onSaved={() => setPid(null)} />}
     </div>
+  );
+}
+
+/** Meetings tagged with this project (tap a meeting on Today or the calendar to tag it): coming up, then recent. */
+function ProjectMeetings({ projectId }: { projectId: string }) {
+  const { today } = useData();
+  const { tags } = useMeetingTags();
+  const [events, setEvents] = useState<CalEvent[] | null>(null);
+  const keys = [...tags].filter(([, t]) => t.project_id === projectId).map(([k]) => k);
+  const want = keys.join("\n");
+  useEffect(() => {
+    if (!want) return;
+    let live = true;
+    supabaseBrowser()
+      .from("events_cache")
+      .select("id, calendar, title, start_at, end_at, all_day")
+      .gte("start_at", ctToISO(addDays(today, -30), 0))
+      .lt("start_at", ctToISO(addDays(today, 30), 0))
+      .order("start_at")
+      .limit(1000)
+      .then(({ data }) => live && setEvents((data ?? []) as CalEvent[]));
+    return () => {
+      live = false;
+    };
+  }, [want, today]);
+  if (!keys.length) return null;
+  const mine = (events ?? []).filter((e) => keys.includes(meetingKey(e.title)) && e.start_at);
+  const coming = mine.filter((e) => ctDateOf(e.start_at!) >= today).slice(0, 8);
+  const past = mine.filter((e) => ctDateOf(e.start_at!) < today).reverse().slice(0, 5);
+  const row = (e: CalEvent) => (
+    <li key={e.id} className="flex min-h-10 items-center gap-2 text-sm">
+      <span className="tnum w-28 shrink-0 text-stone-500">
+        {prettyDate(ctDateOf(e.start_at!), today)}
+        {e.all_day ? "" : ` ${formatTimeOf(e.start_at!)}`}
+      </span>
+      <span className="truncate">{e.title}</span>
+    </li>
+  );
+  return (
+    <section className="card p-4" aria-label="Project meetings">
+      <H2>Meetings</H2>
+      {!coming.length && !past.length && <p className="mt-1 text-sm text-stone-500">None on your calendar in the last or next 30 days.</p>}
+      {coming.length > 0 && <ul className="mt-1">{coming.map(row)}</ul>}
+      {past.length > 0 && (
+        <>
+          <div className="mt-2 text-xs font-medium uppercase tracking-wide text-stone-500">Recent</div>
+          <ul>{past.map(row)}</ul>
+        </>
+      )}
+    </section>
   );
 }
 

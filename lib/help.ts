@@ -184,6 +184,7 @@ export const HELP: HelpTopic[] = [
       "Outlook: + Work (Outlook) and paste the published ICS link.",
       "Can't share a link? Use 📷 Apple Calendar screenshot or 📷 Outlook screenshot: take a screenshot in Day or list view, check the events Claude reads, then Save. Upload the same day again to replace it.",
       "Recurring meeting? When you check the events, set ↻ Repeats (every weekday, a weekday, every other week, or monthly) and it fills in the next 8 weeks and keeps going. Claude suggests it when the screenshot shows the repeat icon or a title like [Daily]. Change how often, set a last meeting, or remove it under Repeating meetings in Calendars.",
+      "Tag a meeting: tap it on Today or the Calendar and pick an area (Work, Personal, ...) and, for Work, a project. Every meeting with that name gets the tag and a colored dot, and the project lists it in Work → Projects. Type a follow-up there and it becomes a task for today (in that project); Work ones go to Notion with your other Work tasks.",
       "Holiday or cancelled? Tap a meeting on the Today timeline to skip that one or give it a different time just that day. You can also skip a coming day (and undo it) under Repeating meetings.",
     ],
     tips: ["A Public Calendar link lets anyone who has it see that calendar, so only paste it here."],
@@ -429,7 +430,7 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Wins: one line a day. Copy for 1:1 gathers everything since your last one.",
       "On-call log: what broke and how you fixed it, searchable.",
-      "Projects: requirements, decisions, questions and stakeholders, plus the project's open tasks. Work tasks land in a project from the brain dump (its name on a line above the bullets, or the 📁 chip), and projects sync with your Notion Projects database when it's connected: every project there shows up here (within 15 minutes), a rename or Done status in Notion follows, and a project you make here is added there. Done projects hide behind “+ N done”.",
+      "Projects: requirements, decisions, questions and stakeholders, plus the project's open tasks. Work tasks land in a project from the brain dump (its name on a line above the bullets, or the 📁 chip), and projects sync with your Notion Projects database when it's connected: every project there shows up here (within 15 minutes), a rename or Done status in Notion follows, and a project you make here is added there. Done projects hide behind “+ N done”. Meetings tagged with the project show under it too (coming up and recent).",
       "Learning: small steps that land on Today on their day.",
     ],
   },

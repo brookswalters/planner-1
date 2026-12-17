@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
 import { EventSheet } from "./EventSheet";
+import { MeetingTags } from "./MeetingTags";
 import { type EventSeries, repeatLabel } from "@/lib/event-series";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate } from "@/lib/time";
@@ -101,6 +102,7 @@ export function MeetingSheet({ seriesId, day, onClose }: { seriesId: string; day
           )}
             </>
           )}
+          <MeetingTags title={s.title ?? ""} day={day} />
           {err && <p className="text-sm text-red-600">{err}</p>}
           <button className="btn-ghost w-full text-sm" onClick={() => setEditing(true)}>
             {s.freq === "once" ? "Edit or delete" : "Edit every one"}

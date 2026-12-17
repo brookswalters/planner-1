@@ -5,6 +5,7 @@ import { useData } from "@/components/DataProvider";
 import { TaskSheet } from "@/components/today/TaskSheet";
 import { EventSheet } from "@/components/calendar/EventSheet";
 import { MeetingSheet } from "@/components/calendar/MeetingSheet";
+import { EventInfoSheet } from "@/components/calendar/EventInfoSheet";
 import { WeekView, loadBadge } from "@/components/calendar/WeekView";
 import { seriesOfEvent } from "@/lib/event-series";
 import { AREA_META } from "@/lib/areas";
@@ -68,6 +69,7 @@ export function CalendarView() {
   const [moving, setMoving] = useState<{ taskId: string; title: string } | null>(null);
   const [newEvent, setNewEvent] = useState(false);
   const [meeting, setMeeting] = useState<{ seriesId: string; day: string } | null>(null);
+  const [info, setInfo] = useState<{ title: string; day: string; when: string | null } | null>(null);
 
   const grid = useMemo(() => monthGrid(month), [month]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekOf(selected), i)), [selected]);
@@ -204,6 +206,7 @@ export function CalendarView() {
   const openEvent = (it: CalItem) => {
     const ser = it.eventId ? seriesOfEvent(it.eventId) : null;
     if (ser) setMeeting(ser);
+    else if (it.eventId) setInfo({ title: it.title, day: it.day, when: it.min != null ? `${formatClock(it.min)}${it.dur ? `–${formatClock(it.min + it.dur)}` : ""}` : "all day" });
   };
 
   // Quick add on the selected day.
@@ -435,7 +438,7 @@ export function CalendarView() {
                     >
                       {it.title}
                     </button>
-                  ) : it.eventId && seriesOfEvent(it.eventId) ? (
+                  ) : it.kind === "event" && it.eventId ? (
                     <button className="min-h-11 min-w-0 flex-1 basis-32 truncate text-left" onClick={() => openEvent(it)}>
                       {it.title}
                     </button>
@@ -488,6 +491,7 @@ export function CalendarView() {
           </p>
         </section>
       </div>
+      {info && <EventInfoSheet event={info} onClose={() => setInfo(null)} />}
       {newEvent && <EventSheet day={selected} onClose={() => setNewEvent(false)} onSaved={load} />}
       {meeting && (
         <MeetingSheet
