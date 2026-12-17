@@ -172,7 +172,7 @@ function PlanTab({ m, onOpenRecipe, onAddRecipe }: { m: MealsApi; onOpenRecipe: 
   return (
     <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
       {/* Recipe tray: drag onto a day (iPad and desktop). Tapping a slot works everywhere. */}
-      <aside className="card hidden h-fit space-y-2 p-3 lg:block" aria-label="Recipes to drag">
+      <aside className="card hidden h-fit space-y-2 p-3 lg:sticky lg:top-4 lg:block" aria-label="Recipes to drag">
         <H2>Drag onto a day</H2>
         <input
           className="input"
