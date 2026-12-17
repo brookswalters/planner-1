@@ -6,6 +6,9 @@ import { AREAS, type Task } from "@/lib/types";
 import { TaskRow } from "./TaskRow";
 import { useLinks, withSteps } from "./useLinks";
 
+/** "Call Sam", "Call Sam + 2 more", or nothing. */
+export const waitLabel = (titles: string[]) => (titles.length ? (titles.length > 1 ? `${titles[0]} + ${titles.length - 1} more` : titles[0]) : null);
+
 /** Today's tasks with no time block, grouped by area. */
 export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
   const { tasks, ready } = useData();
@@ -18,7 +21,7 @@ export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
   // then by priority, then the sooner deadline first
   const dueMs = (t: Task) => (t.due_at ? Date.parse(t.due_at) : Infinity);
   const order = (a: Task, b: Task) =>
-    Number(!!links.waitingOn(a)) - Number(!!links.waitingOn(b)) || (a.priority ?? 2) - (b.priority ?? 2) || (dueMs(a) === dueMs(b) ? 0 : dueMs(a) < dueMs(b) ? -1 : 1);
+    Number(links.waitingOn(a).length > 0) - Number(links.waitingOn(b).length > 0) || (a.priority ?? 2) - (b.priority ?? 2) || (dueMs(a) === dueMs(b) ? 0 : dueMs(a) < dueMs(b) ? -1 : 1);
 
   return (
     <section className="card p-4" aria-label="Unscheduled">
@@ -52,7 +55,7 @@ export function TaskList({ onOpen }: { onOpen: (t: Task) => void }) {
                     onOpen={onOpen}
                     depth={depth}
                     partOf={depth === 0 ? (links.get(t.parent_id)?.title ?? null) : null}
-                    waitingOn={links.waitingOn(t)?.title ?? null}
+                    waitingOn={waitLabel(links.waitingOn(t).map((x) => x.title))}
                     steps={links.steps(t.id)}
                   />
                 ))}

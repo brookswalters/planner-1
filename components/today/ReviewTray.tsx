@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { DueChip } from "@/components/DueChip";
+import { TaskPicker, type PickTask } from "./TaskPicker";
 import { IconX } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
 import { KIND_META, MEMORY_KINDS, type MemoryDraft } from "@/lib/memories";
@@ -253,6 +254,7 @@ function DraftRow({
         </label>
         <DueChip due={draft.due_at} today={today} name={draft.title} onChange={(due_at) => onChange({ due_at })} />
         {draft.area === "work" && <ProjectChip draft={draft} projects={projects} onChange={onChange} />}
+        {!step && <PartOfChip draft={draft} today={today} onChange={onChange} />}
         {after && (
           <button
             onClick={() => onChange({ after_ref: null })}
@@ -272,6 +274,55 @@ function DraftRow({
         )}
       </div>
     </li>
+  );
+}
+
+/** Attach a new task to one you already have, as a step of it. */
+function PartOfChip({ draft, today, onChange }: { draft: DraftTask; today: string; onChange: (p: Partial<DraftTask>) => void }) {
+  const [tasks, setTasks] = useState<PickTask[] | null>(null);
+  if (draft.parent_id)
+    return (
+      <button
+        onClick={() => onChange({ parent_id: null, parent_title: null })}
+        className="min-h-9 max-w-full truncate rounded-full bg-stone-200 px-3 text-sm dark:bg-stone-700"
+        aria-label={`Part of ${draft.parent_title ?? "another task"}. Tap to remove.`}
+      >
+        ↳ Part of: {draft.parent_title} ✕
+      </button>
+    );
+  if (tasks)
+    return (
+      <div className="w-full">
+        <TaskPicker
+          label={`Make ${draft.title || "this task"} a step of`}
+          tasks={tasks}
+          today={today}
+          multiple={false}
+          action="Pick"
+          onPick={([id]) => {
+            onChange({ parent_id: id, parent_title: tasks.find((t) => t.id === id)?.title ?? null });
+            setTasks(null);
+          }}
+          onCancel={() => setTasks(null)}
+        />
+      </div>
+    );
+  return (
+    <button
+      onClick={async () => {
+        const { data } = await supabaseBrowser()
+          .from("tasks")
+          .select("id, title, status, plan_date, parent_id")
+          .in("status", ["todo", "doing"])
+          .order("plan_date", { nullsFirst: false })
+          .limit(400);
+        setTasks((data ?? []) as PickTask[]);
+      }}
+      className="min-h-9 rounded-full bg-stone-100 px-3 text-sm text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+      aria-label={`Make ${draft.title || "this task"} part of a task you have`}
+    >
+      ↳ Part of…
+    </button>
   );
 }
 

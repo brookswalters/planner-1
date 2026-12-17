@@ -19,7 +19,8 @@ export type Task = {
   notion_page_id: string | null;
   project_id?: string | null; // a Work project (ba_projects)
   parent_id?: string | null; // a step of this task (Notion's Parent Task)
-  after_id?: string | null; // waits on this task (Life Hub only)
+  after_id?: string | null; // old single "waits on" link, copied into wait_ids
+  wait_ids?: string[]; // waits on these tasks until all are done (Life Hub only)
   pencil_page_id?: string | null; // handwritten on the Pencil page
   money_entry_id?: string | null;
   card_ref?: string | null; // "Ship ..." task for a Card Vault sale ("sale:<id>") or lot ("lot:<id>") // a "Pay ..." task for a Money forecast entry
@@ -85,6 +86,10 @@ export type DraftTask = {
   ref?: string;
   parent_ref?: string | null;
   after_ref?: string | null;
+  /** A task you already have that this new one is a step of (picked in the tray). */
+  parent_id?: string | null;
+  /** Its title, to show on the chip. */
+  parent_title?: string | null;
 };
 
 export type Profile = {

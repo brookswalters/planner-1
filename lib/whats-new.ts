@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-multi-links",
+    date: "2026-12-17",
+    title: "Easier steps, and waiting on more than one task",
+    items: [
+      "In a task, type or paste several lines under Steps to add them all at once.",
+      "Attach tasks you already have as steps: pick a few from a search list, or start typing one and tap “Attach”. ✕ takes a step back out.",
+      "A task can wait on several tasks now. It stays ⏳ until every one of them is done.",
+      "While adding new tasks, the “↳ Part of…” chip attaches one to a task you already have.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-group-deadline",
     date: "2026-12-17",
     title: "Deadlines on group headings",

@@ -347,17 +347,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // insert saves them all (a step always comes after its task in the list).
       const refIds = new Map<string, string>();
       for (const d of drafts) if (d.ref && drafts.some((o) => o.parent_ref === d.ref || o.after_ref === d.ref)) refIds.set(d.ref, crypto.randomUUID());
-      const rows = drafts.map(({ project, ref, parent_ref, after_ref, ...d }) => {
+      const rows = drafts.map(({ project, ref, parent_ref, after_ref, parent_id: existingParent, ...rest }) => {
+        const d = { ...rest };
+        delete d.parent_title; // only for the tray's chip
         const project_id = d.area === "work" && project ? ids.get(projectKey(project)) : undefined;
         const id = ref ? refIds.get(ref) : undefined;
-        const parent_id = parent_ref ? refIds.get(parent_ref) : undefined;
+        const parent_id = (parent_ref ? refIds.get(parent_ref) : undefined) ?? existingParent ?? undefined;
         const after_id = after_ref ? refIds.get(after_ref) : undefined;
         return {
           ...d,
           ...(id ? { id } : {}),
           ...(project_id ? { project_id } : {}),
           ...(parent_id ? { parent_id } : {}),
-          ...(after_id ? { after_id } : {}),
+          ...(after_id ? { wait_ids: [after_id] } : {}),
           source: "dump",
           ...extra,
         };

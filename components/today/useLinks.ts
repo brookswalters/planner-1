@@ -12,8 +12,8 @@ type Mini = { id: string; title: string; status: TaskStatus; parent_id: string |
 export function useLinks(tasks: Task[]) {
   const [extra, setExtra] = useState<Mini[]>([]);
   const ids = tasks.map((t) => t.id);
-  const want = [...new Set(tasks.flatMap((t) => [t.parent_id, t.after_id]).filter((x): x is string => !!x && !ids.includes(x)))];
-  const key = `${tasks.map((t) => `${t.id}:${t.status}:${t.parent_id ?? ""}:${t.after_id ?? ""}`).join(",")}`;
+  const want = [...new Set(tasks.flatMap((t) => [t.parent_id, ...(t.wait_ids ?? [])]).filter((x): x is string => !!x && !ids.includes(x)))];
+  const key = `${tasks.map((t) => `${t.id}:${t.status}:${t.parent_id ?? ""}:${(t.wait_ids ?? []).join("+")}`).join(",")}`;
   useEffect(() => {
     let live = true;
     const supabase = supabaseBrowser();
@@ -39,11 +39,9 @@ export function useLinks(tasks: Task[]) {
   const get = (id: string | null | undefined) => (id ? all.get(id) : undefined);
   return {
     get,
-    /** Still waiting: it waits on a task that isn't finished (done or dropped). */
-    waitingOn: (t: Task) => {
-      const b = get(t.after_id);
-      return b && b.status !== "done" && b.status !== "dropped" ? b : undefined;
-    },
+    /** Still waiting: the tasks it waits on that aren't finished (done or dropped). */
+    waitingOn: (t: Task) =>
+      (t.wait_ids ?? []).map((id) => get(id)).filter((b): b is Mini => !!b && b.status !== "done" && b.status !== "dropped"),
     steps: (id: string) => {
       const kids = [...all.values()].filter((x) => x.parent_id === id && x.status !== "dropped");
       return kids.length ? { done: kids.filter((k) => k.status === "done").length, total: kids.length } : null;
