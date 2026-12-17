@@ -164,4 +164,11 @@ describe("quickParse deadlines", () => {
     expect(t).toMatchObject({ title: "Draft speech", plan_date: "2026-12-21" });
     expect(ctDateOf(t.due_at!)).toBe("2026-12-17");
   });
+
+  it("a deadline after a group heading goes on the task, not in its title", () => {
+    const t = quickParse("(Wrap all zz gifts Group) by Dec 23\n- Wrap partner gifts\n- Parents gifts", today)!;
+    expect(t.map((x) => x.title)).toEqual(["Wrap all zz gifts", "Wrap partner gifts", "Parents gifts"]);
+    expect(ctDateOf(t[0].due_at!)).toBe("2026-12-23");
+    expect(t.slice(1).every((x) => x.parent_ref === t[0].ref && x.due_at === null)).toBe(true);
+  });
 });

@@ -13,6 +13,13 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-17-group-deadline",
+    date: "2026-12-17",
+    title: "Deadlines on group headings",
+    items: ["“(Wrap all the gifts group) by Dec 23” now drops “group” from the title and puts the deadline on that task. The steps under it don't each get the date."],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-due-dates",
     date: "2026-12-17",
     title: "Due dates for time-sensitive tasks",

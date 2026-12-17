@@ -179,11 +179,15 @@ type Item = { text: string; context: string | null; parent: number | null; group
 /** "(Wrap all gifts Group):" -> "Wrap all gifts", and whether it reads like a task of its own. */
 function headingOf(body: string): { text: string; group: boolean } {
   let t = body.replace(/:$/, "").trim();
+  // "(Wrap all gifts group) by Dec 23": set the deadline aside so the brackets and "group" still read
+  const due = t.match(DUE_RE);
+  const tail = due && t.endsWith(due[0]) ? due[0] : "";
+  if (tail) t = t.slice(0, -tail.length).replace(/[\s:,–-]+$/, "").trim();
   const wrapped = /^[([{].*[)\]}]$/.test(t);
   if (wrapped) t = t.slice(1, -1).trim();
   const named = /\s+(group|list)$/i.test(t);
   if (named) t = t.replace(/\s+(group|list)$/i, "").trim();
-  return { text: t, group: wrapped || named || t.split(/\s+/).length >= 2 };
+  return { text: tail ? `${t} ${tail}` : t, group: wrapped || named || t.split(/\s+/).length >= 2 };
 }
 type Line = { indent: number; bulleted: boolean; body: string };
 
