@@ -54,7 +54,7 @@ export function TodayGames({ d, compact }: { d: DailyApi; compact?: boolean }) {
           </span>
         </H2>
         {compact ? (
-          <Link href="/play" className="text-sm text-stone-500 underline-offset-2 hover:underline">
+          <Link href="/play" className="-my-3 inline-block px-1 py-3 text-sm text-stone-500 underline-offset-2 hover:underline">
             Open
           </Link>
         ) : null}

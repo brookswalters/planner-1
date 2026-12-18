@@ -115,7 +115,7 @@ export function BrainDump() {
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-xs text-stone-400">
           Type, dictate, or{" "}
-          <Link href="/pencil" className="inline-block py-2.5 font-medium text-stone-600 underline dark:text-stone-300">
+          <Link href="/pencil" className="inline-block py-3 font-medium text-stone-600 underline dark:text-stone-300">
             ✏️ write on a page
           </Link>
           . Messy is fine.
