@@ -7,6 +7,7 @@ import { prettyDate } from "@/lib/time";
 import { AREAS, type Area } from "@/lib/types";
 import { openNotion, useNotionHub } from "@/components/work/notionHub";
 import { isOneOnOne, meetingKey } from "@/lib/meetings";
+import { MeetingPrep } from "./MeetingPrep";
 import { OneOnOneTopics } from "@/components/work/OneOnOneTopics";
 import { saveMeetingTag, useMeetingTags } from "./useMeetingTags";
 
@@ -73,6 +74,7 @@ export function MeetingTags({ title, day }: { title: string; day: string }) {
   };
   return (
     <div className="space-y-3 rounded-xl bg-stone-50 p-3 dark:bg-stone-950" aria-label="Meeting tag">
+      {area === "work" && <MeetingPrep title={title} day={day} projectId={tag?.project_id ?? null} project={tag?.project ?? null} />}
       <div>
         <div className="mb-1 text-sm font-medium">Tag every “{title}”</div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Meeting area">

@@ -82,6 +82,26 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
   const [slot, setSlot] = useState<number | null>(null);
   const [meeting, setMeeting] = useState<{ seriesId: string; day: string } | null>(null);
   const [info, setInfo] = useState<CalEvent | null>(null);
+  // The "Meeting soon" push opens /today#meeting=<event id>: show that meeting's sheet (with its prep).
+  const [prepId, setPrepId] = useState<string | null>(null);
+  useEffect(() => {
+    const go = () => {
+      const m = /^#meeting=(.+)$/.exec(window.location.hash);
+      if (m) setPrepId(decodeURIComponent(m[1]));
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
+  const clearPrep = () => {
+    if (!prepId) return;
+    setPrepId(null);
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  };
+  const prep = prepId ? (events.find((e) => e.id === prepId) ?? null) : null;
+  const prepSeries = prep ? seriesOfEvent(prep.id) : null;
+  const shownMeeting = meeting ?? prepSeries;
+  const shownInfo = info ?? (prep && !prepSeries ? prep : null);
   const { tagOf } = useMeetingTags();
   // A repeating meeting opens its own sheet; one from a calendar feed opens the tag sheet.
   const openEvent = (e: CalEvent) => {
@@ -301,15 +321,27 @@ export function Timeline({ onOpen, hourPx = 60 }: { onOpen: (t: Task) => void; h
           </ul>
         )}
       </Sheet>
-      {meeting && <MeetingSheet seriesId={meeting.seriesId} day={meeting.day} onClose={() => setMeeting(null)} />}
-      {info && (
+      {shownMeeting && (
+        <MeetingSheet
+          seriesId={shownMeeting.seriesId}
+          day={shownMeeting.day}
+          onClose={() => {
+            setMeeting(null);
+            clearPrep();
+          }}
+        />
+      )}
+      {shownInfo && (
         <EventInfoSheet
           event={{
-            title: info.title ?? "Busy",
+            title: shownInfo.title ?? "Busy",
             day: today,
-            when: info.all_day ? "all day" : info.start_at ? `${formatClock(ctMinutesOf(info.start_at))}${info.end_at ? `–${formatClock(ctMinutesOf(info.end_at))}` : ""}` : null,
+            when: shownInfo.all_day ? "all day" : shownInfo.start_at ? `${formatClock(ctMinutesOf(shownInfo.start_at))}${shownInfo.end_at ? `–${formatClock(ctMinutesOf(shownInfo.end_at))}` : ""}` : null,
           }}
-          onClose={() => setInfo(null)}
+          onClose={() => {
+            setInfo(null);
+            clearPrep();
+          }}
         />
       )}
     </section>

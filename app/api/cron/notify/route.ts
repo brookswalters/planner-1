@@ -151,7 +151,7 @@ export async function GET(req: Request) {
         continue;
       }
       const body = news.length === 1 ? news[0].line : `${news[0].line} + ${news.length - 1} more`;
-      await sendToUser(admin, uid, { title: "Meeting soon", body, url: "/today", tag: "meeting" });
+      await sendToUser(admin, uid, { title: "Meeting soon", body, url: `/today#meeting=${encodeURIComponent(news[0].id)}`, tag: "meeting" });
       result.meetings++;
     }
   }
