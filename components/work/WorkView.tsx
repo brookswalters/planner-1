@@ -5,11 +5,13 @@ import { Learning } from "./Learning";
 import { Oncall } from "./Oncall";
 import { ProjectNotebook } from "./Project";
 import { useWork, type WorkApi } from "./useWork";
+import { WeekRecap } from "./WeekRecap";
 import { Wins } from "./Wins";
 
-type Tab = "wins" | "oncall" | "project" | "learn";
+type Tab = "wins" | "week" | "oncall" | "project" | "learn";
 const TABS: [Tab, string, string][] = [
   ["wins", "Wins", "Wins"],
+  ["week", "Week recap", "Week"],
   ["oncall", "On-call log", "On-call"],
   ["project", "Projects", "Projects"],
   ["learn", "Learning", "Learn"],
@@ -121,6 +123,8 @@ export function WorkView() {
         <p className="text-stone-500">Loading…</p>
       ) : tab === "wins" ? (
         <Wins w={w} onLinks={() => setLinks(true)} />
+      ) : tab === "week" ? (
+        <WeekRecap w={w} />
       ) : tab === "oncall" ? (
         <Oncall w={w} />
       ) : tab === "project" ? (

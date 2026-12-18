@@ -217,3 +217,48 @@ export const projectKey = (name: string) =>
     .replace(/\s+/g, " ");
 /** The name to show: what you typed, minus a trailing "Project". */
 export const projectName = (name: string) => name.trim().replace(/\s+(project|proj)\.?$/i, "").trim() || name.trim();
+
+// ---- Week recap ----------------------------------------------------------------------------------
+
+export type WeekRecapSrc = {
+  label: string; // "Week of Dec 14"
+  done: { title: string; project: string | null }[];
+  wins: { text: string }[];
+  openActions: { title: string; meeting: string | null }[];
+  meetings: { title: string; count: number }[];
+  oncall: number;
+};
+
+/** A plain status update for one work week: finished, wins, meetings, still open. Built on the device. */
+export function weekRecapText(r: WeekRecapSrc): string {
+  const lines = [`${r.label}`];
+  const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+  lines.push(
+    [count(r.done.length, "task"), "done", r.meetings.length ? `· ${count(r.meetings.reduce((s, m) => s + m.count, 0), "meeting")}` : "", r.oncall ? `· ${count(r.oncall, "on-call fix", "on-call fixes")}` : ""]
+      .filter(Boolean)
+      .join(" "),
+  );
+  if (r.done.length) {
+    lines.push("", "Done");
+    const byProject = new Map<string, string[]>();
+    for (const t of r.done) byProject.set(t.project ?? "", [...(byProject.get(t.project ?? "") ?? []), t.title]);
+    const keys = [...byProject.keys()].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+    for (const k of keys) {
+      if (k) lines.push(`${k}:`);
+      for (const t of byProject.get(k)!) lines.push(`${k ? "  " : ""}- ${t}`);
+    }
+  }
+  if (r.wins.length) {
+    lines.push("", "Wins");
+    for (const w of r.wins) lines.push(`- ${w.text}`);
+  }
+  if (r.meetings.length) {
+    lines.push("", "Meetings");
+    for (const m of r.meetings) lines.push(`- ${m.title}${m.count > 1 ? ` (×${m.count})` : ""}`);
+  }
+  if (r.openActions.length) {
+    lines.push("", "Still open");
+    for (const a of r.openActions) lines.push(`- ${a.title}${a.meeting ? ` (from ${a.meeting})` : ""}`);
+  }
+  return lines.join("\n");
+}
