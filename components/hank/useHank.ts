@@ -1,4 +1,5 @@
 "use client";
+import { saveLatest } from "@/components/saveLatest";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -134,12 +135,14 @@ export function useHank({ full = false, petId = null }: { full?: boolean; petId?
         else checked.delete(itemId);
         return { ...d, checked };
       });
-      const q = on
-        ? supabase.from("pet_care_checks").upsert({ item_id: itemId, user_id: userId, day: today }, { onConflict: "item_id,day" })
-        : supabase.from("pet_care_checks").delete().eq("item_id", itemId).eq("day", today);
-      const { error } = await q;
-      if (error) {
-        console.warn(error);
+      const err = await saveLatest(`pet|${itemId}|${today}`, on, async (want) => {
+        const { error } = want
+          ? await supabase.from("pet_care_checks").upsert({ item_id: itemId, user_id: userId, day: today }, { onConflict: "item_id,day" })
+          : await supabase.from("pet_care_checks").delete().eq("item_id", itemId).eq("day", today);
+        return error?.message ?? null;
+      });
+      if (err) {
+        console.warn(err);
         load();
       }
     },

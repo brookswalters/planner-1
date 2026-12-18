@@ -16,6 +16,7 @@ import {
 } from "@/lib/meals";
 import { grossSpent, type Txn } from "@/lib/money";
 import { aislesFor, rememberAisle } from "@/lib/grocery-aisles";
+import { saveLatest } from "@/components/saveLatest";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays } from "@/lib/time";
 
@@ -225,7 +226,10 @@ export function useMeals() {
   const grocery = {
     toggle: async (g: GroceryItem) => {
       setGroceries((list) => list.map((x) => (x.id === g.id ? { ...x, checked: !x.checked } : x)));
-      await supabase.from("grocery_items").update({ checked: !g.checked }).eq("id", g.id);
+      await saveLatest(`grocery|${g.id}`, !g.checked, async (checked) => {
+        const { error } = await supabase.from("grocery_items").update({ checked }).eq("id", g.id);
+        return error?.message ?? null;
+      });
       // Checking off a staple counts as buying it; unchecking undoes that.
       const st = staples.find((x) => x.name_key === normName(g.name));
       if (st) {
