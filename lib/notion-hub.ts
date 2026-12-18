@@ -73,14 +73,98 @@ export async function meetingNote(admin: Admin, notion: Client, uid: string, m: 
   if (!s.meetings_ds) throw new Error("Pick your meeting notes database in Settings → Notion.");
   const h = await describeHub(notion, s.meetings_ds, projectsId);
   const projectPage = m.project_id ? await links.ensurePage(m.project_id) : null;
+  const carry = await openFromLastTime(admin, uid, key, m.day);
   const page = await notion.pages.create({
     parent: { type: "data_source_id", data_source_id: h.id },
     properties: props(h, m.title.trim().slice(0, 200), m.day, projectPage) as never,
-    children: [heading("Notes"), bullet(""), heading("Decisions"), bullet(""), heading("Action items"), todo("")] as never,
+    children: [
+      heading("Notes"),
+      bullet(""),
+      heading("Decisions"),
+      bullet(""),
+      heading("Action items"),
+      ...carry.map((t) => todo(t.title)),
+      todo(""),
+    ] as never,
   });
   const url = urlOf(page as { id: string; url?: string });
   await admin.from("meeting_notes").upsert({ user_id: uid, title_key: key, day: m.day, notion_page_id: page.id, url }, { onConflict: "user_id,title_key,day" });
-  return { url, made: true };
+  // The carried-over checkboxes stay tied to their existing tasks (no duplicates when action items sync).
+  if (carry.length) {
+    try {
+      const kids = (await notion.blocks.children.list({ block_id: page.id, page_size: 100 })).results as { id: string; type: string }[];
+      const todos = kids.filter((b) => b.type === "to_do").slice(0, carry.length);
+      if (todos.length)
+        await admin
+          .from("meeting_action_items")
+          .upsert(todos.map((b, i) => ({ user_id: uid, block_id: b.id, page_id: page.id, task_id: carry[i].id })), { onConflict: "user_id,block_id" });
+    } catch (err) {
+      console.error("carry-over links failed", err);
+    }
+  }
+  return { url, made: true, carried: carry.length };
+}
+
+/** Action items from the last time this meeting met that are still open (their tasks aren't done). */
+async function openFromLastTime(admin: Admin, uid: string, key: string, day: string): Promise<{ id: string; title: string }[]> {
+  const { data: last } = await admin
+    .from("meeting_notes")
+    .select("notion_page_id")
+    .eq("user_id", uid)
+    .eq("title_key", key)
+    .lt("day", day)
+    .order("day", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!last) return [];
+  const { data: links } = await admin
+    .from("meeting_action_items")
+    .select("task_id")
+    .eq("user_id", uid)
+    .eq("page_id", last.notion_page_id)
+    .not("task_id", "is", null);
+  const ids = [...new Set((links ?? []).map((l) => l.task_id as string))];
+  if (!ids.length) return [];
+  const { data: open } = await admin.from("tasks").select("id, title").eq("user_id", uid).in("id", ids).in("status", ["todo", "doing"]).order("created_at").limit(30);
+  return ((open ?? []) as { id: string; title: string }[]).map((t) => ({ id: t.id, title: t.title.slice(0, 200) }));
+}
+
+const para = (t: string, bold = false) => ({
+  object: "block" as const,
+  type: "paragraph" as const,
+  paragraph: { rich_text: t ? [{ type: "text" as const, text: { content: t.slice(0, 1900) }, annotations: { bold } }] : [] },
+});
+const SECTIONS = new Set(["Done", "Wins", "Meetings", "Still open"]);
+
+/** The week recap text (from Work → Week) as Notion blocks: sections become headings, "- " lines bullets. */
+export function recapBlocks(recap: string) {
+  const lines = recap.split("\n").slice(1); // the first line is the page title
+  const out: ReturnType<typeof heading | typeof bullet | typeof para>[] = [];
+  for (const raw of lines.slice(0, 400)) {
+    const l = raw.trimEnd();
+    if (!l.trim()) continue;
+    if (SECTIONS.has(l)) out.push(heading(l));
+    else if (/^\s*- /.test(l)) out.push(bullet(l.replace(/^\s*- /, "")));
+    else if (/:$/.test(l)) out.push(para(l.slice(0, -1), true));
+    else out.push(para(l));
+  }
+  return out;
+}
+
+/** Save a week recap as a page in your Documents database. Saving the same week again replaces its page. */
+export async function saveWeekRecap(admin: Admin, notion: Client, uid: string, r: { week: string; text: string }) {
+  const { s, projectsId } = await context(admin, notion, uid);
+  if (!s.docs_ds) throw new Error("Pick your documents database in Settings → Notion.");
+  const h = await describeHub(notion, s.docs_ds, projectsId);
+  const title = `Week recap · week of ${new Date(r.week + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
+  const old = await notion.dataSources.query({ data_source_id: h.id, filter: { property: h.titleProp, title: { contains: title } } as never, page_size: 10 });
+  for (const p of old.results) await notion.pages.update({ page_id: p.id, in_trash: true } as never).catch(() => {});
+  const page = await notion.pages.create({
+    parent: { type: "data_source_id", data_source_id: h.id },
+    properties: props(h, title, r.week, null) as never,
+    children: recapBlocks(r.text).slice(0, 100) as never,
+  });
+  return { url: urlOf(page as { id: string; url?: string }), replaced: old.results.length > 0 };
 }
 
 /** A new 1 on 1 page with your open topics as checkboxes; the topics are marked sent. */

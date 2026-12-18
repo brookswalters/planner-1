@@ -5,6 +5,7 @@ import { meetingKey } from "@/lib/meetings";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, ctToISO, weekDates } from "@/lib/time";
 import { weekRecapText, type WeekRecapSrc } from "@/lib/work";
+import { openNotion, useNotionHub } from "./notionHub";
 import { CopyButton, H2 } from "./WorkView";
 import type { WorkApi } from "./useWork";
 
@@ -23,6 +24,9 @@ export function WeekRecap({ w }: { w: WorkApi }) {
   const [week, setWeek] = useState(() => weekDates(w.today)[0]);
   const [data, setData] = useState<Loaded | null>(null);
   const { tagOf } = useMeetingTags();
+  const hub = useNotionHub();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<{ url: string } | { error: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -83,11 +87,11 @@ export function WeekRecap({ w }: { w: WorkApi }) {
       <div className="flex flex-wrap items-center gap-2">
         <H2>Week recap</H2>
         <div className="ml-auto flex items-center gap-1">
-          <button className="btn-ghost h-11 w-11 px-0" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}>
+          <button className="btn-ghost h-11 w-11 px-0" aria-label="Previous week" onClick={() => (setWeek(addDays(week, -7)), setSaved(null))}>
             ‹
           </button>
           <span className="tnum min-w-28 text-center text-sm">{week === thisWeek ? "This week" : `Week of ${short(week)}`}</span>
-          <button className="btn-ghost h-11 w-11 px-0" aria-label="Next week" disabled={week >= thisWeek} onClick={() => setWeek(addDays(week, 7))}>
+          <button className="btn-ghost h-11 w-11 px-0" aria-label="Next week" disabled={week >= thisWeek} onClick={() => (setWeek(addDays(week, 7)), setSaved(null))}>
             ›
           </button>
         </div>
@@ -101,8 +105,32 @@ export function WeekRecap({ w }: { w: WorkApi }) {
           </pre>
           <div className="flex flex-wrap items-center gap-2">
             <CopyButton text={() => text} label="Copy for a status update" className="btn-primary" />
+            {hub?.docs_ds && (
+              <button
+                className="btn-outline"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  setSaved(null);
+                  const j = await openNotion({ action: "week-recap", week, text });
+                  setSaving(false);
+                  setSaved(j.error ? { error: j.error } : { url: j.url! });
+                }}
+              >
+                {saving ? "Saving…" : "📝 Save to Notion"}
+              </button>
+            )}
             <span className="text-xs text-stone-500">Work tasks finished, wins, Work meetings and action items still open.</span>
           </div>
+          {saved && "url" in saved && (
+            <p className="text-sm text-green-700 dark:text-green-400" role="status">
+              Saved to your Notion documents.{" "}
+              <a className="underline" href={saved.url} target="_blank" rel="noreferrer">
+                Open it ↗
+              </a>
+            </p>
+          )}
+          {saved && "error" in saved && <p className="text-sm text-red-600">{saved.error}</p>}
         </>
       )}
     </section>

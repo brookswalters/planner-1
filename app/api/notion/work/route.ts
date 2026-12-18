@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { describeHub, HUB_COLS, meetingNote, projectNotion, startOneOnOne, type HubKind } from "@/lib/notion-hub";
+import { describeHub, HUB_COLS, meetingNote, projectNotion, saveWeekRecap, startOneOnOne, type HubKind } from "@/lib/notion-hub";
 import { describeDataSource, notionClient, notionConfigured, notionError } from "@/lib/notion-server";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 
@@ -29,6 +29,7 @@ export async function GET(req: Request) {
 
 /**
  * { action: "meeting-note", title, day, project_id? } -> { url } (made once per meeting and day)
+ * { action: "week-recap", week, text } -> { url } (Documents database; one page per week)
  * { action: "one-on-one" } -> { url, topics }
  * { action: "hub", meetings_ds?, oneonone_ds?, docs_ds? } -> which databases hold them ("" clears one)
  */
@@ -47,6 +48,11 @@ export async function POST(req: Request) {
       return NextResponse.json(await meetingNote(admin, notion, uid, { title, day: body.day!, project_id }));
     }
     if (body.action === "one-on-one") return NextResponse.json(await startOneOnOne(admin, notion, uid));
+    if (body.action === "week-recap") {
+      const text = typeof body.text === "string" ? body.text.slice(0, 20_000) : "";
+      if (!DAY.test(body.week ?? "") || !text.trim()) return NextResponse.json({ error: "Which week?" }, { status: 400 });
+      return NextResponse.json(await saveWeekRecap(admin, notion, uid, { week: body.week!, text }));
+    }
     if (body.action === "hub") {
       const { data: s } = await admin.from("notion_settings").select("enabled, data_source_id").eq("user_id", uid).maybeSingle();
       if (!s?.enabled || !s.data_source_id) return NextResponse.json({ error: "Turn on Notion first." }, { status: 400 });

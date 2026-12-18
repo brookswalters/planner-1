@@ -27,3 +27,13 @@ describe("actionItemsOf", () => {
     expect(actionItemsOf([h("a", "Next steps"), todo("1", "A"), h("b", "Follow-ups"), todo("2", "B"), h("c", "To-do"), todo("3", "C")]).map((i) => i.text)).toEqual(["A", "B", "C"]);
   });
 });
+
+describe("recapBlocks", () => {
+  it("turns the recap text into headings, bullets and bold project lines", async () => {
+    const { recapBlocks } = await import("@/lib/notion-hub");
+    const b = recapBlocks("Week of Dec 14\n2 tasks done\n\nDone\nLaunch:\n  - Map fields\n- Fix report\n\nStill open\n- Send notes (from Weekly sync)");
+    expect(b.map((x) => x.type)).toEqual(["paragraph", "heading_2", "paragraph", "bulleted_list_item", "bulleted_list_item", "heading_2", "bulleted_list_item"]);
+    expect(JSON.stringify(b[2])).toContain('"bold":true');
+    expect(JSON.stringify(b[3])).toContain("Map fields");
+  });
+});

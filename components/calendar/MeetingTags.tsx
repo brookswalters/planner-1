@@ -126,6 +126,7 @@ export function MeetingTags({ title, day }: { title: string; day: string }) {
               setOpening(false);
               if (j.error) return setErr(j.error);
               setNotesUrl(j.url ?? null);
+              if (j.carried) setNote(`Carried over ${j.carried} open action item${j.carried === 1 ? "" : "s"} from last time.`);
             }}
           >
             {opening ? "Opening…" : notesUrl ? "📝 Open meeting notes" : "📝 Start notes in Notion"}
