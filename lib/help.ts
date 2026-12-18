@@ -223,11 +223,12 @@ export const HELP: HelpTopic[] = [
     paths: ["/meals"],
     what: "Recipes, the week's meal plan, a grocery list that builds itself, and what's in your fridge.",
     steps: [
-      "Recipes → Add: paste a recipe link or the recipe text. Claude tidies it into ingredients and steps; check it and save.",
+      "Recipes → Add: paste a recipe link or the recipe text, or pick a photo or screenshot of a recipe. Claude tidies it into ingredients and steps; check it and save.",
       "Plan: tap a breakfast, lunch or dinner slot and pick a recipe (on iPad you can drag recipes onto days).",
       "Groceries: everything the week's recipes need, grouped by aisle. Check items off as you shop; Clear checked tidies up. You can add your own items too. Non-food things get their own sections (Household, Personal care, Office & school, Pets, and Misc for anything else); tap ⇄ next to an item to move it to another section, and it goes there every time after.",
+      "Staples: tap ☆ next to something you always buy, or add it under Staples. Once it's been long enough since you checked it off (weekly, every 2 weeks or monthly), it goes back on the list by itself. Removing it with × skips it until next time.",
       "Fridge tab: see what's in your fridge. Type what you have (commas for several) and tap Add; tap × when it's gone.",
-      "Anything in the fridge is left off the grocery list, and the Fridge tab shows which saved recipes you can make, plus Claude ideas.",
+      "Anything in the fridge is left off the grocery list, and the Fridge tab shows which saved recipes you can make, plus Claude ideas. “🛒 Add missing” puts what a recipe still needs on the grocery list.",
       "👩‍🍳 Cook mode (open a recipe): big text, one step at a time, and the screen stays on. Swipe or tap Next. Times in a step (“bake 25 minutes”) become ⏱ timer buttons that ring when done; Ingredients lets you tick things off.",
     ],
     tips: [
@@ -431,6 +432,8 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Wins: one line a day. Copy for 1:1 gathers everything since your last one.",
       "1 on 1 topics: jot things to bring up under “To talk about” (or with the + button → 1 on 1). With your 1 on 1 database picked in Settings → Notion, “Start 1 on 1 page in Notion” makes a page with your topics as checkboxes and your wins since last time, then clears the list.",
+      "Week recap: the week's finished Work tasks (by project), wins, Work meetings and action items still open. Copy it for a status update; ‹ › go back a week.",
+      "Before a Work meeting, open it (on Today or Calendar): it lists action items still open from the last time it met and the project's open tasks. The “Meeting soon” notification opens it too.",
       "On-call log: what broke and how you fixed it, searchable.",
       "Projects: requirements, decisions, questions and stakeholders, plus the project's open tasks. Work tasks land in a project from the brain dump (its name on a line above the bullets, or the 📁 chip), and projects sync with your Notion Projects database when it's connected: every project there shows up here (within 15 minutes), a rename or Done status in Notion follows, and a project you make here is added there. Done projects hide behind “+ N done”. Meetings tagged with the project show under it too (coming up and recent). “In Notion” opens the project's Notion page and lists the meeting notes and documents linked to it there.",
       "Learning: small steps that land on Today on their day.",

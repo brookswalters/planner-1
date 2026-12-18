@@ -221,7 +221,7 @@ export function ReviewView() {
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <Link href="/week" className="text-sm text-stone-500 hover:underline">
+          <Link href="/week" className="inline-flex min-h-11 items-center text-sm text-stone-500 hover:underline">
             ← Week
           </Link>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Weekly review</h1>
@@ -331,7 +331,7 @@ export function ReviewView() {
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Summary</h2>
           {summary.summary && (
-            <button className="btn-ghost min-h-9 px-3 text-sm" onClick={writeSummary} disabled={busy === "summary" || !m}>
+            <button className="btn-ghost min-h-11 px-3 text-sm" onClick={writeSummary} disabled={busy === "summary" || !m}>
               {busy === "summary" ? "Writing…" : "Rewrite"}
             </button>
           )}
@@ -395,7 +395,7 @@ export function ReviewView() {
             {suggestions.map((t) => (
               <button
                 key={t}
-                className="rounded-full border border-stone-300 px-3 py-1.5 text-sm dark:border-stone-700"
+                className="min-h-11 rounded-full border border-stone-300 px-3 text-sm dark:border-stone-700"
                 onClick={() => addSuggestion(t)}
               >
                 + {t}
@@ -471,7 +471,7 @@ function Trend({ history, selected, onPick }: { history: Saved[]; selected: stri
               key={k}
               role="tab"
               aria-selected={measure === k}
-              className={`min-h-9 rounded-md px-3 ${measure === k ? "bg-white font-semibold shadow-sm dark:bg-stone-950" : "text-stone-500"}`}
+              className={`min-h-11 rounded-md px-3 ${measure === k ? "bg-white font-semibold shadow-sm dark:bg-stone-950" : "text-stone-500"}`}
               onClick={() => setMeasure(k)}
             >
               {MEASURES[k].label}
@@ -540,7 +540,11 @@ function Trend({ history, selected, onPick }: { history: Saved[]; selected: stri
             {[...weeks].reverse().map((w) => (
               <tr key={w.week_start} className="border-t border-stone-100 dark:border-stone-800">
                 <td className="py-1.5">
-                  <button className="min-h-10 underline-offset-2 hover:underline" onClick={() => onPick(w.week_start)}>
+                  <button
+                    className="min-h-11 underline-offset-2 hover:underline"
+                    aria-label={`Open the week of ${md(w.week_start)}`}
+                    onClick={() => onPick(w.week_start)}
+                  >
                     {md(w.week_start)}
                   </button>
                 </td>

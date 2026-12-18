@@ -209,7 +209,7 @@ function TripDetail({ t, trip, onEdit }: { t: TripsApi; trip: Trip; onEdit: () =
         <section className="card space-y-2 p-4" aria-label="Budget">
           <div className="flex items-center gap-2">
             <H2>Budget</H2>
-            <Link href="/money" className="ml-auto text-sm text-stone-500 underline">
+            <Link href="/money" className="ml-auto inline-flex min-h-11 items-center px-1 text-sm text-stone-500 underline">
               Money
             </Link>
           </div>
@@ -314,7 +314,7 @@ function Packing({ t, trip, items, progress }: { t: TripsApi; trip: Trip; items:
       <div className="flex items-center gap-2">
         <H2>Packing · {progress}</H2>
         {items.length > 0 && (
-          <button className="ml-auto text-sm text-stone-500 underline" onClick={saveAsMine}>
+          <button className="ml-auto min-h-11 px-1 text-sm text-stone-500 underline" onClick={saveAsMine}>
             Save as my list
           </button>
         )}

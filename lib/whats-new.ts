@@ -13,6 +13,21 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-19-prep-staples-recap",
+    date: "2026-12-19",
+    title: "Meeting prep, grocery staples and a work week recap",
+    items: [
+      "Open a Work meeting to see what to cover first: action items still open from last time, and the project's open tasks. Tick them off right there.",
+      "The “Meeting soon” notification opens that meeting.",
+      "Staples: tap ☆ on a grocery item (or add one under Staples) and it goes back on the list by itself weekly, every 2 weeks or monthly after you check it off.",
+      "Add a recipe from a photo of a recipe card or cookbook page, or a screenshot.",
+      "Fridge tab: “🛒 Add missing” puts what a recipe still needs on the grocery list.",
+      "Work → Week recap: tasks finished, wins, Work meetings and open action items for the week, ready to copy into a status update.",
+      "Bigger tap targets on the Review and Trips pages.",
+    ],
+    href: "/meals#groceries",
+  },
+  {
     id: "2026-12-18-meetings-and-groceries",
     date: "2026-12-18",
     title: "Action items from meeting notes, meeting reminders and grocery shortcuts",
