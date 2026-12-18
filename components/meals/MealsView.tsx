@@ -1,7 +1,7 @@
 "use client";
 import { CookMode } from "./CookMode";
 import Link from "next/link";
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import {
   AISLES,
@@ -46,6 +46,16 @@ type Tab = "plan" | "recipes" | "groceries" | "fridge";
 export function MealsView() {
   const m = useMeals();
   const [tab, setTab] = useState<Tab>("plan");
+  // /meals#groceries opens that tab (the 🛒 on a "Get groceries" task links here)
+  useEffect(() => {
+    const go = () => {
+      const h = window.location.hash.slice(1);
+      if (h === "plan" || h === "recipes" || h === "groceries" || h === "fridge") setTab(h);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [openRecipe, setOpenRecipe] = useState<Recipe | null>(null);
   const [editing, setEditing] = useState<Partial<Recipe> | null>(null);
@@ -743,7 +753,7 @@ function GroceriesTab({ m }: { m: MealsApi }) {
           e.preventDefault();
           if (!name.trim()) return;
           const { name: n, qty } = parseIngredientLine(name);
-          void m.grocery.add(n, qty, aisleOf(n));
+          void m.grocery.add(n, qty);
           setName("");
         }}
       >
@@ -787,23 +797,21 @@ function GroceriesTab({ m }: { m: MealsApi }) {
                           {from && <span className="block text-xs text-stone-500">{from}</span>}
                         </span>
                       </label>
-                      {!g.auto && (
-                        <label className="relative flex h-11 w-9 shrink-0 items-center justify-center text-stone-400" title="Move to another section">
-                          <span aria-hidden>⇄</span>
-                          <select
-                            className="absolute inset-0 cursor-pointer opacity-0"
-                            aria-label={`Section for ${g.name}`}
-                            value={aisleName(g.aisle)}
-                            onChange={(e) => void m.grocery.move(g.id, e.target.value)}
-                          >
-                            {AISLES.map((a) => (
-                              <option key={a} value={a}>
-                                {a}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
+                      <label className="relative flex h-11 w-9 shrink-0 items-center justify-center text-stone-400" title="Move to another section">
+                        <span aria-hidden>⇄</span>
+                        <select
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                          aria-label={`Section for ${g.name}`}
+                          value={aisleName(g.aisle)}
+                          onChange={(e) => void m.grocery.move(g.id, e.target.value)}
+                        >
+                          {AISLES.map((a) => (
+                            <option key={a} value={a}>
+                              {a}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       {!g.auto && (
                         <button
                           className="h-11 w-11 shrink-0 text-stone-400"
@@ -822,7 +830,7 @@ function GroceriesTab({ m }: { m: MealsApi }) {
         </div>
       )}
       <p className="text-xs text-stone-500">
-        Sorted by store aisle: {AISLES.slice(0, 4).join(", ")}, and so on, then Household, Personal care, Office &amp; school, Pets and Misc. Tap ⇄ to move something.
+        Sorted by store aisle: {AISLES.slice(0, 4).join(", ")}, and so on, then Household, Personal care, Office &amp; school, Pets and Misc. Tap ⇄ to move something; it goes there next time too.
       </p>
     </section>
   );

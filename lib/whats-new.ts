@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-18-meetings-and-groceries",
+    date: "2026-12-18",
+    title: "Action items from meeting notes, meeting reminders and grocery shortcuts",
+    items: [
+      "Checkboxes under “Action items” on a Notion meeting notes page the app made come back as tasks (Work ones in the meeting's project). Tick one off in either place and the other follows.",
+      "Tap a 1 on 1 meeting to see your topics and start the 1 on 1 page right from it.",
+      "Settings → Notifications → Before meetings: a heads-up 5 to 30 minutes before Work meetings (or all of them). It counts toward your daily limit.",
+      "Groceries remember where you put things: move something with ⇄ once and it goes there next time.",
+      "In the review tray, “🛒 To groceries” sends a line like “Need batteries” to the grocery list instead of making a task.",
+      "The 🛒 on a “Get groceries” task opens the list, and a handwritten grocery list on a Pencil page goes to the grocery list too.",
+    ],
+    href: "/today",
+  },
+  {
     id: "2026-12-17-grocery-misc",
     date: "2026-12-17",
     title: "Non-food on the grocery list",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateDrafts } from "@/lib/claude";
+import { validateDrafts, cleanGroceries } from "@/lib/claude";
 
 describe("validateDrafts", () => {
   it("keeps good tasks, normalizes times, and drops bad ones", () => {
@@ -24,5 +24,11 @@ describe("validateDrafts", () => {
     expect(out).toHaveLength(2);
     expect(out[0].start_at).toBe("2026-12-12T20:00:00.000Z");
     expect(out[1]).toMatchObject({ title: "Pay card", priority: 2, duration_min: null, start_at: null, notes: null, plan_date: "2026-12-12" });
+  });
+});
+
+describe("cleanGroceries", () => {
+  it("trims, drops repeats and blanks", () => {
+    expect(cleanGroceries([" ketchup ", "Ketchup", "", "paper  towels", 3])).toEqual(["ketchup", "paper towels"]);
   });
 });

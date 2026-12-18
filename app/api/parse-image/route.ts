@@ -51,8 +51,14 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { tasks, memories } = await parseBrainDump({ ...(await parseContext(supabase)), text: "", image: { data, mediaType: "image/png" } });
-    return NextResponse.json({ page_id: pageId, tasks, memories });
+    const { tasks, memories, groceries } = await parseBrainDump({ ...(await parseContext(supabase)), text: "", image: { data, mediaType: "image/png" } });
+    // Offer a "Get groceries" task with them unless one is already open.
+    const { count } = await supabase
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["todo", "doing"])
+      .ilike("title", "%grocer%");
+    return NextResponse.json({ page_id: pageId, tasks, memories, groceries, groceryTask: !count });
   } catch (err) {
     // The page stays saved, so it can be read again from the history.
     if (err instanceof ParseError) return NextResponse.json({ error: err.message, page_id: pageId }, { status: err.status });

@@ -55,7 +55,7 @@ export function useData() {
 
 const CACHE_KEY = "lifehub:snapshot:v1";
 const PROFILE_COLS =
-  "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place, task_remind_min, shutdown_time";
+  "user_id, display_name, home, parse_hints, digest_time, reminders_on, quiet_start, quiet_end, daily_cap, weekly_day, weekly_time, weather_lat, weather_lon, weather_place, task_remind_min, shutdown_time, meeting_remind_min, meeting_remind_scope";
 export const PROFILE_KEY = "lifehub:profile:v1";
 const empty = (today: string): Snapshot => ({
   today,

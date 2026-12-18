@@ -193,6 +193,25 @@ function NotificationPrefs() {
           ))}
         </Row>
       )}
+      {profile.home !== "lists" && (
+        <Row title="Before meetings" hint="A heads-up before a meeting starts. Counts toward your daily limit.">
+          {[null, 5, 10, 15, 30].map((m) => (
+            <Chip key={m ?? "off"} on={(profile.meeting_remind_min ?? null) === m} onClick={() => saveProfile({ meeting_remind_min: m })}>
+              {m ? `${m} min` : "Off"}
+            </Chip>
+          ))}
+          {profile.meeting_remind_min != null && (
+            <span className="flex basis-full flex-wrap gap-2" role="group" aria-label="Which meetings">
+              <Chip on={(profile.meeting_remind_scope ?? "work") === "work"} onClick={() => saveProfile({ meeting_remind_scope: "work" })}>
+                Work meetings
+              </Chip>
+              <Chip on={profile.meeting_remind_scope === "all"} onClick={() => saveProfile({ meeting_remind_scope: "all" })}>
+                All meetings
+              </Chip>
+            </span>
+          )}
+        </Row>
+      )}
       <Row title="Morning summary" hint={profile.home === "lists" ? "What's on your lists, once each morning." : "Meetings, tasks and your Top 3, once each morning."}>
         {DIGEST_TIMES.map((t) => (
           <Chip key={t ?? "off"} on={digest === t} onClick={() => saveProfile({ digest_time: t })}>

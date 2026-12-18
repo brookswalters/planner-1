@@ -51,7 +51,7 @@ const ClaudeMemory = z.object({
   result: z.enum(["win", "loss", "tie"]).nullable(),
   golf_score: z.number().int().nullable(),
 });
-const ClaudeOutput = z.object({ tasks: z.array(ClaudeTask), memories: z.array(ClaudeMemory) });
+const ClaudeOutput = z.object({ tasks: z.array(ClaudeTask), memories: z.array(ClaudeMemory), groceries: z.array(z.string()).optional() });
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const isoInstant = z
@@ -97,6 +97,7 @@ Rules:
 - notes: only details that do not fit in the title (numbers, links, who asked). Otherwise null.
 - project: work tasks only. The name from PROJECTS when the task belongs to one, or the heading a work list sits under ("RTC Project" then bullets: project "RTC", and leave the project name out of the titles). Otherwise null.
 - If the dump contains nothing actionable, return an empty tasks list.
+- Things to buy that belong on a grocery/shopping list (a "Grocery list" or "Groceries" heading and what's under it, "add eggs to groceries", or a plain list of store items like "ketchup, paper towels, dry erase marker") go in groceries, one item per entry, as the plain item name with any amount ("2 lb chicken thighs", "paper towels"). Do not also make tasks for them, and do not add a "get groceries" task (the app offers one). Anything else, or if unsure, is a task. Otherwise return an empty groceries list.
 
 Memories (a separate list):
 - Something ${name} already DID and would want to remember (went to a game, a concert, played a round of golf, a trip, a milestone like a promotion or a first) is a memory, not a task. Errands and chores that got done ("did laundry", "paid the bill") are neither: skip them.
@@ -133,7 +134,7 @@ export function getClient() {
   return client;
 }
 
-export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[] }> {
+export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[]; groceries: string[] }> {
   const userContent = [
     `TODAY: ${ctx.today} (timezone ${TZ}; it is now ${ctx.nowLocal})`,
     `OPEN_TASKS (already planned for today, do not duplicate):\n${
@@ -181,7 +182,22 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
   return {
     tasks: validateDrafts(response.parsed_output.tasks, ctx.today),
     memories: validateMemoryDrafts(response.parsed_output.memories ?? [], ctx.today),
+    groceries: cleanGroceries(response.parsed_output.groceries ?? []),
   };
+}
+
+/** Claude's grocery items: trimmed, no repeats, at most 60. */
+export function cleanGroceries(raw: unknown[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const g of raw) {
+    if (typeof g !== "string") continue;
+    const t = g.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!t || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  }
+  return out.slice(0, 60);
 }
 
 /** Validate Claude's tasks; drop any that fail rather than failing the whole dump. */

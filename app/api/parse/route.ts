@@ -21,19 +21,18 @@ export async function POST(req: Request) {
 
   // Grocery lines ("Grocery list:", "add eggs to groceries") go to the grocery list; the rest are tasks.
   const { groceries, rest } = takeGroceries(body.data.text);
-  let groceryTask = false;
+  // Offer a "Get groceries" task (now, or when you send a line to groceries in the tray) unless one is open.
+  const { count } = await supabase
+    .from("tasks")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["todo", "doing"])
+    .ilike("title", "%grocer%");
+  const groceryTask = !count;
   if (groceries.length) {
-    // Offer a "Get groceries" task unless one is already open.
-    const { count } = await supabase
-      .from("tasks")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["todo", "doing"])
-      .ilike("title", "%grocer%");
-    groceryTask = !count;
     if (!rest) return NextResponse.json({ tasks: [], memories: [], quick: true, groceries, groceryTask });
   }
   const text = rest;
-  const extra = groceries.length ? { groceries, groceryTask } : {};
+  const extra = { groceries, groceryTask };
 
   // A plain list is split up here, without Claude (saves API use). "Ask Claude instead" sends claude: true.
   if (!body.data.claude) {
@@ -48,8 +47,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { tasks, memories } = await parseBrainDump({ ...(await parseContext(supabase)), text });
-    return NextResponse.json({ tasks, memories, ...extra });
+    const { tasks, memories, groceries: more } = await parseBrainDump({ ...(await parseContext(supabase)), text });
+    const all = [...groceries, ...more.filter((g) => !groceries.some((x) => x.toLowerCase() === g.toLowerCase()))];
+    return NextResponse.json({ tasks, memories, groceries: all, groceryTask });
   } catch (err) {
     if (err instanceof ParseError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("parse failed", err);

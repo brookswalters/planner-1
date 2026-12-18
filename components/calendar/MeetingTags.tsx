@@ -6,7 +6,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { prettyDate } from "@/lib/time";
 import { AREAS, type Area } from "@/lib/types";
 import { openNotion, useNotionHub } from "@/components/work/notionHub";
-import { meetingKey } from "@/lib/meetings";
+import { isOneOnOne, meetingKey } from "@/lib/meetings";
+import { OneOnOneTopics } from "@/components/work/OneOnOneTopics";
 import { saveMeetingTag, useMeetingTags } from "./useMeetingTags";
 
 /** Tag a meeting (every one with this name) Work and a project, and add a follow-up task to it. */
@@ -136,6 +137,8 @@ export function MeetingTags({ title, day }: { title: string; day: string }) {
       )}
       {note && <p className="text-sm text-green-700 dark:text-green-400">{note}</p>}
       {err && <p className="text-sm text-red-600">{err}</p>}
+      {/* Your 1 on 1: the topics you've saved, and one tap to put them on a Notion page */}
+      {isOneOnOne(title) && <OneOnOneTopics onSent={() => {}} />}
     </div>
   );
 }

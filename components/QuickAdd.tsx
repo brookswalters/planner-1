@@ -5,6 +5,7 @@ import { useData } from "@/components/DataProvider";
 import { EventSheet } from "@/components/calendar/EventSheet";
 import { Sheet } from "@/components/Sheet";
 import { AREA_META } from "@/lib/areas";
+import { aislesFor } from "@/lib/grocery-aisles";
 import { mondayOf, parseIngredientLine } from "@/lib/meals";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays, prettyDate } from "@/lib/time";
@@ -99,9 +100,10 @@ function QuickAddSheet({ kind, setKind, onClose }: { kind: Kind; setKind: (k: Ki
       window.dispatchEvent(new Event("lifehub:one-on-one"));
     } else if (kind === "grocery") {
       const g = parseIngredientLine(clean);
+      const aisle = (await aislesFor(supabase, [g.name])).get(g.name) ?? g.aisle;
       ({ error } = await supabase
         .from("grocery_items")
-        .insert({ name: g.name.slice(0, 200), qty: g.qty || null, aisle: g.aisle, auto: false, week_of: mondayOf(today) }));
+        .insert({ name: g.name.slice(0, 200), qty: g.qty || null, aisle, auto: false, week_of: mondayOf(today) }));
       done = `Added ${g.name} to groceries.`;
     } else {
       const plan_date = kind === "someday" ? null : when === "today" ? today : when === "tomorrow" ? addDays(today, 1) : date;

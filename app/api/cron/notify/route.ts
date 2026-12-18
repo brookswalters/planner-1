@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDayDeadline } from "@/lib/due";
+import { meetingKey } from "@/lib/meetings";
 import { inQuiet, scheduledState } from "@/lib/notify-rules";
 import { sendToUser, takePushSlot } from "@/lib/push";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const now = new Date();
   const today = todayCT(now);
   const nowMin = ctMinutesOf(now);
-  const result = { reminders: 0, tasks: 0, digests: 0, weekly: 0, shutdown: 0, capped: 0, quiet: 0, muted: 0 };
+  const result = { reminders: 0, tasks: 0, meetings: 0, digests: 0, weekly: 0, shutdown: 0, capped: 0, quiet: 0, muted: 0 };
 
   // Only people with a device subscribed.
   const { data: subs } = await admin.from("push_subscriptions").select("user_id");
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
 
   const { data: profiles } = await admin
     .from("profiles")
-    .select("user_id, home, digest_time, last_digest_on, reminders_on, quiet_start, quiet_end, weekly_day, weekly_time, last_weekly_on, task_remind_min, shutdown_time, last_shutdown_on")
+    .select("user_id, home, digest_time, last_digest_on, reminders_on, quiet_start, quiet_end, weekly_day, weekly_time, last_weekly_on, task_remind_min, shutdown_time, last_shutdown_on, meeting_remind_min, meeting_remind_scope")
     .in("user_id", people);
   const prefs = new Map((profiles ?? []).map((p) => [p.user_id as string, p]));
   const quiet = (uid: string) => {
@@ -105,6 +106,54 @@ export async function GET(req: Request) {
     const body = list.length === 1 ? list[0].line : `${list[0].line} + ${list.length - 1} more`;
     await sendToUser(admin, uid, { title: "Coming up", body, url: "/today", tag: "task" });
     result.tasks++;
+  }
+
+  // 1c. Meetings: a heads-up N minutes before each one starts (Work ones, or all). One push per person.
+  const leadOf = new Map((profiles ?? []).filter((p) => p.meeting_remind_min != null).map((p) => [p.user_id as string, p]));
+  if (leadOf.size) {
+    const { data: evs } = await admin
+      .from("events_cache")
+      .select("id, user_id, calendar, title, start_at")
+      .in("user_id", [...leadOf.keys()])
+      .eq("all_day", false)
+      .gt("start_at", new Date(now.getTime() - 2 * 60_000).toISOString())
+      .lte("start_at", new Date(now.getTime() + 30 * 60_000).toISOString())
+      .order("start_at")
+      .limit(500);
+    const { data: tags } = await admin.from("meeting_tags").select("user_id, title_key, area").in("user_id", [...leadOf.keys()]);
+    const areaOf = new Map((tags ?? []).map((t) => [`${t.user_id}|${t.title_key}`, t.area as string | null]));
+    const soon = new Map<string, { id: string; start_at: string; line: string }[]>();
+    for (const e of evs ?? []) {
+      const p = leadOf.get(e.user_id)!;
+      if (new Date(e.start_at).getTime() - p.meeting_remind_min * 60_000 > now.getTime()) continue; // not yet
+      const area = areaOf.get(`${e.user_id}|${meetingKey(e.title ?? "")}`) ?? (e.calendar === "work" ? "work" : null);
+      if (p.meeting_remind_scope !== "all" && area !== "work") continue;
+      const title = area === "health" ? "Health appointment" : (e.title ?? "Busy");
+      soon.set(e.user_id, [...(soon.get(e.user_id) ?? []), { id: e.id, start_at: e.start_at, line: `${formatTimeOf(e.start_at)}: ${title}` }]);
+    }
+    for (const [uid, list] of soon) {
+      // Each meeting once, even if the next run sees it again.
+      const { data: fresh } = await admin
+        .from("meeting_reminders")
+        .upsert(
+          list.map((x) => ({ user_id: uid, event_id: x.id, start_at: x.start_at })),
+          { onConflict: "user_id,event_id,start_at", ignoreDuplicates: true },
+        )
+        .select("event_id");
+      const news = list.filter((x) => (fresh ?? []).some((f) => f.event_id === x.id));
+      if (!news.length) continue;
+      if (quiet(uid)) {
+        result.quiet++;
+        continue;
+      }
+      if (!(await takePushSlot(admin, uid))) {
+        result.capped++;
+        continue;
+      }
+      const body = news.length === 1 ? news[0].line : `${news[0].line} + ${news.length - 1} more`;
+      await sendToUser(admin, uid, { title: "Meeting soon", body, url: "/today", tag: "meeting" });
+      result.meetings++;
+    }
   }
 
   for (const p of profiles ?? []) {

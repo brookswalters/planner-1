@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { showUndo } from "@/components/UndoToast";
@@ -7,6 +8,7 @@ import { AREA_META } from "@/lib/areas";
 import { DUE_TONE, dueLabel } from "@/lib/due";
 import type { Task } from "@/lib/types";
 
+const GROCERY_TASK = /\b(grocer(y|ies)|grocery (run|shopping)|shopping list)\b/i;
 const REVEAL = 168; // px of actions behind a swiped row
 
 export function CheckCircle({ done, onToggle, size = "md" }: { done: boolean; onToggle: () => void; size?: "md" | "lg" }) {
@@ -244,6 +246,16 @@ export function TaskRow({
           >
             Someday
           </button>
+        )}
+        {GROCERY_TASK.test(task.title) && !done && (
+          <Link
+            href="/meals#groceries"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg hover:bg-stone-100 dark:hover:bg-stone-800"
+            aria-label="Open the grocery list"
+            onClick={(e) => e.stopPropagation()}
+          >
+            🛒
+          </Link>
         )}
         {inTop3 && <IconStar filled width={18} height={18} className="shrink-0 text-amber-500" />}
       </div>

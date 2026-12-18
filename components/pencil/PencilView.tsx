@@ -13,7 +13,7 @@ const DRAFT_KEY = "lifehub:pencil-draft";
 const ERASER_R = 14;
 
 type Tool = "pen" | "eraser";
-type Read = { page_id: string; tasks: DraftTask[]; memories: MemoryDraft[] };
+type Read = { page_id: string; tasks: DraftTask[]; memories: MemoryDraft[]; groceries: string[]; groceryTask: boolean };
 type Page = { id: string; path: string; task_count: number; memory_count: number; created_at: string };
 
 /** Full-screen page for Apple Pencil. "Process" sends a PNG to Claude and opens the same review tray as the brain dump. */
@@ -212,11 +212,11 @@ export function PencilView() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Couldn't read that page.");
-      if (!j.tasks?.length && !j.memories?.length) {
+      if (!j.tasks?.length && !j.memories?.length && !j.groceries?.length) {
         setError("Didn't find anything to do on that page. Try writing a little bigger?");
         return;
       }
-      setRead({ page_id: j.page_id, tasks: j.tasks, memories: j.memories ?? [] });
+      setRead({ page_id: j.page_id, tasks: j.tasks, memories: j.memories ?? [], groceries: j.groceries ?? [], groceryTask: !!j.groceryTask });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -387,6 +387,8 @@ export function PencilView() {
             key={read.page_id}
             tasks={read.tasks}
             memories={read.memories}
+            groceries={read.groceries}
+            groceryTask={read.groceryTask}
             origin={{ source: "pencil", pencil_page_id: read.page_id }}
             onCancel={() => setRead(null)}
             onSaved={(c) => saved(c, readingCanvas.current)}

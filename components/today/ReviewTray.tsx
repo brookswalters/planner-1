@@ -5,6 +5,8 @@ import { DueChip } from "@/components/DueChip";
 import { TaskPicker, type PickTask } from "./TaskPicker";
 import { IconX } from "@/components/icons";
 import { AREA_META } from "@/lib/areas";
+import { aislesFor } from "@/lib/grocery-aisles";
+import { groceryItems } from "@/lib/grocery-dump";
 import { mondayOf, normName, parseIngredientLine } from "@/lib/meals";
 import { KIND_META, MEMORY_KINDS, type MemoryDraft } from "@/lib/memories";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -44,11 +46,29 @@ export function ReviewTray({
     groceryTask && initialGroceries.length
       ? [
           ...tasks,
-          { title: "Get groceries", area: "meals", priority: 2, duration_min: null, plan_date: today, start_at: null, due_at: null, notes: null, ref: GROCERY_REF },
+          groceryDraft(today),
         ]
       : tasks,
   );
   const [groceries, setGroceries] = useState(initialGroceries);
+  // removed the "Get groceries" suggestion: don't bring it back
+  const [noGroceryTask, setNoGroceryTask] = useState(false);
+  /** "Need ketchup" was a grocery, not a task. */
+  const toGroceries = (i: number) => {
+    const d = drafts[i];
+    const items = groceryItems(d.title);
+    if (!items.length) return;
+    setGroceries((g) => [...g, ...items.filter((x) => !g.some((y) => y.toLowerCase() === x.toLowerCase()))]);
+    const rest = drafts
+      .filter((_, j) => j !== i)
+      .map((o) => ({
+        ...o,
+        parent_ref: d.ref && o.parent_ref === d.ref ? null : o.parent_ref,
+        after_ref: d.ref && o.after_ref === d.ref ? null : o.after_ref,
+      }));
+    const suggest = groceryTask && !noGroceryTask && !rest.some((o) => o.ref === GROCERY_REF);
+    setDrafts(suggest ? [...rest, groceryDraft(today)] : rest);
+  };
   const [memories, setMemories] = useState(initialMemories);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,10 +99,9 @@ export function ReviewTray({
       const week = mondayOf(today);
       const { data: have } = await supabase.from("grocery_items").select("name").eq("week_of", week);
       const onList = new Set((have ?? []).map((g) => normName(g.name as string)));
-      const rows = groceries
-        .map(parseIngredientLine)
-        .filter((g) => g.name && !onList.has(normName(g.name)))
-        .map((g) => ({ name: g.name.slice(0, 200), qty: g.qty || null, aisle: g.aisle, auto: false, week_of: week }));
+      const parsed = groceries.map(parseIngredientLine).filter((g) => g.name && !onList.has(normName(g.name)));
+      const saved = await aislesFor(supabase, parsed.map((g) => g.name)).catch(() => new Map<string, string>());
+      const rows = parsed.map((g) => ({ name: g.name.slice(0, 200), qty: g.qty || null, aisle: saved.get(g.name) ?? g.aisle, auto: false, week_of: week }));
       if (rows.length) {
         const { error } = await supabase.from("grocery_items").insert(rows);
         if (error) err = `The groceries didn't save: ${error.message}`;
@@ -144,7 +163,9 @@ export function ReviewTray({
             step={!!d.parent_ref && drafts.some((o) => o.ref === d.parent_ref)}
             after={d.after_ref ? (drafts.find((o) => o.ref === d.after_ref)?.title ?? null) : null}
             onChange={(p) => patch(i, p)}
-            onRemove={() =>
+            onGroceries={d.area === "work" || d.ref === GROCERY_REF ? undefined : () => toGroceries(i)}
+            onRemove={() => {
+              if (d.ref === GROCERY_REF) setNoGroceryTask(true);
               // a removed task's steps stand on their own, and nothing waits on it any more
               setDrafts(
                 drafts
@@ -154,8 +175,8 @@ export function ReviewTray({
                     parent_ref: d.ref && o.parent_ref === d.ref ? null : o.parent_ref,
                     after_ref: d.ref && o.after_ref === d.ref ? null : o.after_ref,
                   })),
-              )
-            }
+              );
+            }}
           />
         ))}
       </ul>
@@ -209,6 +230,17 @@ export function ReviewTray({
 }
 
 const GROCERY_REF = "groceries";
+const groceryDraft = (today: string): DraftTask => ({
+  title: "Get groceries",
+  area: "meals",
+  priority: 2,
+  duration_min: null,
+  plan_date: today,
+  start_at: null,
+  due_at: null,
+  notes: null,
+  ref: GROCERY_REF,
+});
 
 const LENGTHS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 /** The usual lengths, plus whatever Claude guessed if it's something else. */
@@ -223,10 +255,13 @@ function DraftRow({
   after,
   onChange,
   onRemove,
+  onGroceries,
 }: {
   draft: DraftTask;
   today: string;
   projects: string[];
+  /** Send it to the grocery list instead. */
+  onGroceries?: () => void;
   /** A step of the task above it. */
   step: boolean;
   /** The title of the task this one waits on. */
@@ -311,6 +346,15 @@ function DraftRow({
         <DueChip due={draft.due_at} today={today} name={draft.title} onChange={(due_at) => onChange({ due_at })} />
         {draft.area === "work" && <ProjectChip draft={draft} projects={projects} onChange={onChange} />}
         {!step && <PartOfChip draft={draft} today={today} onChange={onChange} />}
+        {onGroceries && (
+          <button
+            onClick={onGroceries}
+            className="min-h-9 rounded-full bg-stone-100 px-3 text-sm text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+            aria-label={`Put ${draft.title || "this"} on the grocery list instead`}
+          >
+            🛒 To groceries
+          </button>
+        )}
         {after && (
           <button
             onClick={() => onChange({ after_ref: null })}

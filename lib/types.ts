@@ -105,6 +105,8 @@ export type Profile = {
   weekly_day: number | null; // 0 = Mon … 6 = Sun
   weekly_time: string | null;
   task_remind_min?: number | null; // heads-up before timed tasks; null = off
+  meeting_remind_min?: number | null; // heads-up before meetings; null = off
+  meeting_remind_scope?: "work" | "all";
   shutdown_time?: string | null; // workday shutdown nudge
   weather_lat?: number | null;
   weather_lon?: number | null;

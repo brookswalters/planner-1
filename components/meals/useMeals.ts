@@ -12,6 +12,7 @@ import {
   type Slot,
 } from "@/lib/meals";
 import { grossSpent, type Txn } from "@/lib/money";
+import { aislesFor, rememberAisle } from "@/lib/grocery-aisles";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addDays } from "@/lib/time";
 
@@ -109,9 +110,11 @@ export function useMeals() {
       const keep = new Set(existing.filter((g) => g.checked || !g.auto).map((g) => normName(g.name)));
       const stale = existing.filter((g) => g.auto && !g.checked).map((g) => g.id);
       if (stale.length) await supabase.from("grocery_items").delete().in("id", stale);
-      const rows = items
-        .filter((i) => !keep.has(normName(i.name)))
-        .map((i) => ({ name: i.name, qty: i.qty, aisle: i.aisle, from_recipe: i.from_recipe, auto: true, checked: false, week_of: wk }));
+      const fresh = items.filter((i) => !keep.has(normName(i.name)));
+      // where you've put these before wins over the recipe's aisle
+      const saved = await aislesFor(supabase, fresh.map((i) => i.name)).catch(() => new Map<string, string>());
+      const rows = fresh
+        .map((i) => ({ name: i.name, qty: i.qty, aisle: saved.get(i.name) ?? i.aisle, from_recipe: i.from_recipe, auto: true, checked: false, week_of: wk }));
       if (rows.length) await supabase.from("grocery_items").insert(rows);
       if (wk === week) setSkipped(sk);
     },
@@ -199,15 +202,17 @@ export function useMeals() {
       setGroceries((list) => list.map((x) => (x.id === g.id ? { ...x, checked: !x.checked } : x)));
       await supabase.from("grocery_items").update({ checked: !g.checked }).eq("id", g.id);
     },
-    add: async (name: string, qty: string, aisle: string) => {
-      await supabase
-        .from("grocery_items")
-        .insert({ name: name.trim().slice(0, 200), qty: qty.trim() || null, aisle, auto: false, week_of: week });
+    add: async (name: string, qty: string) => {
+      const n = name.trim().slice(0, 200);
+      const aisle = (await aislesFor(supabase, [n])).get(n)!;
+      await supabase.from("grocery_items").insert({ name: n, qty: qty.trim() || null, aisle, auto: false, week_of: week });
       await load();
     },
     move: async (id: string, aisle: string) => {
+      const g = groceries.find((x) => x.id === id);
       setGroceries((list) => list.map((x) => (x.id === id ? { ...x, aisle } : x)));
       await supabase.from("grocery_items").update({ aisle }).eq("id", id);
+      if (g) await rememberAisle(supabase, g.name, aisle);
     },
     remove: async (id: string) => {
       setGroceries((list) => list.filter((x) => x.id !== id));

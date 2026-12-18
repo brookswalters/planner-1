@@ -20,6 +20,7 @@ import {
   type NotionPage,
   type SyncTask,
 } from "@/lib/notion";
+import { syncActionItems } from "@/lib/notion-actions";
 import { todayCT } from "@/lib/time";
 import { projectKey, projectName } from "@/lib/work";
 
@@ -600,6 +601,11 @@ export async function syncNotion(admin: Admin, opts: { userId?: string; forcePul
         const since = !fullDue && s.last_pull_at ? new Date(new Date(s.last_pull_at).getTime() - 5 * 60_000).toISOString() : null;
         r.pulled += await links.pullAll(since);
         r.pulled += await pullUser(admin, notion, s, fullDue, ds.optional, links);
+        // Action items on meeting notes pages: new ones become tasks (pushed below like any Work task).
+        r.pulled += await syncActionItems(admin, notion, s.user_id).catch((err) => {
+          console.error("notion action items failed", err);
+          return 0;
+        });
         stamp.last_pull_at = startedAt;
         if (fullDue) stamp.last_full_pull_at = startedAt;
       }
