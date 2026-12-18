@@ -24,6 +24,7 @@ export const NEWS: NewsItem[] = [
       "Fridge tab: “🛒 Add missing” puts what a recipe still needs on the grocery list.",
       "Work → Week recap: tasks finished, wins, Work meetings and open action items for the week, ready to copy into a status update.",
       "Bigger tap targets on the Review and Trips pages.",
+      "Tapping a habit like water quickly several times now counts every tap.",
     ],
     href: "/meals#groceries",
   },

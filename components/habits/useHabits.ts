@@ -63,19 +63,41 @@ export function useHabits() {
   }, [supabase, userId, load]);
 
   /** Set a habit's count for a day (0 removes the check). */
+  // Quick taps (water +1 +1 +1) save one at a time per habit and day, always the latest count,
+  // so an older save can't land after a newer one.
+  const saving = useRef(new Map<string, { want: number; busy: boolean }>());
   const setCount = useCallback(
     async (habitId: string, day: string, count: number) => {
       setData((d) => ({
         ...d,
         checks: [...d.checks.filter((c) => !(c.habit_id === habitId && c.day === day)), ...(count > 0 ? [{ habit_id: habitId, day, count }] : [])],
       }));
-      const q =
-        count > 0
-          ? supabase.from("habit_checks").upsert({ habit_id: habitId, user_id: userId, day, count }, { onConflict: "habit_id,day" })
-          : supabase.from("habit_checks").delete().eq("habit_id", habitId).eq("day", day);
-      const { error } = await q;
-      if (error) await load();
-      return error?.message ?? null;
+      const key = `${habitId}|${day}`;
+      const slot = saving.current.get(key) ?? { want: count, busy: false };
+      slot.want = count;
+      saving.current.set(key, slot);
+      if (slot.busy) return null;
+      slot.busy = true;
+      let err: string | null = null;
+      try {
+        for (;;) {
+          const c = slot.want;
+          const q =
+            c > 0
+              ? supabase.from("habit_checks").upsert({ habit_id: habitId, user_id: userId, day, count: c }, { onConflict: "habit_id,day" })
+              : supabase.from("habit_checks").delete().eq("habit_id", habitId).eq("day", day);
+          const { error } = await q;
+          if (error) {
+            err = error.message;
+            await load();
+            break;
+          }
+          if (slot.want === c) break;
+        }
+      } finally {
+        slot.busy = false;
+      }
+      return err;
     },
     [supabase, userId, load],
   );
