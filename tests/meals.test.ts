@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aisleOf,
   buildGroceries,
+  dueStaples,
   formatNumber,
   groupByAisle,
   isoMinutes,
@@ -197,5 +198,20 @@ describe("Misc section", () => {
       { name: "apples", aisle: "Produce" },
     ]);
     expect(g.map(([a, items]) => [a, items.length])).toEqual([["Produce", 1], ["Misc", 2]]);
+  });
+});
+
+describe("dueStaples", () => {
+  const st = (name: string, every_days: number, last_bought: string | null) => ({ name_key: normName(name), name, every_days, last_bought });
+  it("adds never-bought staples that aren't on the list", () => {
+    expect(dueStaples([st("Milk", 7, null)], [], "2026-12-18").map((s) => s.name)).toEqual(["Milk"]);
+  });
+  it("skips staples already on the list", () => {
+    expect(dueStaples([st("Eggs", 7, null)], ["eggs"], "2026-12-18")).toEqual([]);
+  });
+  it("waits until enough days have passed", () => {
+    const s = [st("Milk", 7, "2026-12-12"), st("Paper towels", 14, "2026-12-10"), st("Coffee", 30, "2026-11-18")];
+    expect(dueStaples(s, [], "2026-12-18").map((x) => x.name)).toEqual(["Coffee"]);
+    expect(dueStaples(s, [], "2026-12-19").map((x) => x.name)).toEqual(["Milk", "Coffee"]);
   });
 });

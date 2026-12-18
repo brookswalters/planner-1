@@ -1,5 +1,6 @@
 "use client";
 import { CookMode } from "./CookMode";
+import { prepare } from "@/components/calendar/ScreenshotImport";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
@@ -9,6 +10,7 @@ import {
   aisleOf,
   groupByAisle,
   matchRecipes,
+  STAPLE_EVERY,
   parseIngredientLine,
   SLOTS,
   thawFor,
@@ -538,13 +540,18 @@ function ImportSheet({ onClose, onDraft }: { onClose: () => void; onDraft: (d: P
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isUrl = /^https?:\/\/\S+$/i.test(input.trim());
-  const read = async () => {
+  const read = async (photo?: File) => {
     setBusy(true);
     setError(null);
+    const img = photo ? await prepare(photo).catch(() => null) : null;
+    if (photo && !img) {
+      setBusy(false);
+      return setError("Couldn't open that picture. Try another one.");
+    }
     const res = await fetch("/api/meals/import", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(isUrl ? { url: input.trim() } : { text: input }),
+      body: JSON.stringify(img ? { image: img.data, mediaType: img.mediaType } : isUrl ? { url: input.trim() } : { text: input }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => null) : null;
     setBusy(false);
@@ -555,7 +562,7 @@ function ImportSheet({ onClose, onDraft }: { onClose: () => void; onDraft: (d: P
     <Sheet open onClose={onClose} title="Add a recipe">
       <div className="space-y-3">
         <p className="text-sm text-stone-500">
-          Paste a recipe link, or the recipe text itself. Claude cleans it into ingredients and steps, and you check it before saving.
+          Paste a recipe link or the recipe text, or pick a photo of a recipe card or cookbook page. Claude cleans it into ingredients and steps, and you check it before saving.
         </p>
         <textarea
           className="input min-h-36"
@@ -566,9 +573,24 @@ function ImportSheet({ onClose, onDraft }: { onClose: () => void; onDraft: (d: P
           maxLength={30000}
         />
         {error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
-        <button className="btn-primary w-full" disabled={busy || input.trim().length < (isUrl ? 8 : 20)} onClick={read}>
+        <button className="btn-primary w-full" disabled={busy || input.trim().length < (isUrl ? 8 : 20)} onClick={() => read()}>
           {busy ? "Reading…" : isUrl ? "Read the link" : "Clean it up"}
         </button>
+        <label className={`btn-outline w-full cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}>
+          📷 From a photo or screenshot
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            aria-label="Recipe photo"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void read(f);
+            }}
+          />
+        </label>
         <button className="btn-ghost w-full" onClick={() => onDraft({ ingredients: [], tags: [] })}>
           Type it in myself
         </button>
@@ -812,6 +834,20 @@ function GroceriesTab({ m }: { m: MealsApi }) {
                           ))}
                         </select>
                       </label>
+                      {(() => {
+                        const on = m.staple.isStaple(g.name);
+                        return (
+                          <button
+                            className={`h-11 w-9 shrink-0 ${on ? "text-amber-600" : "text-stone-400"}`}
+                            aria-label={on ? `Stop buying ${g.name} as a staple` : `Make ${g.name} a staple`}
+                            aria-pressed={on}
+                            title={on ? "Staple: comes back on the list by itself" : "Make it a staple"}
+                            onClick={() => void m.staple.toggle(g.name, g.checked)}
+                          >
+                            {on ? "★" : "☆"}
+                          </button>
+                        );
+                      })()}
                       {!g.auto && (
                         <button
                           className="h-11 w-11 shrink-0 text-stone-400"
@@ -829,9 +865,69 @@ function GroceriesTab({ m }: { m: MealsApi }) {
           ))}
         </div>
       )}
+      <StaplesCard m={m} />
       <p className="text-xs text-stone-500">
-        Sorted by store aisle: {AISLES.slice(0, 4).join(", ")}, and so on, then Household, Personal care, Office &amp; school, Pets and Misc. Tap ⇄ to move something; it goes there next time too.
+        Sorted by store aisle: {AISLES.slice(0, 4).join(", ")}, and so on, then Household, Personal care, Office &amp; school, Pets and Misc. Tap ⇄ to move something; it goes there next time too. Tap ☆ to make something a staple.
       </p>
+    </section>
+  );
+}
+
+function StaplesCard({ m }: { m: MealsApi }) {
+  const [name, setName] = useState("");
+  return (
+    <section className="card space-y-2 p-3" aria-label="Staples">
+      <H2>Staples</H2>
+      <p className="text-sm text-stone-500">
+        Things you always buy. Once it&apos;s been long enough since you checked one off, it goes back on the list by itself.
+      </p>
+      {m.staples.length > 0 && (
+        <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+          {m.staples.map((st) => (
+            <li key={st.name_key} className="flex items-center gap-2 py-1">
+              <span className="min-w-0 flex-1 truncate">{st.name}</span>
+              <select
+                className="input w-auto py-1 text-sm"
+                aria-label={`How often for ${st.name}`}
+                value={st.every_days}
+                onChange={(e) => void m.staple.setEvery(st.name_key, Number(e.target.value))}
+              >
+                {STAPLE_EVERY.map((o) => (
+                  <option key={o.days} value={o.days}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <button className="h-11 w-11 shrink-0 text-stone-400" aria-label={`Stop buying ${st.name} as a staple`} onClick={() => void m.staple.toggle(st.name)}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const n = parseIngredientLine(name).name.trim();
+          if (!n || m.staple.isStaple(n)) return setName("");
+          setName("");
+          await m.staple.toggle(n);
+          await m.reload();
+        }}
+      >
+        <input
+          className="input flex-1"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="milk, eggs, paper towels…"
+          aria-label="Add a staple"
+          maxLength={200}
+        />
+        <button className="btn-outline" disabled={!name.trim()}>
+          Add
+        </button>
+      </form>
     </section>
   );
 }
@@ -844,6 +940,7 @@ function FridgeTab({ m, onOpen }: { m: MealsApi; onOpen: (r: Recipe) => void }) 
   const [text, setText] = useState("");
   const [ask, setAsk] = useState<{ busy: boolean; error: string | null; out: Suggestion | null }>({ busy: false, error: null, out: null });
   const [planned, setPlanned] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const matches = useMemo(
     () =>
       matchRecipes(
@@ -857,6 +954,12 @@ function FridgeTab({ m, onOpen }: { m: MealsApi; onOpen: (r: Recipe) => void }) 
   const makeTonight = async (r: Recipe) => {
     await m.setMeal(m.today, "dinner", { recipe_id: r.id }, tonight?.id);
     setPlanned(r.title);
+    setAdded(null);
+  };
+  const addMissing = async (title: string, missing: string[]) => {
+    const n = await m.grocery.addMany(missing);
+    setPlanned(null);
+    setAdded(n ? `Added ${n} thing${n === 1 ? "" : "s"} for ${title} to the grocery list.` : `Everything for ${title} is already on the list.`);
   };
   const askClaude = async () => {
     setAsk({ busy: true, error: null, out: null });
@@ -942,9 +1045,20 @@ function FridgeTab({ m, onOpen }: { m: MealsApi; onOpen: (r: Recipe) => void }) 
                         : " · nothing to buy"}
                     </span>
                   </button>
-                  <button className="btn-outline shrink-0 text-sm" onClick={() => makeTonight(x.recipe)}>
-                    Make tonight
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                    {x.missing.length > 0 && (
+                      <button
+                        className="btn-ghost text-sm"
+                        aria-label={`Add what's missing for ${x.recipe.title} to the grocery list`}
+                        onClick={() => addMissing(x.recipe.title, x.missing)}
+                      >
+                        🛒 Add missing
+                      </button>
+                    )}
+                    <button className="btn-outline text-sm" onClick={() => makeTonight(x.recipe)}>
+                      Make tonight
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -973,9 +1087,20 @@ function FridgeTab({ m, onOpen }: { m: MealsApi; onOpen: (r: Recipe) => void }) 
                         <span className="block text-sm">{s.why}</span>
                         {s.missing.length > 0 && <span className="block text-sm text-stone-500">Need: {s.missing.join(", ")}</span>}
                       </button>
-                      <button className="btn-outline shrink-0 text-sm" onClick={() => makeTonight(r)}>
-                        Make tonight
-                      </button>
+                      <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                        {s.missing.length > 0 && (
+                          <button
+                            className="btn-ghost text-sm"
+                            aria-label={`Add what's missing for ${r.title} to the grocery list`}
+                            onClick={() => addMissing(r.title, s.missing)}
+                          >
+                            🛒 Add missing
+                          </button>
+                        )}
+                        <button className="btn-outline text-sm" onClick={() => makeTonight(r)}>
+                          Make tonight
+                        </button>
+                      </div>
                     </div>
                   </li>
                 );
@@ -996,6 +1121,11 @@ function FridgeTab({ m, onOpen }: { m: MealsApi; onOpen: (r: Recipe) => void }) 
         {planned && (
           <p role="status" className="text-sm text-stone-600 dark:text-stone-400">
             {planned} is tonight&apos;s dinner. It&apos;s on Today and the grocery list.
+          </p>
+        )}
+        {added && (
+          <p role="status" className="text-sm text-stone-600 dark:text-stone-400">
+            {added}
           </p>
         )}
       </section>

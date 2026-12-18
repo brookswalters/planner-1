@@ -9,7 +9,7 @@ export const BACKUP_TABLES = [
   "people", "person_notes", "us_items", "us_dates", "memories", "journal", "media", "media_settings",
   "money_settings", "accounts", "money_recurring", "money_entries", "transactions", "budgets", "money_goals",
   "home_settings", "upkeep_items", "house_settings", "house_steps", "house_listings", "house_prices",
-  "meal_settings", "recipes", "meal_plan", "grocery_items", "grocery_aisles", "pantry_items",
+  "meal_settings", "recipes", "meal_plan", "grocery_items", "grocery_aisles", "grocery_staples", "pantry_items",
   "pets", "pet_care_items", "pet_care_checks", "pet_weights", "pet_vet_visits", "pet_meds",
   "health_providers", "health_visits", "health_meds", "health_logs", "health_info", "health_daily",
   "gym_settings", "gym_exercises", "gym_routines", "gym_workouts", "gym_sets",

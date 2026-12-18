@@ -460,3 +460,23 @@ export function htmlToText(html: string, max = 30_000): string {
     html.replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, " ").replace(/<(br|p|li|h\d|div|tr)[^>]*>/gi, "\n"),
   ).slice(0, max);
 }
+
+// ---- Staples -------------------------------------------------------------------------------------
+
+export type Staple = { name_key: string; name: string; every_days: number; last_bought: string | null };
+export const STAPLE_EVERY: { days: number; label: string }[] = [
+  { days: 7, label: "Weekly" },
+  { days: 14, label: "Every 2 weeks" },
+  { days: 30, label: "Monthly" },
+];
+
+/** Staples that should go back on the list today: not on it (unchecked) already, and bought long enough ago (or never). */
+export function dueStaples(staples: Staple[], onList: string[], today: string): Staple[] {
+  const on = new Set(onList.map(normName));
+  return staples.filter((s) => {
+    if (on.has(s.name_key)) return false;
+    if (!s.last_bought) return true;
+    const days = Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(s.last_bought + "T12:00:00Z")) / 86_400_000);
+    return days >= s.every_days;
+  });
+}

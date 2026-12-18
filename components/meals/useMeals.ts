@@ -3,8 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import {
   buildGroceries,
+  aisleOf,
+  dueStaples,
   mondayOf,
   normName,
+  type Staple,
   type GroceryItem,
   type MealSettings,
   type PlanEntry,
@@ -34,29 +37,51 @@ export function useMeals() {
   const [pantry, setPantry] = useState<Pantry[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [spend, setSpend] = useState<GrocerySpend>(null);
+  const [staples, setStaples] = useState<Staple[]>([]);
   const seq = useRef(0);
+  const topping = useRef(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
     const n = ++seq.current;
-    const [sR, rR, pR, gR, fR] = await Promise.all([
+    const [sR, rR, pR, gR, fR, stR] = await Promise.all([
       supabase.from("meal_settings").select("dinner_time, thaw_time, grocery_category").maybeSingle(),
       supabase.from("recipes").select("*").order("title"),
       supabase.from("meal_plan").select("id, day, slot, recipe_id, custom").gte("day", week).lte("day", addDays(week, 6)),
       supabase.from("grocery_items").select("*").eq("week_of", week).order("created_at"),
       supabase.from("pantry_items").select("id, name").order("created_at"),
+      supabase.from("grocery_staples").select("name_key, name, every_days, last_bought").order("name"),
     ]);
     if (n !== seq.current) return;
+    const st = (stR.data ?? []) as Staple[];
+    let list = (gR.data ?? []) as GroceryItem[];
+    // Staples that are due go back on this week's list (only when looking at this week).
+    const due = week === mondayOf(today) ? dueStaples(st, list.filter((g) => !g.checked).map((g) => g.name), today) : [];
+    if (due.length && !topping.current) {
+      topping.current = true;
+      try {
+        const aisles = await aislesFor(supabase, due.map((d) => d.name)).catch(() => new Map<string, string>());
+        await supabase
+          .from("grocery_items")
+          .insert(due.map((d) => ({ name: d.name, qty: null, aisle: aisles.get(d.name) ?? aisleOf(d.name), auto: false, week_of: week })));
+        const again = await supabase.from("grocery_items").select("*").eq("week_of", week).order("created_at");
+        list = (again.data ?? list) as GroceryItem[];
+      } finally {
+        topping.current = false;
+      }
+      if (n !== seq.current) return;
+    }
+    setStaples(st);
     const s = sR.data as MealSettings | null;
     setSettings(
       s ? { dinner_time: s.dinner_time.slice(0, 5), thaw_time: s.thaw_time.slice(0, 5), grocery_category: s.grocery_category } : DEFAULTS,
     );
     setRecipes((rR.data ?? []) as Recipe[]);
     setPlan((pR.data ?? []) as PlanEntry[]);
-    setGroceries((gR.data ?? []) as GroceryItem[]);
+    setGroceries(list);
     setPantry((fR.data ?? []) as Pantry[]);
     setLoaded(true);
-  }, [supabase, userId, week]);
+  }, [supabase, userId, week, today]);
 
   useEffect(() => {
     const t = setTimeout(load, 0);
@@ -201,12 +226,31 @@ export function useMeals() {
     toggle: async (g: GroceryItem) => {
       setGroceries((list) => list.map((x) => (x.id === g.id ? { ...x, checked: !x.checked } : x)));
       await supabase.from("grocery_items").update({ checked: !g.checked }).eq("id", g.id);
+      // Checking off a staple counts as buying it; unchecking undoes that.
+      const st = staples.find((x) => x.name_key === normName(g.name));
+      if (st) {
+        const last_bought = !g.checked ? today : null;
+        setStaples((l) => l.map((x) => (x.name_key === st.name_key ? { ...x, last_bought } : x)));
+        await supabase.from("grocery_staples").update({ last_bought }).eq("name_key", st.name_key);
+      }
     },
     add: async (name: string, qty: string) => {
       const n = name.trim().slice(0, 200);
       const aisle = (await aislesFor(supabase, [n])).get(n)!;
       await supabase.from("grocery_items").insert({ name: n, qty: qty.trim() || null, aisle, auto: false, week_of: week });
       await load();
+    },
+    /** Put several things on this week's list, skipping ones already on it. Returns how many were added. */
+    addMany: async (names: string[]) => {
+      const on = new Set(groceries.filter((g) => !g.checked).map((g) => normName(g.name)));
+      const fresh = [...new Map(names.map((n) => n.trim().slice(0, 200)).filter(Boolean).map((n) => [normName(n), n])).entries()]
+        .filter(([k]) => !on.has(k))
+        .map(([, n]) => n);
+      if (!fresh.length) return 0;
+      const aisles = await aislesFor(supabase, fresh);
+      await supabase.from("grocery_items").insert(fresh.map((n) => ({ name: n, qty: null, aisle: aisles.get(n)!, auto: false, week_of: week })));
+      await load();
+      return fresh.length;
     },
     move: async (id: string, aisle: string) => {
       const g = groceries.find((x) => x.id === id);
@@ -215,8 +259,15 @@ export function useMeals() {
       if (g) await rememberAisle(supabase, g.name, aisle);
     },
     remove: async (id: string) => {
+      const g = groceries.find((x) => x.id === id);
       setGroceries((list) => list.filter((x) => x.id !== id));
       await supabase.from("grocery_items").delete().eq("id", id);
+      // Removing a staple skips it this time; it comes back next cycle.
+      const st = g && staples.find((x) => x.name_key === normName(g.name));
+      if (st) {
+        setStaples((l) => l.map((x) => (x.name_key === st.name_key ? { ...x, last_bought: today } : x)));
+        await supabase.from("grocery_staples").update({ last_bought: today }).eq("name_key", st.name_key);
+      }
     },
     clearChecked: async () => {
       const ids = groceries.filter((g) => g.checked).map((g) => g.id);
@@ -265,8 +316,31 @@ export function useMeals() {
     [supabase, today, refresh, load],
   );
 
+  const staple = {
+    isStaple: (name: string) => staples.some((x) => x.name_key === normName(name)),
+    /** Make something a staple, or stop. bought: it's already checked off this time. */
+    toggle: async (name: string, bought = false) => {
+      const key = normName(name);
+      if (!key) return;
+      if (staples.some((x) => x.name_key === key)) {
+        setStaples((l) => l.filter((x) => x.name_key !== key));
+        await supabase.from("grocery_staples").delete().eq("name_key", key);
+        return;
+      }
+      const row = { name_key: key, name: name.trim().slice(0, 200), every_days: 7, last_bought: bought ? today : null };
+      setStaples((l) => [...l, row].sort((a, b) => a.name.localeCompare(b.name)));
+      await supabase.from("grocery_staples").upsert(row, { onConflict: "user_id,name_key" });
+    },
+    setEvery: async (key: string, every_days: number) => {
+      setStaples((l) => l.map((x) => (x.name_key === key ? { ...x, every_days } : x)));
+      await supabase.from("grocery_staples").update({ every_days }).eq("name_key", key);
+    },
+  };
+
   return {
     loaded,
+    staples,
+    staple,
     today,
     week,
     setWeek,
