@@ -89,14 +89,14 @@ export function CardsTile() {
             disabled={busy}
             aria-label={busy ? "Refreshing cards" : "Refresh cards"}
             title="Refresh from Card Vault"
-            className="flex size-9 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-60 dark:hover:bg-stone-800"
+            className="-my-1 flex size-11 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-60 dark:hover:bg-stone-800"
           >
             <span className={busy ? "inline-block animate-spin" : "inline-block"} aria-hidden>
               ↻
             </span>
           </button>
           {open() && (
-            <a href={open()!} target="_blank" rel="noopener noreferrer" className="text-sm text-stone-500 underline-offset-2 hover:underline">
+            <a href={open()!} target="_blank" rel="noopener noreferrer" className="-my-3 inline-block py-3 text-sm text-stone-500 underline-offset-2 hover:underline">
               Card Vault ↗
             </a>
           )}

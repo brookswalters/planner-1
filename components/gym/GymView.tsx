@@ -59,7 +59,7 @@ export function GymView() {
       <header>
         <div className="flex items-baseline justify-between gap-2">
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Gym</h1>
-          <Link href="/health" className="text-sm text-stone-500 underline-offset-2 hover:underline">
+          <Link href="/health" className="-my-3 inline-block py-3 text-sm text-stone-500 underline-offset-2 hover:underline">
             Health →
           </Link>
         </div>

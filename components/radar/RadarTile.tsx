@@ -16,7 +16,7 @@ export function RadarTile() {
   return (
     <section className="card p-4" aria-label="Due this week">
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <Link href="/radar" className="font-semibold underline-offset-2 hover:underline">
+        <Link href="/radar" className="-my-3 inline-block py-3 font-semibold underline-offset-2 hover:underline">
           Due this week
         </Link>
         {sum.dollars > 0 && <span className="tnum text-sm text-stone-500">{money(sum.dollars)}</span>}

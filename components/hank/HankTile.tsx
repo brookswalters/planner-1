@@ -14,7 +14,7 @@ function PetRow({ h }: { h: H }) {
   return (
     <div className="py-3 first:pt-0 last:pb-0" aria-label={`${h.pet.name} today`} role="group">
       <div className="mb-2 flex items-baseline justify-between">
-        <Link href={`/pets?pet=${h.pet.id}`} className="font-semibold underline-offset-2 hover:underline">
+        <Link href={`/pets?pet=${h.pet.id}`} className="-my-3 inline-block py-3 font-semibold underline-offset-2 hover:underline">
           {petEmoji(h.pet)} {h.pet.name}
           {h.items.length > 0 && (
             <span className="tnum ml-1 text-sm font-normal text-stone-500">
@@ -70,7 +70,7 @@ export function HankTile() {
     <section className="card p-4" aria-label="Pets today">
       <div className="mb-2 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{h.pets.length > 1 ? "Pets" : h.pet.name}</h2>
-        <Link href="/pets" className="text-sm text-stone-500 underline-offset-2 hover:underline">
+        <Link href="/pets" className="-my-3 inline-block px-1 py-3 text-sm text-stone-500 underline-offset-2 hover:underline">
           Open
         </Link>
       </div>

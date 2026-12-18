@@ -74,7 +74,7 @@ export function GymShotImport({ g, onError }: { g: GymApi; onError: (e: string |
     <section className="card min-w-0 space-y-2 p-4 md:col-span-2" aria-label="Gym app screenshot">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <h2 className="whitespace-nowrap text-sm font-semibold uppercase tracking-wide text-stone-500">📷 From your gym&apos;s app</h2>
-        <button className="btn-ghost -mr-2 min-h-9 px-2 text-sm" onClick={() => setHow(!how)}>
+        <button className="btn-ghost -mr-2 min-h-11 px-3 text-sm" onClick={() => setHow(!how)}>
           {how ? "Hide how" : "How"}
         </button>
       </div>

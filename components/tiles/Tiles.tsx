@@ -130,11 +130,11 @@ export function SlippingTile({ onOpen }: { onOpen: (t: Task) => void }) {
         <ul className="space-y-1">
           {slipping.map((t) => (
             <li key={t.id} className="flex min-h-11 items-center gap-2">
-              <button className="min-w-0 flex-1 truncate text-left" onClick={() => onOpen(t)}>
+              <button className="min-h-11 min-w-0 flex-1 truncate text-left" onClick={() => onOpen(t)}>
                 {t.title}
               </button>
               <span className="tnum text-sm text-amber-600">{t.rollover_count}×</span>
-              <button className="rounded-full border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700" onClick={() => moveToSomeday(t.id)}>
+              <button className="min-h-11 rounded-full border border-stone-300 px-3 text-xs dark:border-stone-700" onClick={() => moveToSomeday(t.id)}>
                 Someday
               </button>
             </li>

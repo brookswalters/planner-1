@@ -52,7 +52,7 @@ export function OnThisDayTile() {
       <ul className="space-y-1.5">
         {list.map((m) => (
           <li key={m.id}>
-            <Link href="/memories" className="flex gap-2 hover:underline">
+            <Link href="/memories" className="flex min-h-11 items-center gap-2 hover:underline">
               <span aria-hidden>{KIND_META[m.kind].emoji}</span>
               <span className="min-w-0 flex-1">
                 <span className="font-medium">{m.title}</span>

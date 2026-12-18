@@ -67,7 +67,7 @@ export function SomedayRow({
       }}
     >
       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${AREA_META[task.area].dot}`} />
-      <button className="min-w-0 flex-1 truncate text-left" onClick={() => (shown && !editing ? setShown(false) : onOpen())}>
+      <button className="min-h-11 min-w-0 flex-1 truncate text-left" onClick={() => (shown && !editing ? setShown(false) : onOpen())}>
         {task.title}
       </button>
       <button className="btn-outline min-h-10 shrink-0 px-3 text-sm" onClick={onToday}>

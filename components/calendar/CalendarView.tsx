@@ -242,13 +242,13 @@ export function CalendarView() {
             </button>
           ))}
         </div>
-        <button className="btn-ghost w-11 px-0 text-xl" onClick={() => go(-1)} aria-label={view === "week" ? "Previous week" : "Previous month"}>
+        <button className="btn-ghost w-11 shrink-0 px-0 text-xl" onClick={() => go(-1)} aria-label={view === "week" ? "Previous week" : "Previous month"}>
           ‹
         </button>
         <button className="btn-outline min-h-11 px-3" onClick={jumpToday}>
           Today
         </button>
-        <button className="btn-ghost w-11 px-0 text-xl" onClick={() => go(1)} aria-label={view === "week" ? "Next week" : "Next month"}>
+        <button className="btn-ghost w-11 shrink-0 px-0 text-xl" onClick={() => go(1)} aria-label={view === "week" ? "Next week" : "Next month"}>
           ›
         </button>
       </div>

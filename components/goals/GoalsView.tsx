@@ -40,7 +40,7 @@ export function GoalsView() {
             <section key={g.id} className="card p-5" aria-label={g.name}>
               <div className="flex items-start justify-between">
                 <h2 className="text-lg font-semibold">{g.name}</h2>
-                <button className="btn-ghost min-h-9 px-2 text-sm" onClick={() => setEditing(g)}>
+                <button className="btn-ghost min-h-11 px-3 text-sm" onClick={() => setEditing(g)}>
                   Edit
                 </button>
               </div>

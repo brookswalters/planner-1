@@ -335,7 +335,7 @@ function Letterboxd({ m }: { m: MediaApi }) {
           disabled={busy}
           onChange={(e) => importFiles(e.target.files)}
           aria-label="Letterboxd export"
-          className="block w-full text-sm"
+          className="block min-h-11 w-full py-2 text-sm"
         />
       </label>
       <p className="text-xs text-stone-500">

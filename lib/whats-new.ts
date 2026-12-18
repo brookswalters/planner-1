@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-20-shopping-and-plan",
+    date: "2026-12-20",
+    title: "Shopping mode, Plan my week and meeting carry-over",
+    items: [
+      "Groceries → 🛒 Shopping mode: the list full screen with big rows by aisle, and the screen stays on. Checked things drop into “In the cart”.",
+      "Plan → ✨ Plan my week: Claude suggests dinners for the week's open days from your saved recipes (using what's in the fridge, no repeats). Change any pick, then save.",
+      "Starting a meeting's notes in Notion now carries over action items still open from last time. Ticking one off still ticks the task.",
+      "Work → Week recap → 📝 Save to Notion saves the week to your documents database (saving the same week again replaces it).",
+      "Quick taps on routine steps, pet care and grocery checkboxes always save in the right order.",
+      "Bigger tap targets on Today, Calendar, Work, Pets, Memories, Goals, Gym and Health.",
+    ],
+    href: "/meals#groceries",
+  },
+  {
     id: "2026-12-19-prep-staples-recap",
     date: "2026-12-19",
     title: "Meeting prep, grocery staples and a work week recap",

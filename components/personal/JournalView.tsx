@@ -208,7 +208,7 @@ function OnThisDay({ day, entries }: { day: string; entries: JournalEntry[] }) {
         {memories.map((m) => (
           <li key={m.id} className="flex gap-2">
             <span aria-hidden>{KIND_META[m.kind].emoji}</span>
-            <Link href="/memories" className="hover:underline">
+            <Link href="/memories" className="-my-2.5 inline-block py-2.5 hover:underline">
               {m.title} <span className="text-stone-500">· {year - +m.happened_on.slice(0, 4)}y ago</span>
             </Link>
           </li>

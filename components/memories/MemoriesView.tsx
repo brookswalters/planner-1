@@ -152,7 +152,7 @@ function Timeline({ memories, urls, want, onOpen }: { memories: Memory[]; urls: 
               key={k}
               onClick={() => setKind(k)}
               aria-pressed={kind === k}
-              className={`min-h-9 rounded-full px-3 text-sm ${kind === k ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
+              className={`min-h-11 rounded-full px-3 text-sm ${kind === k ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
             >
               {k === "all" ? "All" : `${KIND_META[k].emoji} ${KIND_META[k].label}`}
             </button>
@@ -230,7 +230,7 @@ function Year({ memories, thisYear }: { memories: Memory[]; thisYear: number }) 
             key={yr}
             onClick={() => setYear(yr)}
             aria-pressed={year === yr}
-            className={`tnum min-h-9 rounded-full px-3 text-sm ${year === yr ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
+            className={`tnum min-h-11 rounded-full px-3 text-sm ${year === yr ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-100 dark:bg-stone-800"}`}
           >
             {yr}
           </button>

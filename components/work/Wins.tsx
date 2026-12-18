@@ -60,7 +60,7 @@ export function Wins({ w, onLinks }: { w: WorkApi; onLinks: () => void }) {
                   key={t}
                   aria-pressed={filter === t}
                   onClick={() => setFilter(filter === t ? null : t)}
-                  className={`min-h-9 rounded-full px-2.5 text-xs ${filter === t ? "bg-blue-600 text-white" : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"}`}
+                  className={`min-h-11 rounded-full px-3 text-xs ${filter === t ? "bg-blue-600 text-white" : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"}`}
                 >
                   {t}
                 </button>

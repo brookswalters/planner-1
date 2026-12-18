@@ -330,7 +330,7 @@ function Meds({ h, onError }: Props) {
     <section className="card p-4" aria-label="Meds and preventives">
       <div className="mb-2 flex items-baseline justify-between">
         <H2>Meds & preventives</H2>
-        <button className="btn-ghost min-h-9 px-3 text-sm" onClick={() => setAdding(!adding)}>
+        <button className="btn-ghost min-h-11 px-3 text-sm" onClick={() => setAdding(!adding)}>
           {adding ? "Cancel" : "+ Add"}
         </button>
       </div>
@@ -421,7 +421,7 @@ function MedRow({
         <button className="btn-outline min-h-10 px-3 text-sm disabled:opacity-50" onClick={onGiven} disabled={givenToday}>
           {givenToday ? "Given ✓" : "Given today"}
         </button>
-        <button className="btn-ghost min-h-10 px-2 text-sm" onClick={() => setOpen(!open)} aria-label={`Edit ${m.name}`}>
+        <button className="btn-ghost min-h-11 min-w-11 px-2 text-sm" onClick={() => setOpen(!open)} aria-label={`Edit ${m.name}`}>
           ⋯
         </button>
       </div>
@@ -618,7 +618,7 @@ function Vet({ h, onError }: Props) {
           <span>$</span>
           <input
             key={`${v.id}:${v.cost ?? ""}`}
-            className="tnum w-24 rounded-lg bg-transparent px-1 py-1 outline-none focus:bg-stone-50 dark:focus:bg-stone-900"
+            className="tnum min-h-11 w-24 rounded-lg bg-transparent px-1 py-1 outline-none focus:bg-stone-50 dark:focus:bg-stone-900"
             inputMode="decimal"
             defaultValue={v.cost == null ? "" : Number(v.cost).toFixed(2)}
             placeholder="Cost"
@@ -655,7 +655,7 @@ function Vet({ h, onError }: Props) {
     <section className="card p-4" aria-label="Vet">
       <div className="mb-2 flex items-baseline justify-between">
         <H2>Vet</H2>
-        <button className="btn-ghost min-h-9 px-3 text-sm" onClick={() => setAdding(!adding)}>
+        <button className="btn-ghost min-h-11 px-3 text-sm" onClick={() => setAdding(!adding)}>
           {adding ? "Cancel" : "+ Add visit"}
         </button>
       </div>
@@ -757,7 +757,7 @@ function Vet({ h, onError }: Props) {
                 <span className="tnum w-28 shrink-0 whitespace-nowrap text-stone-500">{prettyDate(v.visit_on, h.today)}</span>
                 <span className="flex-1 font-medium">{v.reason}</span>
                 <button
-                  className="btn-ghost min-h-9 px-2 text-xs text-stone-400"
+                  className="btn-ghost min-h-11 px-2 text-xs text-stone-400"
                   onClick={() => remove(v)}
                   aria-label={`Delete ${v.reason}`}
                 >
