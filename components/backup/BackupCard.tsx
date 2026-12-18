@@ -1,8 +1,8 @@
 "use client";
-import { strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { useEffect, useState } from "react";
 import { useData } from "@/components/DataProvider";
-import { BACKUP_TABLES, toCsv } from "@/lib/backup";
+import { type Backup, BACKUP_TABLES, parseBackup, restoreOrder, rowsToRestore, toCsv } from "@/lib/backup";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { lastKey, num } from "./backupStore";
 
@@ -45,12 +45,66 @@ export async function downloadBackup(userId: string, today: string, onProgress: 
   return Object.values(tables).reduce((n, r) => n + r.length, 0);
 }
 
+/** Open a backup zip (or its data.json) picked on this device. */
+export async function readBackupFile(file: File): Promise<Backup> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    let files: Record<string, Uint8Array>;
+    try {
+      files = unzipSync(bytes, { filter: (f) => f.name === "data.json" });
+    } catch {
+      throw new Error("That zip couldn't be opened.");
+    }
+    if (!files["data.json"]) throw new Error("That zip has no data.json, so it isn't a Life Hub backup.");
+    return parseBackup(strFromU8(files["data.json"]));
+  }
+  return parseBackup(strFromU8(bytes));
+}
+
+const BATCH = 500;
+
+/** Add back every row the backup has and your account doesn't. Never changes or deletes a row you already have. */
+export async function restoreBackup(b: Backup, userId: string, onProgress: (s: string) => void) {
+  const sb = supabaseBrowser();
+  const order = restoreOrder();
+  let added = 0;
+  let failed = 0;
+  let i = 0;
+  for (const t of order) {
+    i++;
+    const rows = rowsToRestore(b, t, userId);
+    if (!rows.length) continue;
+    onProgress(`Restoring ${t.replace(/_/g, " ")} (${i} of ${order.length})…`);
+    for (let from = 0; from < rows.length; from += BATCH) {
+      const part = rows.slice(from, from + BATCH);
+      const { error, count } = await sb.from(t).upsert(part, { ignoreDuplicates: true, count: "exact" });
+      if (!error) {
+        added += count ?? 0;
+        continue;
+      }
+      // One bad row fails the whole batch: go one by one so the rest still come back.
+      for (const r of part) {
+        const one = await sb.from(t).upsert(r, { ignoreDuplicates: true, count: "exact" });
+        if (one.error) failed++;
+        else added += one.count ?? 0;
+      }
+    }
+  }
+  return { added, failed };
+}
+
+const fmtDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "an unknown date";
+
 /** Settings → Your data: download everything, and when you last did. */
 export function BackupCard() {
-  const { userId, today } = useData();
+  const { userId, today, refresh } = useData();
   const [last, setLast] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Backup | null>(null);
+  const [rBusy, setRBusy] = useState<string | null>(null);
+  const [rDone, setRDone] = useState<string | null>(null);
   useEffect(() => {
     if (!userId) return;
     const t = setTimeout(() => setLast(num(lastKey(userId))), 0);
@@ -69,6 +123,35 @@ export function BackupCard() {
       setBusy(null);
     }
   };
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setRDone(null);
+    try {
+      setPicked(await readBackupFile(file));
+    } catch (e) {
+      setPicked(null);
+      setRDone((e as Error).message);
+    }
+  };
+  const restore = async () => {
+    if (!userId || !picked) return;
+    setRDone(null);
+    try {
+      const { added, failed } = await restoreBackup(picked, userId, setRBusy);
+      setPicked(null);
+      setRDone(
+        added || failed
+          ? `Added back ${added.toLocaleString("en-US")} rows.${failed ? ` ${failed.toLocaleString("en-US")} couldn't be added (they point at something that's gone).` : ""}`
+          : "Nothing was missing. Everything in the backup is already here.",
+      );
+      refresh();
+    } catch (e) {
+      setRDone(`Couldn't restore: ${(e as Error).message}`);
+    } finally {
+      setRBusy(null);
+    }
+  };
+  const total = picked ? Object.values(picked.tables).reduce((n, r) => n + (r?.length ?? 0), 0) : 0;
   return (
     <section id="backup" className="card space-y-2 p-4" aria-label="Your data">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Your data</h2>
@@ -76,7 +159,7 @@ export function BackupCard() {
         Download everything as one zip: a JSON file with every table and a spreadsheet (CSV) for each. Keep it somewhere private, since it has your money, health and journal.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn-primary" onClick={go} disabled={!!busy}>
+        <button className="btn-primary" onClick={go} disabled={!!busy || !!rBusy}>
           {busy ? "Working…" : "Download everything"}
         </button>
         <span className="text-sm text-stone-500" role="status">
@@ -84,6 +167,44 @@ export function BackupCard() {
         </span>
       </div>
       <p className="text-xs text-stone-500">Made in your browser. Nothing is sent anywhere. Today reminds you once a month.</p>
+      <div className="border-t border-stone-200 pt-3 dark:border-stone-700">
+        <h3 className="text-sm font-semibold">Restore from a backup</h3>
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Adds back anything in the backup that&apos;s missing here. It never changes or deletes what you already have. Photos and files aren&apos;t in the zip.
+        </p>
+        {picked ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-sm">
+              Backup from {fmtDate(picked.exportedAt)} · {total.toLocaleString("en-US")} rows
+            </span>
+            <button className="btn-primary" onClick={restore} disabled={!!rBusy || !!busy}>
+              {rBusy ? "Restoring…" : "Add back what's missing"}
+            </button>
+            <button className="btn-ghost" onClick={() => setPicked(null)} disabled={!!rBusy}>
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <label className="btn-outline mt-2 inline-flex cursor-pointer">
+            Choose a backup file…
+            <input
+              type="file"
+              accept=".zip,.json,application/zip,application/json"
+              className="sr-only"
+              aria-label="Backup file to restore"
+              onChange={(e) => {
+                void pick(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        )}
+        {(rBusy || rDone) && (
+          <p className="mt-2 text-sm text-stone-500" role="status">
+            {rBusy ?? rDone}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
