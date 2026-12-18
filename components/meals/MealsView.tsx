@@ -1,5 +1,6 @@
 "use client";
 import { CookMode } from "./CookMode";
+import { ShoppingMode } from "./ShoppingMode";
 import { prepare } from "@/components/calendar/ScreenshotImport";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
@@ -722,6 +723,7 @@ function RecipeForm({ m, draft, onClose }: { m: MealsApi; draft: Partial<Recipe>
 
 function GroceriesTab({ m }: { m: MealsApi }) {
   const [name, setName] = useState("");
+  const [shopping, setShopping] = useState(false);
   const groups = groupByAisle(m.groceries);
   const checked = m.groceries.filter((g) => g.checked).length;
   const s = m.spend;
@@ -729,12 +731,20 @@ function GroceriesTab({ m }: { m: MealsApi }) {
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <WeekNav m={m} />
-        {checked > 0 && (
-          <button className="btn-ghost" onClick={m.grocery.clearChecked}>
-            Clear {checked} checked
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {checked > 0 && (
+            <button className="btn-ghost" onClick={m.grocery.clearChecked}>
+              Clear {checked} checked
+            </button>
+          )}
+          {m.groceries.length > 0 && (
+            <button className="btn-primary" onClick={() => setShopping(true)}>
+              🛒 Shopping mode
+            </button>
+          )}
+        </div>
       </div>
+      {shopping && <ShoppingMode m={m} onExit={() => setShopping(false)} />}
 
       {s && (
         <Link

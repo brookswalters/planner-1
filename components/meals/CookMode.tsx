@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useWakeLock } from "@/components/useWakeLock";
 import { splitSteps, timerClock, timersIn } from "@/lib/cook";
 
 type Ingredient = { qty?: string | null; name: string };
@@ -33,19 +34,7 @@ export function CookMode({ title, steps: text, ingredients, onExit }: { title: s
   const nextId = useRef(1);
   const touchX = useRef<number | null>(null);
 
-  // Keep the screen on while cooking.
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    const get = () => nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
-    get();
-    const again = () => document.visibilityState === "visible" && get();
-    document.addEventListener("visibilitychange", again);
-    return () => {
-      document.removeEventListener("visibilitychange", again);
-      lock?.release().catch(() => {});
-    };
-  }, []);
+  useWakeLock(); // keep the screen on while cooking
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
