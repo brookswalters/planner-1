@@ -162,6 +162,7 @@ type PickTarget = { day: string; slot: Slot; entry?: PlanEntry };
 
 function PlanTab({ m, onOpenRecipe, onAddRecipe }: { m: MealsApi; onOpenRecipe: (r: Recipe) => void; onAddRecipe: () => void }) {
   const [pick, setPick] = useState<PickTarget | null>(null);
+  const [auto, setAuto] = useState(false);
   const [over, setOver] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const days = weekDates(m.week);
@@ -219,8 +220,16 @@ function PlanTab({ m, onOpenRecipe, onAddRecipe }: { m: MealsApi; onOpenRecipe: 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <WeekNav m={m} />
-          <p className="text-sm text-stone-500">Tap a meal to plan it. The grocery list updates itself.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-stone-500">Tap a meal to plan it. The grocery list updates itself.</p>
+            {m.recipes.length >= 2 && addDays(m.week, 6) >= m.today && (
+              <button className="btn-outline" onClick={() => setAuto(true)}>
+                ✨ Plan my week
+              </button>
+            )}
+          </div>
         </div>
+        {auto && <PlanWeekSheet m={m} onClose={() => setAuto(false)} />}
         <ul className="space-y-2">
           {days.map((day) => {
             const isToday = day === m.today;
@@ -714,6 +723,86 @@ function RecipeForm({ m, draft, onClose }: { m: MealsApi; draft: Partial<Recipe>
         <button className="btn-primary w-full" disabled={busy} onClick={save}>
           {busy ? "Saving…" : "Save recipe"}
         </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ---- Plan my week (Claude suggests dinners for open days; you check them first) -------------------
+
+type DinnerPick = { day: string; recipe_id: string; why: string; on: boolean };
+
+function PlanWeekSheet({ m, onClose }: { m: MealsApi; onClose: () => void }) {
+  const [picks, setPicks] = useState<DinnerPick[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const res = await fetch("/api/meals/plan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ week: m.week }) }).catch(() => null);
+      const data = res ? await res.json().catch(() => null) : null;
+      if (!live) return;
+      setBusy(false);
+      if (!res?.ok || !data) return setNote(data?.error ?? "Couldn't reach the server.");
+      setPicks((data.picks as Omit<DinnerPick, "on">[]).map((p) => ({ ...p, on: true })));
+      setNote(data.note ?? null);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [m.week]);
+  const set = (day: string, patch: Partial<DinnerPick>) => setPicks((ps) => ps && ps.map((p) => (p.day === day ? { ...p, ...patch } : p)));
+  const chosen = (picks ?? []).filter((p) => p.on);
+  const save = async () => {
+    setSaving(true);
+    for (const p of chosen) {
+      const existing = m.plan.find((x) => x.day === p.day && x.slot === "dinner");
+      if (!existing) await m.setMeal(p.day, "dinner", { recipe_id: p.recipe_id });
+    }
+    setSaving(false);
+    onClose();
+  };
+  return (
+    <Sheet open onClose={onClose} title="Plan my week">
+      <div className="space-y-3">
+        <p className="text-sm text-stone-500">
+          Claude suggests dinners for this week&apos;s open days from your saved recipes. It sees recipe names and ingredients, recent dinners and the fridge list. Nothing else.
+        </p>
+        {busy && <p className="py-4 text-center text-stone-500">Thinking…</p>}
+        {note && <p className="text-sm text-stone-600 dark:text-stone-400">{note}</p>}
+        {picks && picks.length > 0 && (
+          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+            {picks.map((p) => (
+              <li key={p.day} className="flex flex-wrap items-center gap-2 py-2">
+                <label className="flex min-h-11 w-32 items-center gap-2 font-medium">
+                  <input type="checkbox" className="h-5 w-5 accent-amber-700" checked={p.on} onChange={(e) => set(p.day, { on: e.target.checked })} />
+                  {prettyDate(p.day, m.today)}
+                </label>
+                <div className="min-w-0 flex-1">
+                  <select
+                    className="input"
+                    aria-label={`Dinner for ${prettyDate(p.day, m.today)}`}
+                    value={p.recipe_id}
+                    onChange={(e) => set(p.day, { recipe_id: e.target.value, why: "" })}
+                  >
+                    {m.recipes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title}
+                      </option>
+                    ))}
+                  </select>
+                  {p.why && <span className="mt-1 block text-xs text-stone-500">{p.why}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {picks && picks.length > 0 && (
+          <button className="btn-primary w-full" disabled={saving || chosen.length === 0} onClick={save}>
+            {saving ? "Saving…" : `Plan ${chosen.length} dinner${chosen.length === 1 ? "" : "s"}`}
+          </button>
+        )}
       </div>
     </Sheet>
   );
