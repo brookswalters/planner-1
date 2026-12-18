@@ -5,6 +5,8 @@ import { prepare } from "@/components/calendar/ScreenshotImport";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
+import { useData } from "@/components/DataProvider";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import {
   AISLES,
   aisleName,
@@ -14,6 +16,7 @@ import {
   STAPLE_EVERY,
   parseIngredientLine,
   SLOTS,
+  shopDays,
   thawFor,
   type Ingredient,
   type MealSettings,
@@ -754,15 +757,63 @@ function PlanWeekSheet({ m, onClose }: { m: MealsApi; onClose: () => void }) {
   }, [m.week]);
   const set = (day: string, patch: Partial<DinnerPick>) => setPicks((ps) => ps && ps.map((p) => (p.day === day ? { ...p, ...patch } : p)));
   const chosen = (picks ?? []).filter((p) => p.on);
+  const [shop, setShop] = useState<{ days: string[]; day: string } | null>(null);
+  const { addTasks } = useData();
   const save = async () => {
     setSaving(true);
     for (const p of chosen) {
       const existing = m.plan.find((x) => x.day === p.day && x.slot === "dinner");
       if (!existing) await m.setMeal(p.day, "dinner", { recipe_id: p.recipe_id });
     }
+    // Offer a shopping trip before the first dinner, unless one is already on the list.
+    const { count } = await supabaseBrowser()
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["todo", "doing"])
+      .or("title.ilike.%grocer%,title.ilike.%shopping list%");
+    setSaving(false);
+    const first = chosen.map((p) => p.day).sort()[0] ?? null;
+    if (count === 0 && first && first >= m.today) {
+      const days = shopDays(m.today, first);
+      setShop({ days, day: days.at(-1)! });
+    } else onClose();
+  };
+  const addTrip = async () => {
+    if (!shop) return;
+    setSaving(true);
+    await addTasks(
+      [{ title: "Go grocery shopping", area: "meals", priority: 2, duration_min: 45, plan_date: shop.day, start_at: null, due_at: null, notes: null }],
+      { source: "meals" },
+    );
     setSaving(false);
     onClose();
   };
+  if (shop)
+    return (
+      <Sheet open onClose={onClose} title="Add a shopping trip?">
+        <div className="space-y-3">
+          <p>Dinners are planned. Want a &ldquo;Go grocery shopping&rdquo; task before the first one? Its 🛒 button opens the list.</p>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Day</span>
+            <select className="input" value={shop.day} onChange={(e) => setShop({ ...shop, day: e.target.value })}>
+              {shop.days.map((d) => (
+                <option key={d} value={d}>
+                  {prettyDate(d, m.today)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <button className="btn-ghost flex-1" onClick={onClose}>
+              No thanks
+            </button>
+            <button className="btn-primary flex-[2]" onClick={addTrip} disabled={saving}>
+              {saving ? "Adding…" : "Add the task"}
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet open onClose={onClose} title="Plan my week">
       <div className="space-y-3">

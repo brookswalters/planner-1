@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   aisleOf,
+  shopDays,
+  rateAfterDinner,
   buildGroceries,
   dueStaples,
   formatNumber,
@@ -213,5 +215,25 @@ describe("dueStaples", () => {
     const s = [st("Milk", 7, "2026-12-12"), st("Paper towels", 14, "2026-12-10"), st("Coffee", 30, "2026-11-18")];
     expect(dueStaples(s, [], "2026-12-18").map((x) => x.name)).toEqual(["Coffee"]);
     expect(dueStaples(s, [], "2026-12-19").map((x) => x.name)).toEqual(["Milk", "Coffee"]);
+  });
+});
+
+describe("shopDays", () => {
+  it("runs from today to the day before the first dinner", () => {
+    expect(shopDays("2026-12-18", "2026-12-21")).toEqual(["2026-12-18", "2026-12-19", "2026-12-20"]);
+    expect(shopDays("2026-12-18", "2026-12-18")).toEqual(["2026-12-18"]);
+    expect(shopDays("2026-12-18", null)).toEqual(["2026-12-18"]);
+    expect(shopDays("2026-12-01", "2026-12-30")).toHaveLength(7);
+  });
+});
+
+describe("rateAfterDinner", () => {
+  it("👍 lifts to 4 and keeps 5, 👎 drops to 2 and keeps 1", () => {
+    expect(rateAfterDinner(null, true)).toBe(4);
+    expect(rateAfterDinner(5, true)).toBe(5);
+    expect(rateAfterDinner(2, true)).toBe(4);
+    expect(rateAfterDinner(null, false)).toBe(2);
+    expect(rateAfterDinner(1, false)).toBe(1);
+    expect(rateAfterDinner(5, false)).toBe(2);
   });
 });

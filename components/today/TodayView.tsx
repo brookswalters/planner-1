@@ -14,6 +14,7 @@ import { CheckinTile } from "@/components/mood/CheckinTile";
 import { BackupNudge } from "@/components/backup/BackupNudge";
 import { UsTile } from "@/components/us/UsTile";
 import { HankTile } from "@/components/hank/HankTile";
+import { DinnerRateTile } from "@/components/meals/DinnerRateTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
 import { PlayTile } from "@/components/play/PlayTile";
@@ -118,6 +119,7 @@ export function TodayView() {
           <HabitsTile />
           <CheckinTile />
           <PlanNudgeTile />
+          <DinnerRateTile />
           <TomorrowTile />
           <RadarTile />
           <WeatherStrip />

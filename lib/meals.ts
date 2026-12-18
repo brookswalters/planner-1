@@ -1,6 +1,6 @@
 // Meals: pure helpers shared by the page, the API routes and tests.
 // Ingredients are kept as { name, qty, aisle } with qty as free text ("2 lb", "1 1/2 cups").
-import { weekDates } from "./time";
+import { addDays, weekDates } from "./time";
 
 export const AISLES = [
   "Produce",
@@ -479,4 +479,17 @@ export function dueStaples(staples: Staple[], onList: string[], today: string): 
     const days = Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(s.last_bought + "T12:00:00Z")) / 86_400_000);
     return days >= s.every_days;
   });
+}
+
+/** Days you could shop before the first planned dinner: today up to the day before it (at most a week). The last one is the default. */
+export function shopDays(today: string, firstDinner: string | null): string[] {
+  const out = [today];
+  if (!firstDinner) return out;
+  for (let d = addDays(today, 1); d < firstDinner && out.length < 7; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Stars after a 👍 (at least 4) or 👎 (at most 2) on last night's dinner. */
+export function rateAfterDinner(rating: number | null, liked: boolean): number {
+  return liked ? Math.max(rating ?? 0, 4) : Math.min(rating ?? 5, 2);
 }

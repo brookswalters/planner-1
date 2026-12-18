@@ -36,6 +36,7 @@ export async function POST(req: Request) {
     title: r.title as string,
     minutes: (Number(r.prep_min) || 0) + (Number(r.cook_min) || 0) || null,
     ingredients: ((r.ingredients ?? []) as { name?: unknown }[]).map((i) => String(i?.name ?? "")).filter(Boolean),
+    rating: (r.rating as number | null) ?? null,
   }));
   if (recipes.length < 2) return NextResponse.json({ picks: [], note: "Save a few recipes first." });
   const titleOf = new Map(recipes.map((r) => [r.id, r.title]));
