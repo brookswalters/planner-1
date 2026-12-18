@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useData } from "@/components/DataProvider";
 import { IconFocus, IconMoon } from "@/components/icons";
 import { GoalsTile, SlippingTile, WeekTile } from "@/components/tiles/Tiles";
@@ -31,16 +31,17 @@ import { Timeline } from "./Timeline";
 import { Top3 } from "./Top3";
 import { WeekPriorities } from "./WeekPriorities";
 
-function useMediaQuery(query: string) {
-  const [match, setMatch] = useState(false);
-  useEffect(() => {
-    const mq = matchMedia(query);
-    const on = () => setMatch(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, [query]);
-  return match;
+/** null until known (server render and hydration), so a tile placed by screen width mounts once, in its real spot. */
+function useMediaQuery(query: string): boolean | null {
+  return useSyncExternalStore(
+    (on) => {
+      const mq = matchMedia(query);
+      mq.addEventListener("change", on);
+      return () => mq.removeEventListener("change", on);
+    },
+    () => matchMedia(query).matches,
+    () => null,
+  );
 }
 
 export function TodayView() {
@@ -107,13 +108,13 @@ export function TodayView() {
         <div className="flex min-w-0 flex-col gap-4">
           <Top3 onOpen={open} />
           <WeekPriorities />
-          {!wide && <BrainDump />}
+          {wide === false && <BrainDump />}
           <Timeline onOpen={open} />
           {/* Wide screens: the reflective tiles sit under the timeline so the columns stay even. */}
-          {wide && reflect}
+          {wide === true && reflect}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          {wide && <BrainDump />}
+          {wide === true && <BrainDump />}
           <TaskList onOpen={open} />
           <DueSoon />
           <HabitsTile />
@@ -131,7 +132,7 @@ export function TodayView() {
           <PlayTile />
           <CardsTile />
           <BackupNudge />
-          {!wide && reflect}
+          {wide === false && reflect}
         </div>
       </div>
 

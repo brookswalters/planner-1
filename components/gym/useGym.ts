@@ -23,7 +23,7 @@ const EMPTY: Data = { loaded: false, ready: true, goal: 3, appleLast: null, exer
 /** Everything on the Gym page. Owner-only; never sent to Claude. Reloads when the planner's tasks change (finishing a Gym task logs the workout). */
 export function useGym({ full = true }: { full?: boolean } = {}) {
   const supabase = supabaseBrowser();
-  const { userId, today, tasks, refresh } = useData();
+  const { userId, today, tasksVersion, refresh } = useData();
   const [data, setData] = useState<Data>(EMPTY);
   const seq = useRef(0);
 
@@ -59,7 +59,7 @@ export function useGym({ full = true }: { full?: boolean } = {}) {
   useEffect(() => {
     const t = setTimeout(load, 50);
     return () => clearTimeout(t);
-  }, [load, tasks]);
+  }, [load, tasksVersion]);
 
   /** After routines or workouts change: make or clear today's Gym task, then refresh Today and this page. */
   const sync = useCallback(async () => {

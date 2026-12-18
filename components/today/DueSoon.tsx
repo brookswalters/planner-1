@@ -10,7 +10,7 @@ type Row = Pick<Task, "id" | "title" | "plan_date" | "due_at">;
 
 /** Deadlines in the next week (or missed) for tasks that aren't on today's list, so nothing sneaks up. */
 export function DueSoon() {
-  const { userId, today, tasks, updateTask, refresh } = useData();
+  const { userId, today, tasksVersion, updateTask, refresh } = useData();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function DueSoon() {
     return () => {
       live = false;
     };
-  }, [userId, today, tasks, tick]);
+  }, [userId, today, tasksVersion, tick]);
   if (!rows?.length) return null;
   return (
     <section className="card p-4" aria-label="Due soon">

@@ -62,6 +62,7 @@ export function useWork() {
         .select("id, title, completed_at")
         .eq("area", "work")
         .eq("status", "done")
+        .is("skill_id", null) // Learning steps aren't wins
         .gte("completed_at", ctToISO(addDays(today, -7), 0))
         .order("completed_at", { ascending: false })
         .limit(50),

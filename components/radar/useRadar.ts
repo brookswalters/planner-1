@@ -9,7 +9,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 /** The radar's rows, loaded in the browser from your own tables (owner-only by RLS). */
 export function useRadar(days?: number) {
-  const { userId, today, tasks } = useData();
+  const { userId, today, tasksVersion } = useData();
   const [items, setItems] = useState<RadarItem[] | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -44,6 +44,6 @@ export function useRadar(days?: number) {
     return () => {
       live = false;
     };
-  }, [userId, today, tasks, days]);
+  }, [userId, today, tasksVersion, days]);
   return items;
 }

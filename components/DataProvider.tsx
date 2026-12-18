@@ -24,6 +24,8 @@ type Snapshot = {
 
 type DataCtx = Snapshot & {
   ready: boolean;
+  /** Changes only when today's tasks really change (not when the same list is loaded again): reload on this, not on `tasks`. */
+  tasksVersion: string;
   userId: string | null;
   profile: Profile | null;
   saveProfile: (patch: Partial<Omit<Profile, "user_id">>) => Promise<string | null>;
@@ -478,10 +480,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     (n ? nav.setAppBadge(n) : nav.clearAppBadge?.())?.catch(() => {});
   }, [ready, snap.tasks, snap.today]);
 
+  const tasksVersion = useMemo(
+    () => snap.tasks.map((t) => `${t.id}:${t.status}:${t.plan_date ?? ""}:${t.updated_at ?? ""}`).join("|"),
+    [snap.tasks],
+  );
+
   const value = useMemo<DataCtx>(
     () => ({
       ...snap,
       ready,
+      tasksVersion,
       userId,
       profile,
       saveProfile,
@@ -505,6 +513,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [
       snap,
       ready,
+      tasksVersion,
       userId,
       profile,
       saveProfile,

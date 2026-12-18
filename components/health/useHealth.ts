@@ -20,7 +20,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 /** Everything on the Health page. Owner-only; never cached on the device or sent to Claude. Reloads when the planner's tasks change, since finishing a dose task on Today updates a med. */
 export function useHealth() {
   const supabase = supabaseBrowser();
-  const { userId, today, tasks, refresh, profile } = useData();
+  const { userId, today, tasksVersion, refresh, profile } = useData();
   const [data, setData] = useState<HealthData>(EMPTY);
   const seq = useRef(0);
 
@@ -50,7 +50,7 @@ export function useHealth() {
   useEffect(() => {
     const t = setTimeout(load, 50);
     return () => clearTimeout(t);
-  }, [load, tasks]);
+  }, [load, tasksVersion]);
 
   /** After a med, visit or doctor changes: make any due Health tasks, then refresh Today and this page. */
   const sync = useCallback(async () => {

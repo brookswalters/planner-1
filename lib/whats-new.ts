@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-restore-and-wins",
+    date: "2026-12-21",
+    title: "Restore a backup, wins from tasks and dinner ratings",
+    items: [
+      "Settings → Your data → Restore from a backup: pick a backup zip and it adds back anything that's missing. It never changes or deletes what you already have.",
+      "Work → Wins: Work tasks you finished this week show up as wins to add with one tap (or ✕ if it wasn't one). Worked out on your device; nothing is sent.",
+      "Whiteboard photos: the review now lists board lines for things you already finished, so you know what to erase.",
+      "After ✨ Plan my week, add a “Go grocery shopping” task on a day before the first dinner. Its 🛒 opens the list.",
+      "The morning after a planned dinner, Today asks how it was. 👍 or 👎 sets the recipe's stars, and Plan my week leans toward the ones you liked.",
+      "Today loads with fewer requests, and checking off a habit no longer reloads a year of history.",
+    ],
+    href: "/settings#backup",
+  },
+  {
     id: "2026-12-20-shopping-and-plan",
     date: "2026-12-20",
     title: "Whiteboard photos, Shopping mode and Plan my week",

@@ -12,7 +12,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 /** Everything on the Car page. Owner-only; never sent to Claude. Reloads when the planner's tasks change. */
 export function useCar() {
   const supabase = supabaseBrowser();
-  const { userId, today, tasks, refresh } = useData();
+  const { userId, today, tasksVersion, refresh } = useData();
   const [data, setData] = useState<Data>(EMPTY);
   const seq = useRef(0);
 
@@ -42,7 +42,7 @@ export function useCar() {
   useEffect(() => {
     const t = setTimeout(load, 50);
     return () => clearTimeout(t);
-  }, [load, tasks]);
+  }, [load, tasksVersion]);
 
   /** After schedules change: make or clear due Car tasks, then refresh Today and this page. */
   const sync = useCallback(async () => {

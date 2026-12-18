@@ -49,19 +49,33 @@ export function useHabits() {
     });
   }, [supabase, userId, today]);
 
+  /** Just today's routine ticks. */
+  const loadDone = useCallback(async () => {
+    const { data: d, error } = await supabase.from("routine_checks").select("step_id").eq("day", today);
+    if (!error) setData((x) => ({ ...x, done: new Set(((d ?? []) as { step_id: string }[]).map((r) => r.step_id)) }));
+  }, [supabase, today]);
+
   useEffect(() => {
     const t = setTimeout(load, 0);
     if (!userId) return () => clearTimeout(t);
     const ch = supabase
       .channel(`habits-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "habit_checks", filter: `user_id=eq.${userId}` }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "routine_checks", filter: `user_id=eq.${userId}` }, () => void load())
+      // Apply the one changed check instead of reloading a year of them on every tap.
+      .on("postgres_changes", { event: "*", schema: "public", table: "habit_checks", filter: `user_id=eq.${userId}` }, (p) => {
+        const row = (p.eventType === "DELETE" ? p.old : p.new) as Partial<HabitCheck>;
+        if (!row.habit_id || !row.day) return void load();
+        setData((d) => {
+          const rest = d.checks.filter((c) => !(c.habit_id === row.habit_id && c.day === row.day));
+          return { ...d, checks: p.eventType === "DELETE" ? rest : [...rest, { habit_id: row.habit_id!, day: row.day!, count: row.count ?? 1 }] };
+        });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "routine_checks", filter: `user_id=eq.${userId}` }, () => void loadDone())
       .subscribe();
     return () => {
       clearTimeout(t);
       void supabase.removeChannel(ch);
     };
-  }, [supabase, userId, load]);
+  }, [supabase, userId, load, loadDone]);
 
   /** Set a habit's count for a day (0 removes the check). */
   const setCount = useCallback(

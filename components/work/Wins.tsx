@@ -201,7 +201,7 @@ function FromTasks({ w }: { w: WorkApi }) {
           <li key={t.id} className="flex min-h-12 items-center gap-2 py-1">
             <span className="min-w-0 flex-1">
               <span className="block">{t.title}</span>
-              <span className="tnum text-xs text-stone-500">Done {prettyDate(ctDateOf(t.completed_at), w.today)}</span>
+              <span className="tnum text-xs text-stone-500">Done {prettyDate(ctDateOf(t.completed_at), w.today).replace(/^(Today|Yesterday)$/, (x) => x.toLowerCase())}</span>
             </span>
             <button
               className="btn-outline shrink-0"

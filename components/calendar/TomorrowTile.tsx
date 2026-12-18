@@ -10,7 +10,7 @@ const SHOW = new Set(["task", "event"] as const);
 
 /** Today: a heads-up when tomorrow is busy or packed, so you can move something tonight. */
 export function TomorrowTile() {
-  const { userId, today, tasks } = useData();
+  const { userId, today, tasksVersion } = useData();
   const [items, setItems] = useState<CalItem[] | null>(null);
   const day = addDays(today, 1);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function TomorrowTile() {
     return () => {
       live = false;
     };
-  }, [userId, day, tasks]);
+  }, [userId, day, tasksVersion]);
   if (!items) return null;
   const load = dayLoad(items);
   const level = loadLevel(load);

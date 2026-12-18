@@ -8,7 +8,7 @@ import { tripForToday, tripPhase, tripProgress, type Trip, type TripItem } from 
 
 /** Today: a countdown to the next trip (within 30 days) with packing and to-dos left, or "Day 2 of 5" while away. */
 export function TripTile() {
-  const { userId, today, tasks } = useData();
+  const { userId, today, tasksVersion } = useData();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [items, setItems] = useState<TripItem[]>([]);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function TripTile() {
     return () => {
       live = false;
     };
-  }, [userId, today, tasks]);
+  }, [userId, today, tasksVersion]);
   if (!trip?.start_on) return null;
   const p = tripProgress(items);
   const end = trip.end_on ?? trip.start_on;

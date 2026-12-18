@@ -47,7 +47,7 @@ const EMPTY: HankData = {
 /** Everything for one pet (the first unless petId says). Reloads when the planner's tasks change, since finishing a dose task updates a med. */
 export function useHank({ full = false, petId = null }: { full?: boolean; petId?: string | null } = {}) {
   const supabase = supabaseBrowser();
-  const { userId, today, tasks, refresh } = useData();
+  const { userId, today, tasksVersion, refresh } = useData();
   const [data, setData] = useState<HankData>(EMPTY);
   const seq = useRef(0);
 
@@ -111,7 +111,7 @@ export function useHank({ full = false, petId = null }: { full?: boolean; petId?
   useEffect(() => {
     const t = setTimeout(load, 100);
     return () => clearTimeout(t);
-  }, [load, tasks]);
+  }, [load, tasksVersion]);
 
   // Checklist ticks from the other device.
   useEffect(() => {

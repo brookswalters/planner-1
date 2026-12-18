@@ -770,7 +770,7 @@ function PlanWeekSheet({ m, onClose }: { m: MealsApi; onClose: () => void }) {
       .from("tasks")
       .select("id", { count: "exact", head: true })
       .in("status", ["todo", "doing"])
-      .or("title.ilike.%grocer%,title.ilike.%shopping list%");
+      .or("title.ilike.%grocer%,title.ilike.%shopping%list%");
     setSaving(false);
     const first = chosen.map((p) => p.day).sort()[0] ?? null;
     if (count === 0 && first && first >= m.today) {
