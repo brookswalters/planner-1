@@ -15,8 +15,9 @@ export const NEWS: NewsItem[] = [
   {
     id: "2026-12-20-shopping-and-plan",
     date: "2026-12-20",
-    title: "Shopping mode, Plan my week and meeting carry-over",
+    title: "Whiteboard photos, Shopping mode and Plan my week",
     items: [
+      "Today → brain dump → 📷 Photo: snap your whiteboard (or a notebook page or sticky note) and its to-dos land in the review tray. Things already in your planner are left off, and the photo isn't kept.",
       "Groceries → 🛒 Shopping mode: the list full screen with big rows by aisle, and the screen stays on. Checked things drop into “In the cart”.",
       "Plan → ✨ Plan my week: Claude suggests dinners for the week's open days from your saved recipes (using what's in the fridge, no repeats). Change any pick, then save.",
       "Starting a meeting's notes in Notion now carries over action items still open from last time. Ticking one off still ticks the task.",

@@ -8,6 +8,7 @@ import type { Incident } from "@/lib/work";
 import type { MemoryDraft } from "@/lib/memories";
 import { todayCT } from "@/lib/time";
 import type { DraftTask } from "@/lib/types";
+import { prepare } from "@/components/calendar/ScreenshotImport";
 import { ReviewTray } from "./ReviewTray";
 import { SiriInbox } from "./SiriInbox";
 
@@ -23,7 +24,10 @@ export function BrainDump() {
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftTask[] | null>(null);
   const [memories, setMemories] = useState<MemoryDraft[]>([]);
-  const [groceries, setGroceries] = useState<{ items: string[]; task: boolean }>({ items: [], task: false });
+  const [groceries, setGroceries] = useState<{
+    items: string[];
+    task: boolean;
+  }>({ items: [], task: false });
   const [quick, setQuick] = useState(false);
   const [round, setRound] = useState(0); // a fresh tray for each Organize
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -43,7 +47,10 @@ export function BrainDump() {
     };
   }, [supabase]);
   const searchSeen = async () => {
-    const { data } = await supabase.rpc("oncall_search", { p_text: text, p_limit: 3 });
+    const { data } = await supabase.rpc("oncall_search", {
+      p_text: text,
+      p_limit: 3,
+    });
     setSeen((data ?? []) as Incident[]);
   };
 
@@ -68,21 +75,57 @@ export function BrainDump() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? `Parse failed (${res.status})`);
-      const tasks = (json.tasks ?? []) as DraftTask[];
-      const mems = (json.memories ?? []) as MemoryDraft[];
-      const groc = (json.groceries ?? []) as string[];
-      if (!tasks.length && !mems.length && !groc.length) setError("Didn't find anything to do in that. Try again with a bit more detail?");
-      else {
-        setDrafts(tasks);
-        setMemories(mems);
-        setGroceries({ items: groc, task: !!json.groceryTask });
-        setQuick(!!json.quick);
-        setRound((r) => r + 1);
-      }
+      show(json, "Didn't find anything to do in that. Try again with a bit more detail?");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Show what a read found in the review tray.
+  const show = (
+    json: {
+      tasks?: DraftTask[];
+      memories?: MemoryDraft[];
+      groceries?: string[];
+      groceryTask?: boolean;
+      quick?: boolean;
+    },
+    nothing: string,
+  ) => {
+    const tasks = json.tasks ?? [];
+    const mems = json.memories ?? [];
+    const groc = json.groceries ?? [];
+    if (!tasks.length && !mems.length && !groc.length) return setError(nothing);
+    setDrafts(tasks);
+    setMemories(mems);
+    setGroceries({ items: groc, task: !!json.groceryTask });
+    setQuick(!!json.quick);
+    setRound((r) => r + 1);
+  };
+
+  // A photo of a whiteboard, notebook page or sticky note: Claude reads the handwriting into the same tray.
+  const [reading, setReading] = useState(false);
+  const readPhoto = async (file: File) => {
+    if (busy || reading) return;
+    setReading(true);
+    setError(null);
+    try {
+      const img = await prepare(file).catch(() => null);
+      if (!img) throw new Error("Couldn't open that photo. Try another one.");
+      const res = await fetch("/api/parse-image", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ photo: img.data }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? `Couldn't read that photo (${res.status})`);
+      show(json, "Didn't find anything new on that board. Things already in your planner are left off.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setReading(false);
     }
   };
 
@@ -112,23 +155,45 @@ export function BrainDump() {
         className="block min-h-24 w-full resize-y rounded-xl bg-transparent p-2 text-lg leading-relaxed outline-none placeholder:text-stone-400"
         aria-label="What's on today?"
       />
-      <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-xs text-stone-400">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
+        <span className="w-full text-xs text-stone-400 sm:w-auto sm:flex-1">
           Type, dictate, or{" "}
           <Link href="/pencil" className="inline-block py-3 font-medium text-stone-600 underline dark:text-stone-300">
             ✏️ write on a page
           </Link>
-          . Messy is fine.
+          , or 📷 snap a whiteboard. Messy is fine.
         </span>
         {hasOncall && text.trim().length >= 3 && (
-          <button className="btn-ghost ml-auto text-sm" onClick={searchSeen}>
+          <button className="btn-ghost text-sm" onClick={searchSeen}>
             🔎 Seen this before?
           </button>
         )}
-        <button className="btn-primary" onClick={() => void organize()} disabled={busy || !text.trim()}>
-          <IconSparkle width={18} height={18} className={busy ? "animate-spin" : ""} />
-          {busy ? "Organizing…" : "Organize"}
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <label
+            className={`btn-outline cursor-pointer px-3 ${busy || reading ? "pointer-events-none opacity-50" : ""}`}
+            title="Photo of a whiteboard or paper list"
+          >
+            <span aria-hidden>📷</span>
+            <span className="hidden sm:inline">{reading ? "Reading…" : "Photo"}</span>
+            <span className="sm:hidden">{reading ? "…" : ""}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="Photo of a whiteboard or paper list"
+              disabled={busy || reading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void readPhoto(f);
+              }}
+            />
+          </label>
+          <button className="btn-primary" onClick={() => void organize()} disabled={busy || !text.trim()}>
+            <IconSparkle width={18} height={18} className={busy ? "animate-spin" : ""} />
+            {busy ? "Organizing…" : "Organize"}
+          </button>
+        </div>
       </div>
       {seen && (
         <div className="mt-2 space-y-2" aria-label="From your on-call log">

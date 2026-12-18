@@ -6,12 +6,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ParseContext } from "./claude";
 import { addDays, ctToISO, TZ, todayCT } from "./time";
 
-export async function parseContext(supabase: SupabaseClient): Promise<Omit<ParseContext, "text" | "image">> {
+/** allOpen: every open task, not just today's (a whiteboard photo keeps listing things already in the planner). */
+export async function parseContext(supabase: SupabaseClient, opts: { allOpen?: boolean } = {}): Promise<Omit<ParseContext, "text" | "image">> {
   const today = todayCT();
   const [profileRes, tasksRes, eventsRes, projectsRes] = await Promise.all([
     supabase.from("profiles").select("display_name, parse_hints").maybeSingle(),
     // Money tasks ("Pay Rent ($900)") and Health tasks stay out: that data is never sent to Claude.
-    supabase.from("tasks").select("title, area, start_at").eq("plan_date", today).not("area", "in", "(money,health)").in("status", ["todo", "doing"]).limit(100),
+    (opts.allOpen
+      ? supabase.from("tasks").select("title, area, start_at").not("area", "in", "(money,health)").in("status", ["todo", "doing"]).order("created_at", { ascending: false }).limit(150)
+      : supabase.from("tasks").select("title, area, start_at").eq("plan_date", today).not("area", "in", "(money,health)").in("status", ["todo", "doing"]).limit(100)),
     supabase
       .from("events_cache")
       .select("title, start_at, end_at, all_day")

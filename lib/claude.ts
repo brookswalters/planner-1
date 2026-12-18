@@ -111,7 +111,8 @@ Memories (a separate list):
 
 export type ParseContext = {
   text: string; // typed dump; empty when the dump is a handwritten image
-  image?: { data: string; mediaType: "image/png" | "image/jpeg" }; // an Apple Pencil page
+  image?: { data: string; mediaType: "image/png" | "image/jpeg" }; // an Apple Pencil page, or a photo (below)
+  photo?: boolean; // the image is a photo of a whiteboard, notebook page or sticky note
   name: string; // the person's display name
   hints: string | null; // their own "about me" notes from Settings
   today: string; // YYYY-MM-DD in America/Chicago
@@ -137,7 +138,7 @@ export function getClient() {
 export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[]; groceries: string[] }> {
   const userContent = [
     `TODAY: ${ctx.today} (timezone ${TZ}; it is now ${ctx.nowLocal})`,
-    `OPEN_TASKS (already planned for today, do not duplicate):\n${
+    `${ctx.photo ? "OPEN_TASKS (already in the planner, do not duplicate; a board often still lists them)" : "OPEN_TASKS (already planned for today, do not duplicate)"}:\n${
       ctx.openTasks.length ? ctx.openTasks.map((t) => `- ${t.title} [${t.area}]${t.start_at ? ` @ ${t.start_at}` : ""}`).join("\n") : "(none)"
     }`,
     `PROJECTS (their Work projects):\n${ctx.projects.length ? ctx.projects.map((p) => `- ${p}`).join("\n") : "(none)"}`,
@@ -146,7 +147,9 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
         ? ctx.events.map((e) => `- ${e.title ?? "Busy"}: ${e.all_day ? "all day" : `${e.start_at} to ${e.end_at}`}`).join("\n")
         : "(none)"
     }`,
-    ctx.image
+    ctx.photo
+      ? "BRAIN_DUMP: a photo of a whiteboard, notebook page or sticky note, attached. Read ONLY the handwriting on that board or paper. Ignore everything else in the photo: computer screens, printed documents, the room, and any names or text that isn't handwritten on the board. A heading like “To Do” or “To Do Board” is a title, not a task. Skip lines that are crossed out, erased, checked off or ticked. Read every other line, including arrows and bullets; if a word is unclear, use the most likely reading for a to-do list."
+      : ctx.image
       ? "BRAIN_DUMP: handwritten with Apple Pencil, in the attached image. Read every line, including arrows and bullets. Skip words that are crossed out, scribbles and doodles. If a word is unclear, use the most likely reading for a to-do list."
       : `BRAIN_DUMP:\n<<<\n${ctx.text}\n>>>`,
   ].join("\n\n");
