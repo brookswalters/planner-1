@@ -51,7 +51,12 @@ const ClaudeMemory = z.object({
   result: z.enum(["win", "loss", "tie"]).nullable(),
   golf_score: z.number().int().nullable(),
 });
-const ClaudeOutput = z.object({ tasks: z.array(ClaudeTask), memories: z.array(ClaudeMemory), groceries: z.array(z.string()).optional() });
+const ClaudeOutput = z.object({
+  tasks: z.array(ClaudeTask),
+  memories: z.array(ClaudeMemory),
+  groceries: z.array(z.string()).optional(),
+  done_on_board: z.array(z.string()).optional(),
+});
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const isoInstant = z
@@ -118,6 +123,7 @@ export type ParseContext = {
   today: string; // YYYY-MM-DD in America/Chicago
   nowLocal: string; // human-readable current time in Chicago
   openTasks: { title: string; area: string; start_at: string | null }[];
+  doneTasks?: { title: string }[]; // photo only: finished lately, so the board lines for them can be erased
   projects: string[]; // active Work project names
   events: { title: string | null; start_at: string | null; end_at: string | null; all_day: boolean }[];
 };
@@ -135,12 +141,19 @@ export function getClient() {
   return client;
 }
 
-export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[]; groceries: string[] }> {
+export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[]; groceries: string[]; erase: string[] }> {
   const userContent = [
     `TODAY: ${ctx.today} (timezone ${TZ}; it is now ${ctx.nowLocal})`,
     `${ctx.photo ? "OPEN_TASKS (already in the planner, do not duplicate; a board often still lists them)" : "OPEN_TASKS (already planned for today, do not duplicate)"}:\n${
       ctx.openTasks.length ? ctx.openTasks.map((t) => `- ${t.title} [${t.area}]${t.start_at ? ` @ ${t.start_at}` : ""}`).join("\n") : "(none)"
     }`,
+    ...(ctx.photo && ctx.doneTasks?.length
+      ? [
+          `DONE_TASKS (finished in the planner lately; a board line for one of these is not a task: put that DONE_TASKS title, exactly as written here, in done_on_board instead):\n${ctx.doneTasks
+            .map((t) => `- ${t.title}`)
+            .join("\n")}`,
+        ]
+      : []),
     `PROJECTS (their Work projects):\n${ctx.projects.length ? ctx.projects.map((p) => `- ${p}`).join("\n") : "(none)"}`,
     `CALENDAR (today's events, avoid these times):\n${
       ctx.events.length
@@ -186,7 +199,19 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
     tasks: validateDrafts(response.parsed_output.tasks, ctx.today),
     memories: validateMemoryDrafts(response.parsed_output.memories ?? [], ctx.today),
     groceries: cleanGroceries(response.parsed_output.groceries ?? []),
+    erase: eraseList(response.parsed_output.done_on_board ?? [], ctx.doneTasks ?? []),
   };
+}
+
+/** Board lines Claude matched to finished tasks: only real finished titles, once each, at most 30. */
+export function eraseList(raw: unknown[], done: { title: string }[]): string[] {
+  const byKey = new Map(done.map((t) => [t.title.trim().toLowerCase(), t.title.trim()]));
+  const out = new Set<string>();
+  for (const r of raw) {
+    const hit = typeof r === "string" ? byKey.get(r.trim().toLowerCase()) : undefined;
+    if (hit) out.add(hit);
+  }
+  return [...out].slice(0, 30);
 }
 
 /** Claude's grocery items: trimmed, no repeats, at most 60. */

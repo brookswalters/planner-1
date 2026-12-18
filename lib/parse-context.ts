@@ -9,7 +9,7 @@ import { addDays, ctToISO, TZ, todayCT } from "./time";
 /** allOpen: every open task, not just today's (a whiteboard photo keeps listing things already in the planner). */
 export async function parseContext(supabase: SupabaseClient, opts: { allOpen?: boolean } = {}): Promise<Omit<ParseContext, "text" | "image">> {
   const today = todayCT();
-  const [profileRes, tasksRes, eventsRes, projectsRes] = await Promise.all([
+  const [profileRes, tasksRes, eventsRes, projectsRes, doneRes] = await Promise.all([
     supabase.from("profiles").select("display_name, parse_hints").maybeSingle(),
     // Money tasks ("Pay Rent ($900)") and Health tasks stay out: that data is never sent to Claude.
     (opts.allOpen
@@ -23,6 +23,17 @@ export async function parseContext(supabase: SupabaseClient, opts: { allOpen?: b
       .order("start_at")
       .limit(50),
     supabase.from("ba_projects").select("name").eq("active", true).order("created_at").limit(50),
+    // A photo also gets what you finished lately, so the review can say which board lines to erase.
+    opts.allOpen
+      ? supabase
+          .from("tasks")
+          .select("title")
+          .not("area", "in", "(money,health)")
+          .eq("status", "done")
+          .gte("completed_at", ctToISO(addDays(today, -30), 0))
+          .order("completed_at", { ascending: false })
+          .limit(100)
+      : Promise.resolve({ data: null }),
   ]);
   return {
     name: profileRes.data?.display_name?.trim() || "the user",
@@ -30,6 +41,7 @@ export async function parseContext(supabase: SupabaseClient, opts: { allOpen?: b
     today,
     nowLocal: new Date().toLocaleString("en-US", { timeZone: TZ, weekday: "long", hour: "numeric", minute: "2-digit" }),
     openTasks: tasksRes.data ?? [],
+    ...(opts.allOpen ? { doneTasks: (doneRes.data ?? []) as { title: string }[] } : {}),
     events: eventsRes.data ?? [],
     projects: (projectsRes.data ?? []).map((p) => p.name as string),
   };

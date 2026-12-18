@@ -1,9 +1,9 @@
 "use client";
 import { OneOnOneTopics } from "./OneOnOneTopics";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import { addDays, prettyDate } from "@/lib/time";
-import { WIN_TAGS, groupByTag, oneOnOneText, reviewPeriods, reviewText, tagTitle, winsSince, type Win, type WinTag } from "@/lib/work";
+import { addDays, ctDateOf, prettyDate } from "@/lib/time";
+import { WIN_TAGS, groupByTag, oneOnOneText, reviewPeriods, reviewText, tagTitle, winSuggestions, winsSince, type Win, type WinTag } from "@/lib/work";
 import type { WorkApi } from "./useWork";
 import { Chip, CopyButton, Field, Group, H2 } from "./WorkView";
 
@@ -41,6 +41,7 @@ export function Wins({ w, onLinks }: { w: WorkApi; onLinks: () => void }) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="space-y-4">
         <AddWin w={w} />
+        <FromTasks w={w} />
         {picking && (
           <ResumeBar
             w={w}
@@ -162,6 +163,66 @@ function AddWin({ w }: { w: WorkApi }) {
           Log win
         </button>
       </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </section>
+  );
+}
+
+const noKey = (uid: string) => `lifehub:win-not:${uid}`;
+
+/** Work tasks you finished this past week, offered as wins. Worked out on this device; nothing is sent. */
+function FromTasks({ w }: { w: WorkApi }) {
+  const [no, setNo] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!w.userId) return;
+    const t = setTimeout(() => {
+      try {
+        setNo(JSON.parse(localStorage.getItem(noKey(w.userId!)) ?? "[]"));
+      } catch {
+        setNo([]);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [w.userId]);
+  const list = winSuggestions(w.doneWork, w.wins, no);
+  if (!list.length) return null;
+  const dismiss = (id: string) => {
+    const next = [...no, id].slice(-200);
+    setNo(next);
+    if (w.userId) localStorage.setItem(noKey(w.userId), JSON.stringify(next));
+  };
+  return (
+    <section className="card space-y-2 p-4" aria-label="Wins from finished tasks">
+      <H2>From tasks you finished</H2>
+      <p className="text-sm text-stone-500">Any of these worth keeping as a win?</p>
+      <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+        {list.map((t) => (
+          <li key={t.id} className="flex min-h-12 items-center gap-2 py-1">
+            <span className="min-w-0 flex-1">
+              <span className="block">{t.title}</span>
+              <span className="tnum text-xs text-stone-500">Done {prettyDate(ctDateOf(t.completed_at), w.today)}</span>
+            </span>
+            <button
+              className="btn-outline shrink-0"
+              aria-label={`Add as a win: ${t.title}`}
+              onClick={async () => {
+                const err = await w.saveWin({ text: t.title, tags: [], day: ctDateOf(t.completed_at) });
+                setError(err ?? null);
+              }}
+            >
+              + Win
+            </button>
+            <button
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800"
+              aria-label={`Not a win: ${t.title}`}
+              onClick={() => dismiss(t.id)}
+            >
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
       {error && <p className="text-sm text-red-600">{error}</p>}
     </section>
   );

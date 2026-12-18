@@ -31,9 +31,9 @@ export async function POST(req: Request) {
     if (bytes.subarray(0, 3).toString("hex") !== "ffd8ff") return NextResponse.json({ error: "That photo didn't come through. Try again." }, { status: 400 });
     try {
       const ctx = await parseContext(supabase, { allOpen: true });
-      const { tasks, memories, groceries } = await parseBrainDump({ ...ctx, text: "", image: { data: body.data.photo, mediaType: "image/jpeg" }, photo: true });
+      const { tasks, memories, groceries, erase } = await parseBrainDump({ ...ctx, text: "", image: { data: body.data.photo, mediaType: "image/jpeg" }, photo: true });
       const { count } = await supabase.from("tasks").select("id", { count: "exact", head: true }).in("status", ["todo", "doing"]).ilike("title", "%grocer%");
-      return NextResponse.json({ tasks, memories, groceries, groceryTask: !count });
+      return NextResponse.json({ tasks, memories, groceries, erase, groceryTask: !count });
     } catch (err) {
       if (err instanceof ParseError) return NextResponse.json({ error: err.message }, { status: err.status });
       console.error("photo read failed", err);

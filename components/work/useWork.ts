@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { addDays, ctToISO } from "@/lib/time";
 import {
   defaultStatus,
   questionTaskTitle,
@@ -15,6 +16,7 @@ import {
   type WorkSettings,
 } from "@/lib/work";
 
+export type DoneTask = { id: string; title: string; completed_at: string };
 export type QTask = { id: string; ba_item_id: string; status: string; plan_date: string | null };
 
 /** Everything on the Work page. Owner-only tables; nothing here is shared or sent anywhere. */
@@ -31,12 +33,13 @@ export function useWork() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [steps, setSteps] = useState<SkillStep[]>([]);
   const [bullets, setBullets] = useState<ResumeBullet[]>([]);
+  const [doneWork, setDoneWork] = useState<DoneTask[]>([]);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
     if (!userId) return;
     const n = ++seq.current;
-    const [sR, wR, iR, pR, bR, tR, kR, stR, rbR] = await Promise.all([
+    const [sR, wR, iR, pR, bR, tR, kR, stR, rbR, dR] = await Promise.all([
       supabase.from("work_settings").select("*").maybeSingle(),
       supabase
         .from("work_wins")
@@ -54,10 +57,19 @@ export function useWork() {
       supabase.from("skills").select("*").order("sort").order("created_at"),
       supabase.from("skill_steps").select("id, skill_id, title, done_on, sort").order("sort").order("created_at"),
       supabase.from("resume_bullets").select("id, text, win_ids, created_at").order("created_at", { ascending: false }),
+      supabase
+        .from("tasks")
+        .select("id, title, completed_at")
+        .eq("area", "work")
+        .eq("status", "done")
+        .gte("completed_at", ctToISO(addDays(today, -7), 0))
+        .order("completed_at", { ascending: false })
+        .limit(50),
     ]);
     if (n !== seq.current) return;
     setSettings((sR.data as WorkSettings | null) ?? null);
     setWins((wR.data ?? []) as Win[]);
+    setDoneWork((dR.data ?? []) as DoneTask[]);
     setIncidents((iR.data ?? []) as Incident[]);
     setProjects((pR.data ?? []) as BaProject[]);
     setItems((bR.data ?? []) as BaItem[]);
@@ -66,7 +78,7 @@ export function useWork() {
     setSteps((stR.data ?? []) as SkillStep[]);
     setBullets((rbR.data ?? []) as ResumeBullet[]);
     setLoaded(true);
-  }, [supabase, userId]);
+  }, [supabase, userId, today]);
 
   useEffect(() => {
     const t = setTimeout(load, 0);
@@ -260,8 +272,10 @@ export function useWork() {
   return {
     loaded,
     today,
+    userId,
     settings,
     wins,
+    doneWork,
     incidents,
     projects,
     items,

@@ -28,6 +28,7 @@ export function BrainDump() {
     items: string[];
     task: boolean;
   }>({ items: [], task: false });
+  const [erase, setErase] = useState<string[]>([]);
   const [quick, setQuick] = useState(false);
   const [round, setRound] = useState(0); // a fresh tray for each Organize
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -90,6 +91,7 @@ export function BrainDump() {
       memories?: MemoryDraft[];
       groceries?: string[];
       groceryTask?: boolean;
+      erase?: string[];
       quick?: boolean;
     },
     nothing: string,
@@ -97,7 +99,9 @@ export function BrainDump() {
     const tasks = json.tasks ?? [];
     const mems = json.memories ?? [];
     const groc = json.groceries ?? [];
-    if (!tasks.length && !mems.length && !groc.length) return setError(nothing);
+    const done = json.erase ?? [];
+    if (!tasks.length && !mems.length && !groc.length && !done.length) return setError(nothing);
+    setErase(done);
     setDrafts(tasks);
     setMemories(mems);
     setGroceries({ items: groc, task: !!json.groceryTask });
@@ -227,6 +231,7 @@ export function BrainDump() {
           memories={memories}
           groceries={groceries.items}
           groceryTask={groceries.task}
+          erase={erase}
           onCancel={() => {
             setDrafts(null);
             setMemories([]);

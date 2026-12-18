@@ -262,3 +262,18 @@ export function weekRecapText(r: WeekRecapSrc): string {
   }
   return lines.join("\n");
 }
+
+const winKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Work tasks finished lately that could be wins: not already logged as one and not waved off. Newest first, up to 5. */
+export function winSuggestions<T extends { id: string; title: string; completed_at: string }>(done: T[], wins: Pick<Win, "text">[], dismissed: string[]): T[] {
+  const logged = wins.map((w) => winKey(w.text));
+  const no = new Set(dismissed);
+  return done
+    .filter((t) => {
+      const k = winKey(t.title);
+      return k.length >= 3 && !no.has(t.id) && !logged.some((w) => w.includes(k));
+    })
+    .sort((a, b) => b.completed_at.localeCompare(a.completed_at))
+    .slice(0, 5);
+}

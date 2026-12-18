@@ -24,6 +24,7 @@ export function ReviewTray({
   onAskClaude,
   groceries: initialGroceries = [],
   groceryTask = false,
+  erase = [],
   onCancel,
   onSaved,
 }: {
@@ -33,6 +34,8 @@ export function ReviewTray({
   groceries?: string[];
   /** Also suggest a "Get groceries" task (no open one yet). */
   groceryTask?: boolean;
+  /** Board lines for tasks already finished (whiteboard photos): safe to erase. */
+  erase?: string[];
   origin?: { source: string; pencil_page_id: string | null };
   /** Split up in the app (a plain list), not by Claude. */
   quick?: boolean;
@@ -216,9 +219,19 @@ export function ReviewTray({
           </ul>
         </>
       )}
+      {erase.length > 0 && (
+        <div className="mt-3 rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950" aria-label="Already done">
+          <h4 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">✓ Already done: you can erase these from the board</h4>
+          <ul className="mt-1 list-inside list-disc text-sm text-emerald-900 dark:text-emerald-200">
+            {erase.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="mt-3 flex gap-2">
         <button className="btn-ghost flex-1" onClick={onCancel}>
-          Cancel
+          {total === 0 ? "Done" : "Cancel"}
         </button>
         <button className="btn-primary flex-[2]" onClick={addAll} disabled={saving || total === 0}>
           {saving ? "Adding…" : `Add all (${total})`}

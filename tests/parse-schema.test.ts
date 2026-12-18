@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateDrafts, cleanGroceries } from "@/lib/claude";
+import { validateDrafts, cleanGroceries, eraseList } from "@/lib/claude";
 
 describe("validateDrafts", () => {
   it("keeps good tasks, normalizes times, and drops bad ones", () => {
@@ -30,5 +30,13 @@ describe("validateDrafts", () => {
 describe("cleanGroceries", () => {
   it("trims, drops repeats and blanks", () => {
     expect(cleanGroceries([" ketchup ", "Ketchup", "", "paper  towels", 3])).toEqual(["ketchup", "paper towels"]);
+  });
+});
+
+describe("eraseList", () => {
+  it("keeps only real finished titles, in their own words, once each", () => {
+    const done = [{ title: "Call the dentist" }, { title: "Return library books" }];
+    expect(eraseList([" call the DENTIST", "Call the dentist", "Made up task", 7], done)).toEqual(["Call the dentist"]);
+    expect(eraseList([], done)).toEqual([]);
   });
 });
