@@ -1,5 +1,7 @@
 // Monthly recap (pure): one month's numbers from rows the page loads. Nothing leaves the device.
 import { bestStreak, hitRate, type Habit, type HabitCheck } from "@/lib/habits";
+import type { Txn } from "@/lib/money";
+import { sportsCharges } from "@/lib/sports";
 
 
 export type RecapSrc = {
@@ -16,7 +18,7 @@ export type RecapSrc = {
   games: { played_on: string; solved: boolean | null }[];
   journalDays: number;
   wins: number;
-  txns: { amount: number; category: string | null }[];
+  txns: { amount: number; category: string | null; description?: string }[];
   checkins: { mood: number | null; energy: number | null }[];
   sleep: { sleep_min: number | null }[];
 };
@@ -27,10 +29,18 @@ export const monthRange = (ym: string) => {
   return { from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, "0")}`, days: last };
 };
 
+const isSports = (t: RecapSrc["txns"][number]) =>
+  sportsCharges([{ posted_on: "", account: null, amount: t.amount, description: t.description ?? "", category: t.category ?? "" } satisfies Txn]).length > 0;
+
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function recap(src: RecapSrc, ym: string, today: string) {
   const { from, to } = monthRange(ym);
+  return recapRange(src, from, to, today);
+}
+
+/** The same numbers over any range of days (a month, or a whole year). */
+export function recapRange(src: RecapSrc, from: string, to: string, today: string) {
   const end = to < today ? to : today;
   const byArea = new Map<string, number>();
   for (const t of src.tasksDone) byArea.set(t.area, (byArea.get(t.area) ?? 0) + 1);
@@ -54,6 +64,7 @@ export function recap(src: RecapSrc, ym: string, today: string) {
     if (t.amount > 0) moneyIn += t.amount;
     else {
       moneyOut += -t.amount;
+      if (isSports(t)) continue; // counted in the total, never named in the list
       const c = t.category || "Other";
       cats.set(c, (cats.get(c) ?? 0) + -t.amount);
     }

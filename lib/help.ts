@@ -161,12 +161,14 @@ export const HELP: HelpTopic[] = [
   },
   {
     id: "recap",
-    title: "Monthly recap",
+    title: "Recap: your month and your year",
     emoji: "📊",
     paths: ["/recap"],
-    what: "Your month in numbers: tasks done, Top 3, gym days, focus time, habits, mood, sleep, games, money in and out, and the month's highlights.",
+    what: "Your month in numbers: tasks done, Top 3, gym days, focus time, habits, mood, sleep, games, money in and out, and the month's highlights. Switch to Year for the whole year.",
     steps: [
       "Opens on this month (or last month in the first few days of a new one). ‹ › step through months.",
+      "Year: tasks and gym days by month (and your best month), Top 3, focus, memories, golf rounds and best score, trips and days away, movies, shows and books, your most-made recipes, habits and your longest run. ‹ › step through years; in January it opens on the year that just ended.",
+      "Money and Health stay off the Year view until you tick Include Money and Health, so you can show the rest to someone. It remembers your choice on this device.",
       "Tap a card to go to where those numbers come from.",
     ],
     tips: ["Worked out on your device. Nothing is sent to Claude or anyone else."],

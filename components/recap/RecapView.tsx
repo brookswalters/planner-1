@@ -10,11 +10,12 @@ import { money } from "@/lib/money";
 import { monthRange, recap, type Recap, type RecapSrc } from "@/lib/recap";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { ctToISO, addDays } from "@/lib/time";
+import { YearReview } from "./YearReview";
 import type { Area } from "@/lib/types";
 
 const KIND_EMOJI: Record<string, string> = { game: "🏟️", concert: "🎤", golf: "⛳", trip: "✈️", milestone: "⭐" };
 
-function Stat({ label, value, sub, href }: { label: string; value: string; sub?: string; href?: string }) {
+export function Stat({ label, value, sub, href }: { label: string; value: string; sub?: string; href?: string }) {
   const body = (
     <>
       <div className="text-sm text-stone-500">{label}</div>
@@ -31,8 +32,38 @@ function Stat({ label, value, sub, href }: { label: string; value: string; sub?:
   );
 }
 
+/** Month or year in review (?view=year opens the year). */
+export function RecapView({ initial = "month" }: { initial?: "month" | "year" }) {
+  const [view, setView] = useState<"month" | "year">(initial);
+  const pick = (v: "month" | "year") => {
+    setView(v);
+    const u = new URL(window.location.href);
+    if (v === "year") u.searchParams.set("view", "year");
+    else u.searchParams.delete("view");
+    window.history.replaceState(null, "", u);
+  };
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <div className="flex gap-1" role="tablist" aria-label="Recap">
+        {(["month", "year"] as const).map((v) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={view === v}
+            onClick={() => pick(v)}
+            className={`min-h-10 rounded-full px-4 text-sm font-medium ${view === v ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "text-stone-500"}`}
+          >
+            {v === "month" ? "Month" : "Year"}
+          </button>
+        ))}
+      </div>
+      {view === "year" ? <YearReview /> : <MonthRecap />}
+    </div>
+  );
+}
+
 /** A month in review, worked out on the device from your own data. Never sent to Claude. */
-export function RecapView() {
+function MonthRecap() {
   const { userId, today } = useData();
   // Early in a month, open on the one that just ended.
   const [month, setMonth] = useState(() => (Number(today.slice(8)) <= 5 ? addMonthsYM(ym(today), -1) : ym(today)));
@@ -59,7 +90,7 @@ export function RecapView() {
       safe(sb.from("daily_results").select("played_on, solved").gte("played_on", from).lte("played_on", to)),
       safe(sb.from("journal").select("day").gte("day", from).lte("day", to)),
       safe(sb.from("work_wins").select("day").gte("day", from).lte("day", to)),
-      safe(sb.from("transactions").select("amount, category").gte("posted_on", from).lte("posted_on", to).limit(5000)),
+      safe(sb.from("transactions").select("amount, category, description").gte("posted_on", from).lte("posted_on", to).limit(5000)),
       safe(sb.from("checkins").select("mood, energy").gte("day", from).lte("day", to)),
       safe(sb.from("health_daily").select("sleep_min").gte("day", from).lte("day", to)),
     ]).then(async (res) => {
@@ -81,7 +112,7 @@ export function RecapView() {
         games: res[9] as RecapSrc["games"],
         journalDays: (res[10] as unknown[]).length,
         wins: (res[11] as unknown[]).length,
-        txns: (res[12] as { amount: number; category: string | null }[]).map((t) => ({ ...t, amount: Number(t.amount) })),
+        txns: (res[12] as { amount: number; category: string | null; description: string }[]).map((t) => ({ ...t, amount: Number(t.amount) })),
         checkins: res[13] as RecapSrc["checkins"],
         sleep: res[14] as RecapSrc["sleep"],
       };
@@ -94,7 +125,7 @@ export function RecapView() {
 
   const current = month === ym(today);
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="space-y-4">
       <header className="flex items-center gap-1">
         <div className="mr-auto min-w-0">
           <h1 className="truncate text-2xl font-bold tracking-tight md:text-3xl">{monthTitle(month)}</h1>

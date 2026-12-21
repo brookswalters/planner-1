@@ -36,3 +36,15 @@ describe("monthly recap", () => {
     expect(r.daysIn).toBe(5);
   });
 });
+
+describe("sports charges in the recap", () => {
+  it("count in money out but are never named in the spending list", () => {
+    const r = recap(
+      { ...empty, txns: [{ amount: -50, category: "Entertainment", description: "DRAFTKINGS" }, { amount: -30, category: "Gambling", description: "x" }, { amount: -20, category: "Dining", description: "Diner" }] },
+      "2026-12",
+      "2026-12-05",
+    );
+    expect(r.money.out).toBe(100);
+    expect(r.money.top).toEqual([["Dining", 20]]);
+  });
+});

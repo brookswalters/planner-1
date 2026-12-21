@@ -35,7 +35,7 @@ const PLAN: Item[] = [
     subs: [
       { href: "/plan", label: "Plan the week" },
       { href: "/review", label: "Weekly review" },
-      { href: "/recap", label: "Monthly recap" },
+      { href: "/recap", label: "Recap" },
     ],
   },
   { href: "/calendar", label: "Calendar", Icon: IconCalendar },

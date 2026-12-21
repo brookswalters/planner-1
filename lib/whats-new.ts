@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-year-in-review",
+    date: "2026-12-21",
+    title: "Your year in review",
+    items: [
+      "Recap → Year: tasks and gym days month by month (and your best month), Top 3, focus time, memories, golf rounds and your best score, trips, movies, shows and books, and your most-made recipes.",
+      "Habits show how often you kept each one and your longest run of the year.",
+      "Money and Health stay off unless you tick Include Money and Health, so it's easy to show someone. Worked out on your device; nothing is sent to Claude.",
+    ],
+    href: "/recap?view=year",
+  },
+  {
     id: "2026-12-21-claude-limit",
     date: "2026-12-21",
     title: "A monthly limit for Claude",
