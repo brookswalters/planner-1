@@ -350,6 +350,7 @@ export const HELP: HelpTopic[] = [
       "Vet: log visits with notes. Upcoming visits show on Today.",
       "Vaccines & checkups: tap an idea (rabies, DHPP, bordetella, a yearly exam, a pet license; FVRCP and FeLV for cats) or + Add your own, then pick how often and when it was last done. If the certificate gives a different next due date, put it in Next due.",
       "Done ✓ records the day and adds a vet visit for it (unless that day already has one). Today shows Pet vaccines & checkups a month before one is due, and Bills & renewals lists them.",
+      "🖨️ Sitter sheet (top of the pet's page): one page for a sitter, boarding or an emergency vet. Edit sitter info adds the vet and phone, an emergency contact, the microchip number, feeding and notes; the checklist, meds, vaccines and weight come from the page. Untick anything you'd rather leave off, then Print or save as PDF.",
       "Weight: add a weigh-in to see the trend.",
       "Barking (dogs): tap what set them off, how bad it was (optional), then Log barking. 🌟 Calm win logs a time they stayed quiet when they'd usually bark. The card shows the last 4 weeks by trigger and time of day, episodes a week, and a one-line pattern.",
       "Training plans: + Add a training plan with the day you started. Once it's run a week, it shows barking a week since vs the 3 weeks before, and the calm wins. End plan when you stop.",

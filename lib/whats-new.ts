@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-pet-sheet",
+    date: "2026-12-21",
+    title: "Pet-sitter sheet",
+    items: [
+      "Pets → 🖨️ Sitter sheet: one page for whoever watches your pet, or for an emergency vet visit.",
+      "Add the vet and phone, an emergency contact, the microchip number, feeding and quirks. The daily checklist, meds, vaccines and latest weight fill in on their own.",
+      "Untick what you'd rather leave off, then print it or save it as a PDF. Nothing is sent to Claude.",
+    ],
+    href: "/pets",
+  },
+  {
     id: "2026-12-21-calendar-due",
     date: "2026-12-21",
     title: "Due dates on the Calendar",

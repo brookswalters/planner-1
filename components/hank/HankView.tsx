@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -216,9 +217,14 @@ export function HankView() {
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
           {petEmoji(h.pet)} {h.pet.name}
         </h1>
-        <button className="btn-ghost min-h-10 px-3 text-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>
-          {settings ? "Close" : "Edit pet"}
-        </button>
+        <div className="flex items-center gap-1">
+          <Link href={`/pets/sheet?pet=${h.pet.id}`} className="btn-ghost min-h-10 px-3 text-sm">
+            🖨️ Sitter sheet
+          </Link>
+          <button className="btn-ghost min-h-10 px-3 text-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>
+            {settings ? "Close" : "Edit pet"}
+          </button>
+        </div>
       </div>
       {settings && <PetSettings h={h} onError={setError} onRemoved={() => pick(null)} onClose={() => setSettings(false)} />}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
