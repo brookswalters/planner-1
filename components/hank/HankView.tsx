@@ -26,6 +26,7 @@ import {
 } from "@/lib/hank";
 import { money, shortDay } from "@/lib/money";
 import { fromTimeInput, prettyDate } from "@/lib/time";
+import { PetLog } from "./PetLog";
 import { useHank } from "./useHank";
 
 const H2 = ({ children }: { children: React.ReactNode }) => (
@@ -226,6 +227,7 @@ export function HankView() {
       </div>
       <Vet h={h} onError={setError} />
       <Weights h={h} onError={setError} />
+      <PetLog key={h.pet.id} h={h} onError={setError} />
     </div>
   );
 }

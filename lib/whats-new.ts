@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-pet-log",
+    date: "2026-12-21",
+    title: "Barking log and toys & treats",
+    items: [
+      "Pets → Barking (dogs): log an episode in two taps (what set it off, how bad). See the last 4 weeks by trigger and time of day, and episodes a week.",
+      "🌟 Calm win: log the times they stayed quiet when they'd usually bark.",
+      "Training plans: add what you're trying and when you started. After a week you see whether barking went down compared with the 3 weeks before.",
+      "Pets → Toys & treats: log what you got and how it went (loved it, meh, destroyed it), and see how long things last.",
+      "☆ Buy again puts a favorite on your grocery list when it runs out or it's about time. Set a monthly amount for toys and treats; with Money set up, pet store spending adds up there too.",
+      "Private to you, and never sent to Claude.",
+    ],
+    href: "/pets",
+  },
+  {
     id: "2026-12-21-money-upkeep",
     date: "2026-12-21",
     title: "Money stays up to date",

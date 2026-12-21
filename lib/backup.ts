@@ -10,7 +10,7 @@ export const BACKUP_TABLES = [
   "money_settings", "accounts", "money_recurring", "money_entries", "transactions", "budgets", "money_goals",
   "home_settings", "upkeep_items", "house_settings", "house_steps", "house_listings", "house_prices",
   "meal_settings", "recipes", "meal_plan", "grocery_items", "grocery_aisles", "grocery_staples", "pantry_items",
-  "pets", "pet_care_items", "pet_care_checks", "pet_weights", "pet_vet_visits", "pet_meds",
+  "pets", "pet_care_items", "pet_care_checks", "pet_weights", "pet_vet_visits", "pet_meds", "pet_barks", "pet_bark_plans", "pet_stuff",
   "health_providers", "health_visits", "health_meds", "health_logs", "health_info", "health_daily",
   "gym_settings", "gym_exercises", "gym_routines", "gym_workouts", "gym_sets",
   "cars", "car_items", "car_logs", "documents",
@@ -30,7 +30,7 @@ export const RESTORE_DEPS: Partial<Record<BackupTable, BackupTable[]>> = {
   list_items: ["list_sections", "tasks"], meal_plan: ["recipes"], meeting_action_items: ["tasks"], meeting_tags: ["ba_projects"],
   money_entries: ["accounts", "money_recurring"], money_recurring: ["accounts"], one_on_one_topics: ["ba_projects"], person_notes: ["people"],
   pet_care_checks: ["pet_care_items"], pet_care_items: ["pets"], pet_meds: ["pets"], pet_vet_visits: ["pets", "tasks", "transactions"],
-  pet_weights: ["pets"], realm_builds: ["memories"], routine_checks: ["routine_steps"], routine_steps: ["routines"], skill_steps: ["skills"],
+  pet_weights: ["pets"], pet_barks: ["pets"], pet_bark_plans: ["pets"], pet_stuff: ["pets"], realm_builds: ["memories"], routine_checks: ["routine_steps"], routine_steps: ["routines"], skill_steps: ["skills"],
   tasks: [
     "ba_items", "ba_projects", "car_items", "cars", "gym_routines", "health_meds", "health_providers", "house_steps", "meal_plan",
     "money_entries", "pencil_pages", "pet_meds", "skill_steps", "skills", "trip_items", "upkeep_items",
