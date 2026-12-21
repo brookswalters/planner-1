@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-card-statements",
+    date: "2026-12-21",
+    title: "Import a card statement",
+    items: [
+      "Money → Spending → Import → 📄 Card statement: pick screenshots or the PDF of a credit card statement.",
+      "Claude reads only the files you pick and lists the transactions; you review them like any import (ones you already have are skipped, your category rules apply).",
+      "It also shows the balance, minimum and due date, with a button to update that card's balance and due day.",
+    ],
+    href: "/money?tab=spending",
+  },
+  {
     id: "2026-12-21-pet-log",
     date: "2026-12-21",
     title: "Barking log and toys & treats",

@@ -3,6 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { money, num, parseTransactionsCsv, shortDay, type Txn } from "@/lib/money";
 import { applyRules } from "@/lib/money-merchants";
+import type { Statement } from "@/lib/statement";
+import { StatementButton, StatementSummary } from "./StatementImport";
 import type { MoneyApi } from "./useMoney";
 
 /**
@@ -27,6 +29,7 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [stmt, setStmt] = useState<Statement | null>(null);
 
   // Your category rules apply before you see the rows.
   const parsed = useMemo(() => {
@@ -128,10 +131,21 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
             const f = e.target.files?.[0];
             if (!f) return;
             setFileName(f.name);
+            setStmt(null);
             setResult(null);
             setOff(new Set());
             setText(await f.text());
             e.target.value = "";
+          }}
+        />
+        <StatementButton
+          api={api}
+          onRead={(csv, st, label) => {
+            setStmt(st);
+            setFileName(label);
+            setResult(null);
+            setOff(new Set());
+            setText(csv);
           }}
         />
         {fileName && <span className="self-center text-sm text-stone-500">{fileName}</span>}
@@ -146,6 +160,8 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
           Couldn&apos;t find date, description and amount columns in that file.
         </p>
       )}
+
+      {stmt && text && <StatementSummary api={api} s={stmt} />}
 
       {parsed && review && (
         <div className="space-y-2">

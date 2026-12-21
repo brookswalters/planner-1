@@ -1,0 +1,94 @@
+// Card statements read from a screenshot or PDF you pick: checks what Claude returned and turns it into
+// rows for the normal import review (duplicates, your category rules). Pure; used on the server and device.
+import { NOT_SPENDING } from "./money";
+
+export const STATEMENT_CATEGORIES = [
+  "Groceries",
+  "Dining & Drinks",
+  "Shopping",
+  "Gas",
+  "Auto & Transport",
+  "Travel",
+  "Entertainment",
+  "Subscriptions",
+  "Bills & Utilities",
+  "Health & Wellness",
+  "Fees",
+  "Other",
+] as const;
+
+export type StatementLine = { date: string; description: string; amount: number; kind: "charge" | "credit" | "payment" | "fee" | "interest"; category: string };
+export type Statement = {
+  card: string | null;
+  last4: string | null;
+  period_end: string | null;
+  balance: number | null;
+  min_due: number | null;
+  due_date: string | null;
+  lines: StatementLine[];
+};
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const date = (v: unknown) => (typeof v === "string" && ISO.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+const money = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 10_000_000 ? Math.round(v * 100) / 100 : null);
+
+/** Keep what makes sense: real dates (not after the statement or today), non-zero amounts, known kinds. */
+export function validateStatement(x: unknown, today: string): Statement | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const periodEnd = date(o.period_end);
+  const latest = periodEnd && periodEnd < today ? periodEnd : today;
+  const lines: StatementLine[] = [];
+  for (const l of Array.isArray(o.transactions) ? o.transactions.slice(0, 1000) : []) {
+    if (!l || typeof l !== "object") continue;
+    const r = l as Record<string, unknown>;
+    const d = date(r.date);
+    const amt = money(r.amount);
+    const desc = typeof r.description === "string" ? r.description.trim().slice(0, 200) : "";
+    if (!d || d > latest || !amt || !desc) continue;
+    const kind = (["charge", "credit", "payment", "fee", "interest"] as const).find((k) => k === r.kind) ?? "charge";
+    const category = kind === "payment" ? "Credit Card Payment" : kind === "fee" || kind === "interest" ? "Fees" : (STATEMENT_CATEGORIES.find((c) => c === r.category) ?? "Other");
+    lines.push({ date: d, description: desc, amount: Math.abs(amt), kind, category });
+  }
+  const last4 = typeof o.last4 === "string" ? o.last4.replace(/\D/g, "").slice(-4) || null : null;
+  return {
+    card: typeof o.card === "string" && o.card.trim() ? o.card.trim().slice(0, 60) : null,
+    last4,
+    period_end: periodEnd,
+    balance: money(o.balance),
+    min_due: money(o.min_due),
+    due_date: date(o.due_date),
+    lines,
+  };
+}
+
+/** Spending is negative: charges, fees and interest go out; credits (refunds) and payments come in. */
+export const signed = (l: StatementLine) => (l.kind === "credit" || l.kind === "payment" ? l.amount : -l.amount);
+
+/**
+ * The account name to file these under: the one your imports already use for this card (by last 4),
+ * so the review spots transactions you already have; otherwise "Card …1234".
+ */
+export function statementAccount(s: Pick<Statement, "card" | "last4">, known: (string | null)[]) {
+  if (s.last4) {
+    const counts = new Map<string, number>();
+    for (const a of known) if (a && a.includes(s.last4)) counts.set(a, (counts.get(a) ?? 0) + 1);
+    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best) return best[0];
+  }
+  const name = s.card ?? "Card";
+  return s.last4 ? `${name} …${s.last4}` : name;
+}
+
+const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+/** As CSV text for the import review (Date, Description, Amount, Category, Account). */
+export function statementCsv(s: Statement, account: string) {
+  const rows = s.lines.map((l) => [l.date, q(l.description), signed(l).toFixed(2), q(l.category), q(account)].join(","));
+  return ["Date,Description,Amount,Category,Account", ...rows].join("\n");
+}
+
+/** Charges minus credits on the statement (payments and transfers left out), for a quick check against the paper. */
+export function statementSpending(s: Statement) {
+  return Math.round(s.lines.filter((l) => !NOT_SPENDING.has(l.category)).reduce((t, l) => t - signed(l), 0) * 100) / 100;
+}
