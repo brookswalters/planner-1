@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import { money, num, parseTransactionsCsv, shortDay, type Txn } from "@/lib/money";
+import { NEAR_DAYS, money, nearMatches, num, parseTransactionsCsv, shortDay, type Txn } from "@/lib/money";
 import { applyRules } from "@/lib/money-merchants";
 import { reconcile, statementAccount, type Statement } from "@/lib/statement";
 import { StatementButton, StatementSummary } from "./StatementImport";
@@ -10,7 +10,8 @@ import type { MoneyApi } from "./useMoney";
 /**
  * Rocket Money → "Export transactions" (CSV), or any bank CSV with date / description / amount.
  * Shows what it read before anything is saved. Rows already here (same key) are skipped; rows that look
- * like one you have (same day, amount and account, different name) start unchecked.
+ * like one you have (same amount and account, a different name or a date up to a few days off, as when a
+ * pending charge posts later) start unchecked.
  */
 export function ImportSheet({ api, open, onClose, onDone }: { api: MoneyApi; open: boolean; onClose: () => void; onDone?: (n: number) => void }) {
   return (
@@ -54,10 +55,14 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
             ).pairs.map((p) => p[0]),
           )
         : new Set<number>();
+    const firm = parsed.rows.map((t, i) => keys.has(t.import_key) || loose.has(`${t.posted_on}|${num(t.amount).toFixed(2)}|${(t.account ?? "").toLowerCase()}`) || fuzzy.has(i));
+    // A pending charge can post a day or few later under a new date: same card and amount nearby counts too.
+    const near = nearMatches(parsed.rows, api.txns, new Set(firm.flatMap((f, i) => (f ? [i] : []))));
     return parsed.rows.map((t, i) => ({
       t,
       have: keys.has(t.import_key),
-      maybe: !keys.has(t.import_key) && (loose.has(`${t.posted_on}|${num(t.amount).toFixed(2)}|${(t.account ?? "").toLowerCase()}`) || fuzzy.has(i)),
+      maybe: !keys.has(t.import_key) && (firm[i] || near.has(i)),
+      near: near.get(i) ?? null,
     }));
   }, [parsed, api.txns, stmt, cmp]);
 
@@ -183,6 +188,12 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
             {review.length - fresh.length > 0 && <>, {review.length - fresh.length} already here</>}
             {parsed.skipped > 0 && <>, {parsed.skipped} skipped (ignored in Rocket Money or unreadable)</>}.
           </p>
+          {review.some((r) => r.maybe) && (
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              {review.filter((r) => r.maybe).length === 1 ? "1 looks like one you have" : `${review.filter((r) => r.maybe).length} look like ones you have`} (same card and amount, within {NEAR_DAYS} days, like a pending
+              charge that posted later). {review.filter((r) => r.maybe).length === 1 ? "It starts" : "They start"} unticked; tick any that are really new.
+            </p>
+          )}
           <p className="text-sm" aria-live="polite">
             Adding <span className="font-semibold">{chosen.length}</span>: {money(spent)} out, {money(inflow)} in.{" "}
             <label className="ml-1 inline-flex items-center gap-1 text-stone-500">
@@ -196,11 +207,17 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
                 <li key={r.t.import_key} className={`flex items-center gap-2 px-3 py-2 ${r.have ? "opacity-40" : ""}`}>
                   <input type="checkbox" className="h-4 w-4 shrink-0" checked={on} disabled={r.have} onChange={() => toggle(i, r.maybe)} aria-label={`Import ${r.t.description}`} />
                   <span className="w-14 shrink-0 text-stone-500">{shortDay(r.t.posted_on)}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {r.t.description}
-                    <span className="text-stone-500"> · {r.t.category}</span>
-                    {r.have && <span className="text-stone-500"> · already here</span>}
-                    {r.maybe && <span className="text-amber-700 dark:text-amber-400"> · looks like one you have</span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {r.t.description}
+                      <span className="text-stone-500"> · {r.t.category}</span>
+                      {r.have && <span className="text-stone-500"> · already here</span>}
+                    </span>
+                    {r.maybe && (
+                      <span className="block text-xs text-amber-700 dark:text-amber-400">
+                        Looks like one you have{r.near ? ` (${shortDay(r.near.posted_on)}${r.near.description.trim().toLowerCase() !== r.t.description.trim().toLowerCase() ? `, “${r.near.description}”` : ""})` : ""}
+                      </span>
+                    )}
                   </span>
                   <span className={`tnum shrink-0 ${r.t.amount > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}>{money(r.t.amount)}</span>
                 </li>

@@ -465,3 +465,37 @@ export function parseTransactionsCsv(text: string, opts: { flip?: boolean } = {}
 export function importKeyBase(t: Pick<Txn, "posted_on" | "amount" | "description" | "account">) {
   return [t.posted_on, num(t.amount).toFixed(2), t.description.trim().toLowerCase(), (t.account ?? "").trim().toLowerCase()].join("|");
 }
+
+/** How many days apart a charge can post and still look like one you have (pending → posted moves the date). */
+export const NEAR_DAYS = 3;
+
+/**
+ * Rows in an import that look like a transaction you already have: same account and amount, posted within
+ * NEAR_DAYS days. A saved transaction that's also in this file (same key) can't be the match: it's its own row.
+ * Each saved one matches at most one row, closest dates first. Returns row index → the saved transaction.
+ */
+export function nearMatches(rows: Txn[], have: Txn[], skip: Set<number> = new Set(), days = NEAR_DAYS): Map<number, Txn> {
+  const inFile = new Set(rows.map((r) => r.import_key).filter(Boolean));
+  const acct = (t: Txn) => (t.account ?? "").trim().toLowerCase();
+  const dayNum = (d: string) => Date.parse(d + "T00:00:00Z") / 86400000;
+  const pool = have.filter((h) => !(h.import_key && inFile.has(h.import_key)));
+  const pairs: { i: number; j: number; gap: number }[] = [];
+  rows.forEach((r, i) => {
+    if (skip.has(i)) return;
+    const amt = num(r.amount).toFixed(2);
+    pool.forEach((h, j) => {
+      if (num(h.amount).toFixed(2) !== amt || acct(h) !== acct(r)) return;
+      const gap = Math.abs(dayNum(h.posted_on) - dayNum(r.posted_on));
+      if (gap <= days) pairs.push({ i, j, gap });
+    });
+  });
+  pairs.sort((a, b) => a.gap - b.gap || a.i - b.i);
+  const out = new Map<number, Txn>();
+  const used = new Set<number>();
+  for (const p of pairs) {
+    if (out.has(p.i) || used.has(p.j)) continue;
+    out.set(p.i, pool[p.j]);
+    used.add(p.j);
+  }
+  return out;
+}

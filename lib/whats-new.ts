@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-import-near",
+    date: "2026-12-21",
+    title: "Imports catch charges that posted late",
+    items: [
+      "When you import a Rocket Money CSV, a charge on the same card for the same amount within 3 days of one you have is marked “Looks like one you have”, with that one's date and name. That's usually a pending charge that posted under a new date.",
+      "Those start unticked, so they aren't added twice. Tick any that really are new.",
+      "Overlapping exports still work: a charge that's in the file and already saved is never used as a match, so two real coffees on back-to-back days both count.",
+    ],
+    href: "/money?tab=spending",
+  },
+  {
     id: "2026-12-21-home-inventory",
     date: "2026-12-21",
     title: "Home inventory",
