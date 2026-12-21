@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-home-inventory",
+    date: "2026-12-21",
+    title: "Home inventory",
+    items: [
+      "More → 📦 Home inventory: what you own, room by room, with a photo, value and serial number. The list your insurance asks for after a fire, flood or break-in.",
+      "Totals per room and for the home, and it points out things missing a value, a photo or a serial number.",
+      "Receipts and warranties from Documents can be added in one tap with the price and date filled in.",
+      "Download a CSV or print it as a PDF. Private to you; nothing is sent to Claude.",
+    ],
+    href: "/inventory",
+  },
+  {
     id: "2026-12-21-pet-sheet",
     date: "2026-12-21",
     title: "Pet-sitter sheet",

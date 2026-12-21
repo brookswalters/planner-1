@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/home", emoji: "🏠", label: "Home", sub: "Cleaning schedule, upkeep, 15-minute reset" },
   { href: "/house", emoji: "🏡", label: "House hunting", sub: "Buying checklist, homes you're watching, monthly cost" },
   { href: "/documents", emoji: "🗂️", label: "Warranties & documents", sub: "Receipts, warranties, manuals, IDs, with expiry reminders" },
+  { href: "/inventory", emoji: "📦", label: "Home inventory", sub: "What you own, room by room, with photos and values for insurance" },
   { href: "/car", emoji: "🚗", label: "Car", sub: "Oil changes and upkeep, registration and insurance, repair costs" },
   { href: "/meals", emoji: "🍽️", label: "Meals", sub: "Recipes, the week's plan, groceries, what to make" },
   { href: "/play", emoji: "🎮", label: "Play", sub: "Daily games and streaks, video games, Minecraft city" },

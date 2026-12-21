@@ -276,11 +276,25 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "inventory",
+    title: "Home inventory",
+    emoji: "📦",
+    paths: ["/inventory"],
+    what: "What you own, room by room, with photos, values and serial numbers, for insurance. Private to you; never sent to Claude.",
+    steps: [
+      "More → Home inventory → + Add item. Give it a room, a kind, what it'd cost to replace, and a photo if you like. “Save & add another” keeps the room for a quick walk-through.",
+      "Each room shows its total; the top card shows the whole home and what's missing a value, photo or serial number.",
+      "Receipts and warranties already in Documents show as one-tap buttons with the price and date filled in.",
+      "Download CSV or Print or save as PDF for an insurance claim or when you pick coverage.",
+    ],
+    tips: ["Snap the serial number for electronics and appliances: it helps with a theft claim.", "Search finds items by name, brand or serial number."],
+  },
+  {
     id: "search",
     title: "Search",
     emoji: "🔍",
     paths: ["/search"],
-    what: "One box that finds anything you've put in the app: tasks, list items, people and gift ideas, journal lines, memories, recipes, groceries and the fridge, trips, goals, home jobs, pets, health, gym, car, bills and work notes.",
+    what: "One box that finds anything you've put in the app: tasks, list items, people and gift ideas, journal lines, memories, recipes, groceries and the fridge, trips, goals, home jobs, pets, health, gym, car, home inventory, bills and work notes.",
     steps: [
       "iPad: the 🔍 at the right end of the top bar. Mac or a wide window: Search at the top of the sidebar. Or press ⌘K (Ctrl+K) or / from anywhere.",
       "Phone: the search box at the top of More. Or add Search as a phone tab in Settings → Phone tabs.",

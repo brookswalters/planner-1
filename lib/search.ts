@@ -56,6 +56,7 @@ export const SOURCES: Source[] = [
   { id: "gym-exercises", table: "gym_exercises", cols: ["name"], group: "Gym", emoji: "💪", title: (r) => s(r.name), href: () => "/gym" },
   { id: "cars", table: "cars", cols: ["name", "make", "model", "notes"], group: "Car", emoji: "🚗", title: (r) => s(r.name), href: () => "/car" },
   { id: "car-items", table: "car_items", cols: ["name"], group: "Car", emoji: "🔧", title: (r) => s(r.name), href: () => "/car" },
+  { id: "home-items", table: "home_items", cols: ["name", "brand", "serial", "notes", "room"], extra: ["room"], group: "Home inventory", emoji: "📦", title: (r) => s(r.name), sub: (r) => s(r.room), href: () => "/inventory" },
   { id: "documents", table: "documents", cols: ["title", "notes"], extra: ["expires_on"], group: "Documents", emoji: "🗂️", title: (r) => s(r.title), sub: (r) => (r.expires_on ? `Expires ${s(r.expires_on)}` : ""), href: () => "/documents" },
   { id: "habits", table: "habits", cols: ["name"], group: "Habits", emoji: "✅", title: (r) => s(r.name), href: () => "/habits" },
   { id: "routine-steps", table: "routine_steps", cols: ["text"], group: "Habits", emoji: "🌅", title: (r) => s(r.text), sub: () => "Routine step", href: () => "/habits" },
