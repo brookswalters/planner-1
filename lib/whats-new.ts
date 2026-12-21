@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-money-wrapup",
+    date: "2026-12-21",
+    title: "Money wrap-up",
+    items: [
+      "Money → Wrap-up: last month in one place. What you spent and what came in, compared with the month before and your 3-month average.",
+      "Budgets you went over, where most of it went, your biggest charges, new subscriptions and price changes, and what to set aside for yearly bills.",
+      "Use the arrows to look back at other months. In the first week of a month, Today lets you know it's ready (no amounts there).",
+    ],
+    href: "/money?tab=wrapup",
+  },
+  {
     id: "2026-12-21-statement-check",
     date: "2026-12-21",
     title: "Check a statement against Money",
