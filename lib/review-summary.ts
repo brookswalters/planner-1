@@ -16,7 +16,7 @@ const SYSTEM = `You write a short weekly review for someone's personal planner, 
 - If a week is only partly over, talk about it as "so far".`;
 
 export async function writeWeeklySummary(m: ReviewMetrics, name: string) {
-  const anthropic = getClient();
+  const anthropic = getClient("review");
   let response;
   try {
     response = await anthropic.beta.messages.parse({

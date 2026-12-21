@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-claude-usage",
+    date: "2026-12-21",
+    title: "See your Claude usage",
+    items: [
+      "Settings → Claude usage: tokens and an estimated cost for today and this month, by feature (brain dump, screenshots, meals and so on), plus the last 14 days.",
+      "Only the counts are saved, never what was sent. Your Anthropic Console still has the exact bill.",
+    ],
+    href: "/settings",
+  },
+  {
     id: "2026-12-21-card-games",
     date: "2026-12-21",
     title: "Card games",

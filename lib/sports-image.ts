@@ -65,7 +65,7 @@ const SLIPS = `You read screenshots of sportsbook or pick'em bet slips and list 
 export type ShotFile = { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" };
 
 export async function readSportsShot(mode: "fantasy" | "slips", files: ShotFile[], today: string) {
-  const anthropic = getClient();
+  const anthropic = getClient("sports_shot");
   const content: Anthropic.Beta.Messages.BetaContentBlockParam[] = files.map((f) => ({ type: "image", source: { type: "base64", media_type: f.mediaType, data: f.data } }));
   content.push({ type: "text", text: `TODAY: ${today}.` });
   let response;

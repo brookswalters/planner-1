@@ -42,7 +42,7 @@ Rules:
 export type StatementFile = { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf" };
 
 export async function readStatement(files: StatementFile[], today: string) {
-  const anthropic = getClient();
+  const anthropic = getClient("card_statement");
   const content: Anthropic.Beta.Messages.BetaContentBlockParam[] = files.map((f) =>
     f.mediaType === "application/pdf"
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } }

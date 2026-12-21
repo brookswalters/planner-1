@@ -10,6 +10,7 @@ import { WeatherCard } from "@/components/settings/WeatherCard";
 import { NotionCard } from "@/components/settings/NotionCard";
 import { PhoneTabsCard } from "@/components/settings/PhoneTabsCard";
 import { BackupCard } from "@/components/backup/BackupCard";
+import { ClaudeUsageCard } from "@/components/settings/ClaudeUsageCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTheme, type Theme } from "@/lib/theme";
 
@@ -49,6 +50,7 @@ export default function SettingsPage() {
       <NotionCard />
       <SiriCard />
       <WeatherCard />
+      <ClaudeUsageCard />
       <BackupCard />
 
       <section className="card p-4" aria-label="Help and updates">

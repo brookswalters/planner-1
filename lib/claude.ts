@@ -7,6 +7,7 @@ import { z } from "zod";
 import { MEMORY_KINDS, validateMemoryDrafts, type MemoryDraft } from "./memories";
 import { AREAS, type DraftTask } from "./types";
 import { TZ } from "./time";
+import type { Feature } from "./claude-usage";
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 // Which Claude model to use, set in Vercel (no code change): CLAUDE_MODEL_TYPED for typed text
@@ -134,11 +135,48 @@ export class ParseError extends Error {
   }
 }
 
-let client: Anthropic | null = null;
-export function getClient() {
+// One client per feature, so each call's token counts are filed under what it was for.
+const clients = new Map<Feature, Anthropic>();
+export function getClient(feature: Feature) {
   if (!process.env.ANTHROPIC_API_KEY) throw new ParseError("ANTHROPIC_API_KEY is not set on the server.", 500);
-  client ??= new Anthropic(); // reads ANTHROPIC_API_KEY
-  return client;
+  let c = clients.get(feature);
+  if (!c) {
+    c = new Anthropic({ fetch: usageFetch(feature) }); // reads ANTHROPIC_API_KEY
+    clients.set(feature, c);
+  }
+  return c;
+}
+
+/** Wraps fetch: after a successful Messages call, saves its token counts (only the counts) for Settings → Claude usage. */
+function usageFetch(feature: Feature): typeof fetch {
+  return async (input, init) => {
+    const res = await fetch(input, init);
+    try {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (res.ok && /\/v1\/messages(\?|$)/.test(url) && (res.headers.get("content-type") ?? "").includes("application/json")) {
+        const j = (await res.clone().json()) as { model?: string; usage?: Record<string, number | null | undefined> };
+        if (j.usage) await saveUsage(feature, String(j.model ?? "unknown"), j.usage);
+      }
+    } catch {
+      // Never let bookkeeping break the feature.
+    }
+    return res;
+  };
+}
+
+async function saveUsage(feature: Feature, model: string, u: Record<string, number | null | undefined>) {
+  const n = (v: number | null | undefined) => (typeof v === "number" && v > 0 ? Math.round(v) : 0);
+  // Acts as the signed-in user (RLS); outside a request (no sign-in) it quietly saves nothing.
+  const { supabaseServer } = await import("./supabase/server");
+  const sb = await supabaseServer();
+  await sb.from("claude_usage").insert({
+    feature,
+    model: model.slice(0, 80),
+    input_tokens: n(u.input_tokens),
+    output_tokens: n(u.output_tokens),
+    cache_read_tokens: n(u.cache_read_input_tokens),
+    cache_write_tokens: n(u.cache_creation_input_tokens),
+  });
 }
 
 export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftTask[]; memories: MemoryDraft[]; groceries: string[]; erase: string[] }> {
@@ -173,7 +211,7 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
       ]
     : userContent;
 
-  const anthropic = getClient();
+  const anthropic = getClient("brain_dump");
   let response;
   try {
     response = await anthropic.beta.messages.parse({

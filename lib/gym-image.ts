@@ -35,7 +35,7 @@ Rules:
 - If the image isn't from a gym or club app, return an empty list.`;
 
 export async function readGymImage(image: { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }, today: string, nowLocal: string) {
-  const anthropic = getClient();
+  const anthropic = getClient("gym_shot");
   let response;
   try {
     response = await anthropic.beta.messages.parse({

@@ -49,7 +49,7 @@ export async function readListing(text: string): Promise<ListingDraft> {
   const content = text.slice(0, 20_000);
   let response;
   try {
-    response = await getClient().beta.messages.parse({
+    response = await getClient("house").beta.messages.parse({
       ...modelFor("text"),
       max_tokens: 1000,
       output_config: { effort: "low", format: betaZodOutputFormat(ListingOut) },

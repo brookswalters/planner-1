@@ -32,7 +32,7 @@ Rules:
 export type ReceiptFile = { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf" };
 
 export async function readCarReceipt(file: ReceiptFile, today: string) {
-  const anthropic = getClient();
+  const anthropic = getClient("car_receipt");
   const source =
     file.mediaType === "application/pdf"
       ? ({ type: "document", source: { type: "base64", media_type: "application/pdf", data: file.data } } as const)

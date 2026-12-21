@@ -506,6 +506,7 @@ export const HELP: HelpTopic[] = [
       "Calendars: see “Adding your calendars”.",
       "Notion → Your work pages: pick your Meeting Notes, 1 on 1 and Document Hub databases. The app makes pages there only when you tap a button, and reads back just the titles and dates linked to a project.",
       "Siri & Shortcuts: add to your lists by voice.",
+      "Claude usage: how many tokens each feature used today and this month, with an estimated cost. Only the counts are kept, never what was sent.",
       "Your data → Download everything: one zip with all your data as JSON plus a spreadsheet per table. Today reminds you once a month. Keep it somewhere private.",
       "Your data → Restore from a backup: pick a backup zip (or its data.json). It adds back every row that's missing here and never changes or deletes what you have, so it's safe to run twice. It also works in a new account if you had to start over. Photos and files aren't in the zip, and things shared with your person stay on their side.",
     ],

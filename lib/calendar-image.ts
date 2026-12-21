@@ -88,7 +88,7 @@ export function shotRows(userId: string, events: Omit<ShotEvent, "repeats">[], c
 }
 
 export async function readCalendarImage(image: { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }, today: string, nowLocal: string) {
-  const anthropic = getClient();
+  const anthropic = getClient("calendar_shot");
   let response;
   try {
     response = await anthropic.beta.messages.parse({
