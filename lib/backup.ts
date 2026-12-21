@@ -17,6 +17,7 @@ export const BACKUP_TABLES = [
   "work_settings", "work_wins", "oncall_incidents", "ba_projects", "ba_items", "skills", "skill_steps", "resume_bullets",
   "daily_games", "daily_results", "video_games", "game_sessions", "realm_builds", "pencil_pages",
   "meeting_action_items", "money_merchants",
+  "sports_settings", "fantasy_leagues", "fantasy_weeks", "sports_picks", "sports_contests",
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];
@@ -30,7 +31,7 @@ export const RESTORE_DEPS: Partial<Record<BackupTable, BackupTable[]>> = {
   list_items: ["list_sections", "tasks"], meal_plan: ["recipes"], meeting_action_items: ["tasks"], meeting_tags: ["ba_projects"],
   money_entries: ["accounts", "money_recurring"], money_recurring: ["accounts"], one_on_one_topics: ["ba_projects"], person_notes: ["people"],
   pet_care_checks: ["pet_care_items"], pet_care_items: ["pets"], pet_meds: ["pets"], pet_vet_visits: ["pets", "tasks", "transactions"],
-  pet_weights: ["pets"], pet_barks: ["pets"], pet_bark_plans: ["pets"], pet_stuff: ["pets"], realm_builds: ["memories"], routine_checks: ["routine_steps"], routine_steps: ["routines"], skill_steps: ["skills"],
+  pet_weights: ["pets"], pet_barks: ["pets"], pet_bark_plans: ["pets"], pet_stuff: ["pets"], fantasy_weeks: ["fantasy_leagues"], realm_builds: ["memories"], routine_checks: ["routine_steps"], routine_steps: ["routines"], skill_steps: ["skills"],
   tasks: [
     "ba_items", "ba_projects", "car_items", "cars", "gym_routines", "health_meds", "health_providers", "house_steps", "meal_plan",
     "money_entries", "pencil_pages", "pet_meds", "skill_steps", "skills", "trip_items", "upkeep_items",

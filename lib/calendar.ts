@@ -3,7 +3,7 @@ import { isDayDeadline } from "@/lib/due";
 import { addDays, ctDateOf, ctMinutesOf, weekdayIndex } from "@/lib/time";
 import type { Area } from "@/lib/types";
 
-export type CalKind = "task" | "due" | "event" | "trip" | "date" | "money";
+export type CalKind = "task" | "due" | "event" | "trip" | "date" | "money" | "sports";
 export const KINDS: { id: CalKind; label: string }[] = [
   { id: "task", label: "Tasks" },
   { id: "due", label: "Deadlines" },
@@ -11,6 +11,7 @@ export const KINDS: { id: CalKind; label: string }[] = [
   { id: "trip", label: "Trips" },
   { id: "date", label: "Birthdays & dates" },
   { id: "money", label: "Bills & pay" },
+  { id: "sports", label: "Sports" },
 ];
 
 export type CalItem = {
@@ -82,7 +83,10 @@ type TripRow = { id: string; destination: string; start_on: string | null; end_o
 type DateRow = { id: string; title: string; occasion: string | null; happens_on: string; person: string | null };
 type MoneyRow = { id: string; name: string; on_date: string; amount: number; kind: string; done: boolean };
 
-export type Sources = { tasks: TaskRow[]; events: EventRow[]; trips: TripRow[]; dates: DateRow[]; money: MoneyRow[] };
+/** Fantasy drafts and contest deadlines (picks never show here). */
+type SportsRow = { id: string; title: string; at: string };
+
+export type Sources = { tasks: TaskRow[]; events: EventRow[]; trips: TripRow[]; dates: DateRow[]; money: MoneyRow[]; sports?: SportsRow[] };
 
 const OCCASION: Record<string, string> = { birthday: "🎂", anniversary: "💞", christmas: "🎄", valentines: "💌" };
 
@@ -174,7 +178,9 @@ export function buildDays(src: Sources, from: string, to: string, show: Set<CalK
       href: "/money",
     });
   }
-  const rank: Record<CalKind, number> = { trip: 0, date: 1, money: 2, event: 3, due: 4, task: 5 };
+  for (const s of src.sports ?? [])
+    put({ key: `s:${s.id}`, day: ctDateOf(s.at), kind: "sports", title: s.title, min: ctMinutesOf(s.at), href: "/sports", dur: 30 });
+  const rank: Record<CalKind, number> = { trip: 0, date: 1, money: 2, event: 3, sports: 4, due: 5, task: 6 };
   for (const list of out.values())
     list.sort(
       (a, b) =>

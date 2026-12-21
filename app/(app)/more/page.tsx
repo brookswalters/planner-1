@@ -21,6 +21,7 @@ const LINKS = [
   { href: "/car", emoji: "🚗", label: "Car", sub: "Oil changes and upkeep, registration and insurance, repair costs" },
   { href: "/meals", emoji: "🍽️", label: "Meals", sub: "Recipes, the week's plan, groceries, what to make" },
   { href: "/play", emoji: "🎮", label: "Play", sub: "Daily games and streaks, video games, Minecraft city" },
+  { href: "/sports", emoji: "🏈", label: "Sports", sub: "Fantasy leagues, contests and pools" },
   { href: "/pencil", emoji: "✏️", label: "Pencil page", sub: "Write by hand, then turn it into tasks" },
   { href: "/memories", emoji: "🏟️", label: "Memories", sub: "Games, concerts, golf, trips" },
   { href: "/people", emoji: "💞", label: "People", sub: "Ken's favorites, gifts, dates to remember" },

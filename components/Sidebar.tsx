@@ -85,7 +85,7 @@ const LIFE: Item[] = [
     Icon: IconPaw,
     subs: [{ href: "/hank", label: "Vet costs" }],
   },
-  { href: "/play", label: "Play", Icon: IconPlay },
+  { href: "/play", label: "Play", Icon: IconPlay, subs: [{ href: "/sports", label: "Sports" }] },
 ];
 const PEOPLE: Item[] = [
   {

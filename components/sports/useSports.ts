@@ -1,0 +1,74 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useData } from "@/components/DataProvider";
+import { num, type Txn } from "@/lib/money";
+import { sportsCharges, type Contest, type League, type PickRow, type Week } from "@/lib/sports";
+import { addDays } from "@/lib/time";
+import { supabaseBrowser } from "@/lib/supabase/client";
+
+export type SportsSettings = { sleeper_username: string | null; sleeper_user_id: string | null; synced_at: string | null; pick_limit: number | null };
+type Data = {
+  loaded: boolean;
+  ready: boolean;
+  settings: SportsSettings | null;
+  leagues: League[];
+  weeks: Week[];
+  picks: PickRow[];
+  contests: Contest[];
+  /** Sportsbook and fantasy site transactions from Money (empty without Money). */
+  charges: Txn[];
+};
+const EMPTY: Data = { loaded: false, ready: true, settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
+const n = (v: unknown) => (v == null ? null : Number(v));
+
+/** Everything on the Sports page. Owner-only; never sent to Claude (only a screenshot you pick). */
+export function useSports() {
+  const [supabase] = useState(supabaseBrowser);
+  const { userId, today } = useData();
+  const [data, setData] = useState<Data>(EMPTY);
+  const seq = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    const k = ++seq.current;
+    const since = addDays(today, -800);
+    const [sR, lR, wR, pR, cR, tR] = await Promise.all([
+      supabase.from("sports_settings").select("sleeper_username, sleeper_user_id, synced_at, pick_limit").maybeSingle(),
+      supabase.from("fantasy_leagues").select("*").order("season", { ascending: false }).order("name"),
+      supabase.from("fantasy_weeks").select("league_id, week, my_score, opp_name, opp_score").order("week"),
+      supabase.from("sports_picks").select("*").gte("placed_on", since).order("placed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
+      supabase.from("sports_contests").select("*").order("deadline", { ascending: true, nullsFirst: false }).order("created_at"),
+      supabase.from("transactions").select("id, posted_on, description, amount, category, account").gte("posted_on", addDays(today, -400)).limit(5000),
+    ]);
+    if (k !== seq.current) return;
+    if (sR.error && /sports_settings/.test(sR.error.message)) return setData({ ...EMPTY, loaded: true, ready: false });
+    setData({
+      loaded: true,
+      ready: true,
+      settings: sR.data ? { ...(sR.data as SportsSettings), pick_limit: n(sR.data.pick_limit) } : null,
+      leagues: ((lR.data ?? []) as League[]).map((l) => ({ ...l, points_for: n(l.points_for), points_against: n(l.points_against), entry_fee: n(l.entry_fee), winnings: n(l.winnings) })),
+      weeks: ((wR.data ?? []) as Week[]).map((w) => ({ ...w, my_score: n(w.my_score), opp_score: n(w.opp_score) })),
+      picks: ((pR.data ?? []) as PickRow[]).map((p) => ({ ...p, stake: num(p.stake), payout: n(p.payout) })),
+      contests: ((cR.data ?? []) as Contest[]).map((c) => ({ ...c, entry_fee: n(c.entry_fee), winnings: n(c.winnings) })),
+      charges: sportsCharges(((tR.data ?? []) as Txn[]).map((t) => ({ ...t, amount: num(t.amount) }))),
+    });
+  }, [supabase, userId, today]);
+
+  useEffect(() => {
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  /** Run a write; reload after. Returns an error message or null. */
+  const run = useCallback(
+    async (fn: (sb: typeof supabase) => PromiseLike<{ error: { message: string } | null }>) => {
+      const { error } = await fn(supabase);
+      await load();
+      return error ? error.message : null;
+    },
+    [supabase, load],
+  );
+
+  return { ...data, reload: load, run, supabase, userId, today };
+}
+export type SportsApi = ReturnType<typeof useSports>;

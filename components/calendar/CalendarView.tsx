@@ -30,7 +30,9 @@ import { addDays, ctToISO, formatClock, longDate, weekdayIndex } from "@/lib/tim
 import { AREAS, type Area, type Task } from "@/lib/types";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const EMPTY: Sources = { tasks: [], events: [], trips: [], dates: [], money: [] };
+const EMPTY: Sources = { tasks: [], events: [], trips: [], dates: [], money: [], sports: [] };
+// Kinds added after people saved their filter: shown unless they've turned them off since.
+const LATER_KINDS: CalKind[] = ["sports"];
 const FILTER_KEY = "lifehub:calendar-show";
 const VIEW_KEY = "lifehub:calendar-view";
 const weekOf = (d: string) => addDays(d, -weekdayIndex(d));
@@ -41,6 +43,7 @@ const KIND_STYLE: Record<Exclude<CalKind, "task" | "due">, string> = {
   trip: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
   date: "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200",
   money: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
+  sports: "bg-lime-100 text-lime-900 dark:bg-lime-950 dark:text-lime-200",
 };
 const chipClass = (it: CalItem) =>
   it.kind === "task" || it.kind === "due"
@@ -83,7 +86,9 @@ export function CalendarView() {
     const t = setTimeout(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "null") as CalKind[] | null;
-        if (Array.isArray(saved)) setShow(new Set(saved.filter((k) => KINDS.some((x) => x.id === k))));
+        const seen = JSON.parse(localStorage.getItem(FILTER_KEY + ":known") ?? "[]") as CalKind[];
+        if (Array.isArray(saved))
+          setShow(new Set([...saved.filter((k) => KINDS.some((x) => x.id === k)), ...LATER_KINDS.filter((k) => !seen.includes(k))]));
       } catch {}
       if (localStorage.getItem(VIEW_KEY) === "week") setView("week");
     }, 0);
@@ -95,6 +100,7 @@ export function CalendarView() {
     else next.add(k);
     setShow(next);
     localStorage.setItem(FILTER_KEY, JSON.stringify([...next]));
+    localStorage.setItem(FILTER_KEY + ":known", JSON.stringify(KINDS.map((x) => x.id)));
   };
   const pickView = (v: "month" | "week") => {
     setView(v);
@@ -107,7 +113,7 @@ export function CalendarView() {
     const startISO = ctToISO(from, 0);
     const endISO = ctToISO(addDays(to, 1), 0);
     const cols = "id, title, area, status, plan_date, start_at, due_at, duration_min";
-    const [planned, due, ev, tr, dt, mo] = await Promise.all([
+    const [planned, due, ev, tr, dt, mo, dr, co] = await Promise.all([
       supabase.from("tasks").select(cols).gte("plan_date", from).lte("plan_date", to).neq("status", "dropped").limit(2000),
       supabase.from("tasks").select(cols).gte("due_at", startISO).lt("due_at", endISO).neq("status", "dropped").limit(500),
       supabase
@@ -124,6 +130,8 @@ export function CalendarView() {
         .not("happens_on", "is", null)
         .limit(500),
       supabase.from("money_entries").select("id, name, on_date, amount, kind, done").gte("on_date", from).lte("on_date", to).limit(1000),
+      supabase.from("fantasy_leagues").select("id, name, draft_at").gte("draft_at", startISO).lt("draft_at", endISO).limit(50),
+      supabase.from("sports_contests").select("id, name, deadline").neq("status", "done").gte("deadline", startISO).lt("deadline", endISO).limit(100),
     ]);
     const byId = new Map<string, Sources["tasks"][number]>();
     for (const t of [...(planned.data ?? []), ...(due.data ?? [])] as Sources["tasks"]) byId.set(t.id, t);
@@ -148,6 +156,11 @@ export function CalendarView() {
         person: r.people?.name ?? null,
       })),
       money: ((mo.data ?? []) as Sources["money"]).map((m) => ({ ...m, amount: Number(m.amount) })),
+      // Before the Sports update is run these tables don't exist: the errors just mean nothing to show.
+      sports: [
+        ...((dr.data ?? []) as { id: string; name: string; draft_at: string }[]).map((l) => ({ id: `d${l.id}`, title: `🏈 Draft: ${l.name}`, at: l.draft_at })),
+        ...((co.data ?? []) as { id: string; name: string; deadline: string }[]).map((c) => ({ id: `c${c.id}`, title: `🏆 Picks due: ${c.name}`, at: c.deadline })),
+      ],
     });
   }, [supabase, userId, from, to]);
 

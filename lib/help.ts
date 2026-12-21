@@ -287,6 +287,21 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "sports",
+    title: "Sports",
+    emoji: "🏈",
+    paths: ["/sports"],
+    what: "Your fantasy leagues and your contests and pools in one place. Private to you.",
+    steps: [
+      "Find it under Play, or in More.",
+      "Sleeper: enter your Sleeper username and tap Connect. This season's leagues come in with your record, place in the standings, points and every week's score. Sync now brings it up to date.",
+      "ESPN, Yahoo and other leagues: tap 📷 From a screenshot and pick a screenshot of the standings or your matchup. Claude reads only that screenshot; check what it filled in, then Save. 📷 Update on a league does the same later in the season. Or + Add a league and type it in.",
+      "Add a league's buy-in and what you won to see how the season came out.",
+      "Contests: office pick'em, brackets, survivor pools. Add the buy-in, when picks are due and where you stand. Deadlines and draft times show on your Calendar under Sports.",
+      "Season: a year's buy-ins and winnings added up.",
+    ],
+  },
+  {
     id: "house",
     title: "House hunting",
     emoji: "🏡",
