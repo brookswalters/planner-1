@@ -1,9 +1,10 @@
 // Bill & renewal radar: what's coming due in the next few weeks, from Money, Car, Health and pets.
 // Pure and client-only. Nothing here is sent anywhere.
 import { itemState, type Car, type CarItem } from "@/lib/car";
-import { kindOf, leadDays, type Doc } from "@/lib/documents";
+import { kindOf, leadFor, type Doc } from "@/lib/documents";
 import { medStatus, type PetMed } from "@/lib/hank";
 import { addMonths, datesInMonth, type Recurring } from "@/lib/money";
+import { passportNote, type Trip } from "@/lib/renewals";
 import { addDays, daysBetween } from "@/lib/time";
 
 export type RadarKind = "bill" | "subscription" | "car" | "refill" | "pet" | "document";
@@ -41,7 +42,8 @@ export function radarItems(
     meds: HealthMed[];
     petMeds: PetMed[];
     pets: Pet[];
-    docs?: Pick<Doc, "id" | "kind" | "title" | "expires_on">[];
+    docs?: (Pick<Doc, "id" | "kind" | "title" | "expires_on"> & Partial<Pick<Doc, "remind_days">>)[];
+    trips?: Trip[];
   },
   today: string,
   days = RADAR_DAYS,
@@ -99,10 +101,13 @@ export function radarItems(
   for (const d of src.docs ?? []) {
     if (!d.expires_on || d.expires_on < today) continue;
     // On the full radar, IDs show months ahead (renewing takes a while); the week view keeps to its week.
-    const lead = days >= RADAR_DAYS ? Math.max(days, leadDays(d.kind)) : days;
+    const lead = days >= RADAR_DAYS ? Math.max(days, leadFor(d)) : days;
     if (d.expires_on > addDays(today, lead)) continue;
     out.push({ key: `d:${d.id}`, day: d.expires_on, kind: "document", title: d.title, note: kindOf(d.kind).expiresLabel, href: "/documents" });
   }
+  // A passport that runs out too close to a trip shows on the full radar now, while there's time to renew.
+  const pn = days >= RADAR_DAYS ? passportNote((src.docs ?? []) as Doc[], src.trips ?? [], today) : null;
+  if (pn) out.push({ key: `pt:${pn.passport.id}`, day: today, kind: "document", title: pn.title, note: "Renew it if the trip needs a passport", href: "/documents" });
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
 }
 

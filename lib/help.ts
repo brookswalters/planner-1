@@ -154,7 +154,11 @@ export const HELP: HelpTopic[] = [
     steps: [
       "+ Add: pick what it is, name it, and add when you bought it and when it runs out. For a warranty, tap 1, 2, 3 or 5 yr to fill in the end date.",
       "Add a photo (taken right then is fine) or a PDF. Tap Photo or PDF on a row to open it.",
-      "Things running out soon sit under Needs attention, and show on Bills & renewals a month ahead (four months for IDs and passports).",
+      "Renewals at the top lists everything that runs out in the next 12 months, with your car's registration, inspection and insurance dates.",
+      "Renews: pick how often it repeats (every year, 5 years, 10 years...). When it's due, tap Renewed ✓ and the date moves forward one period; Undo puts it back.",
+      "Remind me: how far ahead you want to know. By default a month, four months for IDs and six for a passport. It shows on Bills & renewals and on Today (Time to renew), again two weeks out, and once it runs out. Got it hides a row until then.",
+      "+ Quick add something that runs out (under Renewals) fills in common ones: driver's license, passport, Global Entry, insurance, memberships, licenses, domain names and a lease. Then just add the date.",
+      "Add a trip in Trips and your passport is checked against it: many countries want it good for 6 months after you leave.",
       "Put model and serial numbers and the claim phone number in the notes; Search finds them.",
     ],
     tips: ["Files stay in a private folder only you can open. Nothing here is sent to Claude."],

@@ -5,7 +5,10 @@ import { Sheet } from "@/components/Sheet";
 import { shrinkPhoto } from "@/components/memories/useMemories";
 import { DOC_KINDS, docLine, docState, kindOf, longish, type Doc, type DocKind } from "@/lib/documents";
 import { money } from "@/lib/money";
+import { REMINDS, RENEW_PRESETS, REPEATS, upcomingRenewals } from "@/lib/renewals";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { RenewalsCard } from "./RenewalsCard";
+import { renewDoc, undoRenew } from "./renew";
 
 const BUCKET = "documents";
 const TONE = {
@@ -23,6 +26,10 @@ export function DocumentsView() {
   const [ready, setReady] = useState(true);
   const [edit, setEdit] = useState<Doc | "new" | null>(null);
   const [q, setQ] = useState("");
+  const [preset, setPreset] = useState<(typeof RENEW_PRESETS)[number] | null>(null);
+  const [undo, setUndo] = useState<{ id: string; title: string; before: { expires_on: string; renewed_on: string | null }; after: { expires_on: string } } | null>(null);
+  const [renewErr, setRenewErr] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -46,6 +53,21 @@ export function DocumentsView() {
     } else w?.close();
   };
 
+  const renew = async (d: Doc) => {
+    setRenewErr(null);
+    try {
+      const r = await renewDoc(supabase, d, today);
+      if (r) setUndo({ id: d.id, title: d.title, before: r.before, after: r.after });
+      await load();
+    } catch (e) {
+      setRenewErr((e as Error).message);
+    }
+  };
+  const addPreset = (p: (typeof RENEW_PRESETS)[number] | null) => {
+    setPreset(p);
+    setEdit("new");
+  };
+
   if (!ready)
     return (
       <div className="mx-auto max-w-3xl">
@@ -57,7 +79,9 @@ export function DocumentsView() {
     );
 
   const shown = (docs ?? []).filter((d) => !q.trim() || `${d.title} ${d.notes ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const attention = shown.filter((d) => ["soon", "expired"].includes(docState(d, today).state) && !(d.kind === "warranty" && docState(d, today).state === "expired"));
+  const upcoming = new Set(upcomingRenewals(docs ?? [], [], today).map((r) => r.doc?.id));
+  // The Renewals card covers what runs out this year; this keeps what it doesn't (long-expired IDs, say).
+  const attention = shown.filter((d) => !upcoming.has(d.id) && ["soon", "expired"].includes(docState(d, today).state) && !(d.kind === "warranty" && docState(d, today).state === "expired"));
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="flex flex-wrap items-center gap-2">
@@ -65,22 +89,72 @@ export function DocumentsView() {
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Warranties &amp; documents</h1>
           <p className="text-sm text-stone-500">Private to you. Files are stored only in your account and never sent to Claude.</p>
         </div>
-        <button className="btn-primary" onClick={() => setEdit("new")}>
+        <button className="btn-primary" onClick={() => addPreset(null)}>
           + Add
         </button>
       </header>
       {(docs?.length ?? 0) > 5 && <input className="input w-full" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search documents" />}
       {docs && docs.length === 0 && (
         <p className="card p-4 text-stone-600 dark:text-stone-300">
-          Snap a receipt or warranty card when you buy something, and add your passport and license dates. Anything running out shows on Bills &amp; renewals a month ahead (four months for IDs).
+          Snap a receipt or warranty card when you buy something, and add your passport and license dates. Anything running out shows on Bills &amp; renewals a month ahead (four months for IDs, six for a passport).
         </p>
+      )}
+      {undo && (
+        <p className="card flex flex-wrap items-center gap-2 p-3 text-sm" role="status">
+          <span className="flex-1">
+            {undo.title} renewed. Next one: {longish(undo.after.expires_on)}.
+          </span>
+          <button
+            className="btn-ghost min-h-10 px-2 text-sm"
+            onClick={async () => {
+              await undoRenew(supabase, undo.id, undo.before);
+              setUndo(null);
+              await load();
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      )}
+      {renewErr && <p className="text-sm text-red-600">{renewErr}</p>}
+      {docs && <RenewalsCard docs={docs} onRenew={renew} onEdit={setEdit} />}
+      {docs && (
+        <section className="card p-4" aria-label="Quick add">
+          {docs.length > 0 && !quick ? (
+            <button className="w-full text-left text-sm font-semibold" onClick={() => setQuick(true)} aria-expanded={false}>
+              + Quick add something that runs out
+            </button>
+          ) : (
+            <>
+              <p className="text-sm font-semibold">Things that run out</p>
+              <p className="mb-2 text-sm text-stone-500">Add the date once; it repeats, and you get a heads-up when it&apos;s time to renew.</p>
+              <div className="flex flex-wrap gap-2">
+                {RENEW_PRESETS.filter((p) => !docs.some((d) => d.title.toLowerCase() === p.title.toLowerCase())).map((p) => (
+                  <button key={p.title} className="btn-outline min-h-10 px-3 text-sm" onClick={() => addPreset(p)}>
+                    + {p.title}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       )}
       {attention.length > 0 && <List title="Needs attention" docs={attention} today={today} onEdit={setEdit} onOpen={open} />}
       {DOC_KINDS.map((k) => {
         const list = shown.filter((d) => d.kind === k.id && !attention.includes(d));
         return list.length ? <List key={k.id} title={`${k.emoji} ${k.label}`} docs={list} today={today} onEdit={setEdit} onOpen={open} /> : null;
       })}
-      {edit && <DocSheet doc={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={load} />}
+      {edit && (
+        <DocSheet
+          doc={edit === "new" ? null : edit}
+          preset={edit === "new" ? preset : null}
+          onClose={() => {
+            setEdit(null);
+            setPreset(null);
+          }}
+          onSaved={load}
+        />
+      )}
     </div>
   );
 }
@@ -116,11 +190,13 @@ function List({ title, docs, today, onEdit, onOpen }: { title: string; docs: Doc
   );
 }
 
-function DocSheet({ doc, onClose, onSaved }: { doc: Doc | null; onClose: () => void; onSaved: () => void }) {
+function DocSheet({ doc, preset, onClose, onSaved }: { doc: Doc | null; preset: (typeof RENEW_PRESETS)[number] | null; onClose: () => void; onSaved: () => void }) {
   const [supabase] = useState(supabaseBrowser);
   const { userId } = useData();
-  const [kind, setKind] = useState<DocKind>(doc?.kind ?? "warranty");
-  const [title, setTitle] = useState(doc?.title ?? "");
+  const [kind, setKind] = useState<DocKind>(doc?.kind ?? preset?.kind ?? "warranty");
+  const [title, setTitle] = useState(doc?.title ?? preset?.title ?? "");
+  const [repeat, setRepeat] = useState<number | null>(doc ? (doc.renew_months ?? null) : (preset?.months ?? null));
+  const [remind, setRemind] = useState<number | null>(doc?.remind_days ?? null);
   const [bought, setBought] = useState(doc?.bought_on ?? "");
   const [expires, setExpires] = useState(doc?.expires_on ?? "");
   const [amount, setAmount] = useState(doc?.amount != null ? String(doc.amount) : "");
@@ -159,6 +235,8 @@ function DocSheet({ doc, onClose, onSaved }: { doc: Doc | null; onClose: () => v
         notes: notes.trim().slice(0, 2000) || null,
         file_path,
         file_type,
+        renew_months: kind === "receipt" ? null : repeat,
+        remind_days: remind,
       };
       const { error } = doc ? await supabase.from("documents").update(row).eq("id", doc.id) : await supabase.from("documents").insert({ ...row, user_id: userId });
       if (error) throw new Error(error.message);
@@ -205,7 +283,7 @@ function DocSheet({ doc, onClose, onSaved }: { doc: Doc | null; onClose: () => v
           placeholder={kind === "id" ? "Passport" : kind === "insurance" ? "Renters insurance" : "Dishwasher"}
           aria-label="Name"
           maxLength={120}
-          autoFocus={!doc}
+          autoFocus={!doc && !preset}
         />
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-sm">
@@ -236,6 +314,30 @@ function DocSheet({ doc, onClose, onSaved }: { doc: Doc | null; onClose: () => v
             ))}
           </div>
         )}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {kind !== "receipt" && (
+            <label className="text-sm">
+              <span className="mb-1 block text-stone-500">Renews</span>
+              <select className="input w-full" value={repeat ?? ""} onChange={(e) => setRepeat(e.target.value ? Number(e.target.value) : null)}>
+                {[...REPEATS, ...(repeat && !REPEATS.some((r) => r.months === repeat) ? [{ months: repeat, label: `Every ${repeat} months` }] : [])].map((r) => (
+                  <option key={r.label} value={r.months ?? ""}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="text-sm">
+            <span className="mb-1 block text-stone-500">Remind me</span>
+            <select className="input w-full" value={remind ?? ""} onChange={(e) => setRemind(e.target.value ? Number(e.target.value) : null)}>
+              {[...REMINDS, ...(remind != null && !REMINDS.some((r) => r.days === remind) ? [{ days: remind, label: `${remind} days ahead` }] : [])].map((r) => (
+                <option key={r.label} value={r.days ?? ""}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {kind !== "id" && (
           <input className="input w-full" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Price (optional)" aria-label="Price" />
         )}

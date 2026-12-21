@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-renewals",
+    date: "2026-12-21",
+    title: "Renewals & expirations",
+    items: [
+      "Documents → Renewals: everything that runs out in the next 12 months in one list, car registration, inspection and insurance included.",
+      "Set how often something renews (every year, 5 years, 10 years...) and tap Renewed ✓ to roll the date forward. Undo if you tapped by mistake.",
+      "Pick how far ahead to be reminded for each one. Passports default to 6 months, other IDs 4.",
+      "Quick add for a driver's license, passport, Global Entry, insurance, memberships, licenses, domain names and a lease.",
+      "If your passport runs out within 6 months of a planned trip, Documents, Bills & renewals and Today say so.",
+      "Today shows a Time to renew card when something enters its reminder window, again two weeks out, and once it runs out.",
+    ],
+    href: "/documents",
+  },
+  {
     id: "2026-12-21-new-year-reset",
     date: "2026-12-21",
     title: "New-year reset",

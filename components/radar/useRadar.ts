@@ -5,6 +5,7 @@ import type { Car, CarItem } from "@/lib/car";
 import type { PetMed } from "@/lib/hank";
 import type { Recurring } from "@/lib/money";
 import { radarItems, type RadarItem } from "@/lib/radar";
+import type { Trip } from "@/lib/renewals";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 /** The radar's rows, loaded in the browser from your own tables (owner-only by RLS). */
@@ -22,8 +23,9 @@ export function useRadar(days?: number) {
       sb.from("health_meds").select("id, name, every_days, doses_left, refill_at, active").eq("active", true),
       sb.from("pet_meds").select("*").eq("active", true),
       sb.from("pets").select("id, name"),
-      sb.from("documents").select("id, kind, title, expires_on").not("expires_on", "is", null),
-    ]).then(([r, c, ci, m, pm, p, d]) => {
+      sb.from("documents").select("id, kind, title, expires_on, remind_days").not("expires_on", "is", null),
+      sb.from("trips").select("id, destination, start_on, end_on").gte("start_on", today),
+    ]).then(([r, c, ci, m, pm, p, d, t]) => {
       if (!live) return;
       setItems(
         radarItems(
@@ -35,6 +37,7 @@ export function useRadar(days?: number) {
             petMeds: (pm.data ?? []) as PetMed[],
             pets: (p.data ?? []) as { id: string; name: string }[],
             docs: (d.data ?? []) as Parameters<typeof radarItems>[0]["docs"],
+            trips: (t.data ?? []) as Trip[],
           },
           today,
           days,
