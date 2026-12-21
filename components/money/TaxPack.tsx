@@ -4,29 +4,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { money, num, shortDay, type Account, type Recurring, type Txn } from "@/lib/money";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { allRows } from "@/lib/supabase/pages";
 import { taxCsv, taxPack, taxYear, type TaxGroupId } from "@/lib/tax-pack";
 
 type Saved = { groups: Partial<Record<TaxGroupId, string[]>>; checks: Record<string, string[]>; columns: boolean };
 
-/** Every row, 1000 at a time (Supabase sends at most 1000 per request). */
-async function allTxns(year: number) {
-  const sb = supabaseBrowser();
-  const out: Txn[] = [];
-  for (let i = 0; i < 50; i++) {
-    const { data, error } = await sb
+/** The year's transactions (every page). */
+const allTxns = (year: number) =>
+  allRows<Txn>((a, b) =>
+    supabaseBrowser()
       .from("transactions")
       .select("id, posted_on, description, category, amount, account")
       .gte("posted_on", `${year}-01-01`)
       .lte("posted_on", `${year}-12-31`)
       .order("posted_on")
       .order("id")
-      .range(i * 1000, i * 1000 + 999);
-    if (error || !data) break;
-    out.push(...(data as Txn[]));
-    if (data.length < 1000) break;
-  }
-  return out;
-}
+      .range(a, b),
+  );
 
 /** Money → Tax pack: everything for one tax year in one place, to print or hand over as a CSV. Never sent to Claude. */
 export function TaxPackView() {

@@ -174,6 +174,23 @@ export const HELP: HelpTopic[] = [
     tips: ["Worked out on your device. Nothing is sent to Claude or anyone else."],
   },
   {
+    id: "reset",
+    title: "New-year reset",
+    emoji: "🧹",
+    paths: ["/reset"],
+    what: "A few minutes, one step at a time, to start a year clean. Today offers it from Dec 26 to Jan 14; More → New-year reset opens it any time.",
+    steps: [
+      "Tasks that keep slipping (moved 3+ times or 60+ days old): Keep, Someday or Drop. Drop all clears the rest.",
+      "Someday items parked 90+ days: Keep, Today or Drop.",
+      "Projects with no open tasks: Archive. Notion projects are marked done in Notion instead; the next sync archives them.",
+      "Bills & subscriptions with what each costs a year: mark the ones you've cancelled (Money only).",
+      "Budgets: your 12-month average next to each budget; type a new amount or tap Use $… (Money only).",
+      "Habits: how often you kept each over 90 days; Pause the ones that aren't working.",
+      "Steps with nothing in them are skipped. Tasks that other parts of the app make (pets, meds, upkeep, meals) are left alone.",
+    ],
+    tips: ["Worked out on your device; nothing is sent to Claude. Goals aren't part of it."],
+  },
+  {
     id: "calendars",
     title: "Adding your calendars",
     emoji: "🔗",

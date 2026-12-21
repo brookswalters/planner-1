@@ -9,29 +9,13 @@ import { KIND_META, type Memory } from "@/lib/memories";
 import { money } from "@/lib/money";
 import type { RecapSrc } from "@/lib/recap";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { allRows as all } from "@/lib/supabase/pages";
 import { ctToISO } from "@/lib/time";
 import type { Area } from "@/lib/types";
 import { MONTHS, reviewYear, yearReview, type YearReview as YR, type YearSrc } from "@/lib/year-review";
 import { Stat } from "./RecapView";
 
 const privateKey = (uid: string) => `lifehub:year-private:${uid}`;
-type Res<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
-
-/** Every row, 1000 at a time (Supabase sends at most 1000 per request). Stops quietly on an error. */
-async function all<T>(make: (from: number, to: number) => Res<T>): Promise<T[]> {
-  const out: T[] = [];
-  for (let i = 0; i < 50; i++) {
-    const { data, error } = await make(i * 1000, i * 1000 + 999).then(
-      (x) => x,
-      () => ({ data: null, error: true }),
-    );
-    if (error || !data) break;
-    out.push(...data);
-    if (data.length < 1000) break;
-  }
-  return out;
-}
-
 /** "3 games attended · 2–1 record" (the record only when results were logged). */
 function gamesLine(g: { w: number; l: number; t: number; games: number }) {
   if (!g.games) return undefined;

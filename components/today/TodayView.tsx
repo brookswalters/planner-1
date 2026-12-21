@@ -18,6 +18,7 @@ import { DinnerRateTile } from "@/components/meals/DinnerRateTile";
 import { MoneyNudgeTile } from "@/components/money/MoneyNudgeTile";
 import { MoneyWrapTile } from "@/components/money/MoneyWrapTile";
 import { ClaudeLimitTile } from "@/components/settings/ClaudeLimitTile";
+import { ResetTile } from "@/components/reset/ResetTile";
 import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
 import { PlayTile } from "@/components/play/PlayTile";
@@ -127,6 +128,7 @@ export function TodayView() {
           <MoneyNudgeTile />
           <MoneyWrapTile />
           <ClaudeLimitTile />
+          <ResetTile />
           <TomorrowTile />
           <RadarTile />
           <WeatherStrip />

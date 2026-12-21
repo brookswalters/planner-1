@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/review", emoji: "📈", label: "Weekly review", sub: "How the week went, and next week's 3" },
   { href: "/radar", emoji: "📡", label: "Bills & renewals", sub: "Bills, subscriptions, car dates and refills in the next 30 days" },
   { href: "/habits", emoji: "✅", label: "Habits & routines", sub: "Daily habits with streaks, morning and bedtime checklists" },
+  { href: "/reset", emoji: "🧹", label: "New-year reset", sub: "Clear slipping tasks and old Someday items, bills, budgets and habits" },
   { href: "/recap", emoji: "📊", label: "Recap", sub: "Your month or year in numbers: tasks, habits, gym, memories, highlights" },
   { href: "/work", emoji: "💼", label: "Work", sub: "Wins for your 1:1, on-call runbook, BA project, learning" },
   { href: "/journal", emoji: "📝", label: "Journal", sub: "One line a night, plus on this day in past years" },

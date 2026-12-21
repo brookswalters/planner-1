@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-new-year-reset",
+    date: "2026-12-21",
+    title: "New-year reset",
+    items: [
+      "More → New-year reset: a few minutes, one step at a time. Clear tasks that keep slipping and old Someday items, archive finished projects, and pause habits that aren't working.",
+      "With Money set up: see what each bill and subscription costs a year and mark the ones you've cancelled, then set budgets with your 12-month average beside each.",
+      "Today offers it from Dec 26 to Jan 14. Skip any step; nothing is sent to Claude.",
+    ],
+    href: "/reset",
+  },
+  {
     id: "2026-12-21-tax-pack",
     date: "2026-12-21",
     title: "Tax pack in Money",
