@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { EVERY, checkLine, checkupList, everyText, presetsToOffer, type CheckItem, type Checkup } from "@/lib/checkups";
-import { prettyDate } from "@/lib/time";
+import { prettyDateYear } from "@/lib/time";
 import type { HealthApi } from "./useHealth";
 
 const TONE: Record<CheckItem["state"], string> = {
@@ -18,7 +18,7 @@ export function CheckupsCard({ h, onError }: { h: HealthApi; onError: (e: string
   const [draft, setDraft] = useState<{ name: string; months: number } | null>(null);
   const items = checkupList(h.providers, h.visits, h.checkups, h.today);
   const ideas = h.checkupsReady ? presetsToOffer(h.providers, h.checkups) : [];
-  const pretty = (d: string) => prettyDate(d, h.today);
+  const pretty = (d: string) => prettyDateYear(d, h.today);
 
   const record = async (i: CheckItem, day: string) => {
     onError(null);

@@ -125,6 +125,13 @@ export function prettyDate(date: string, today = todayCT()): string {
   });
 }
 
+/** Like prettyDate, but names the year when it isn't this year ("Dec 21, 2027"), so a date a year out isn't read as this week. */
+export function prettyDateYear(date: string, today = todayCT()): string {
+  if (Math.abs(daysBetween(today, date)) <= 1 || date.slice(0, 4) === today.slice(0, 4)) return prettyDate(date, today);
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+}
+
 export function longDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", {

@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-pet-vaccines",
+    date: "2026-12-21",
+    title: "Pet vaccines & checkups",
+    items: [
+      "Pets → Vaccines & checkups: rabies, DHPP, bordetella, lepto, a yearly exam and a pet license for dogs; FVRCP and FeLV for cats; or your own.",
+      "Pick how often and when it was last done, or copy the next due date from the vet's certificate.",
+      "Done ✓ records the day and adds the vet visit. Today shows what's due a month ahead, and Bills & renewals lists it.",
+    ],
+    href: "/pets",
+  },
+  {
     id: "2026-12-21-checkups",
     date: "2026-12-21",
     title: "Check-ups due",

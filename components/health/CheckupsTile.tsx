@@ -5,7 +5,7 @@ import { useData } from "@/components/DataProvider";
 import { checkLine, checkupList, todayCheckups, type CheckItem, type Checkup } from "@/lib/checkups";
 import type { Provider, Visit } from "@/lib/health";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { prettyDate } from "@/lib/time";
+import { prettyDateYear } from "@/lib/time";
 
 const seenKey = (uid: string) => `lifehub:checkup-seen:${uid}`;
 const mark = (i: CheckItem) => `${i.day}:${i.state}`;
@@ -62,7 +62,7 @@ export function CheckupsTile() {
             <span aria-hidden>{i.emoji}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{i.name}</p>
-              <p className="text-sm text-stone-500">{checkLine(i, (d) => prettyDate(d, today))}</p>
+              <p className="text-sm text-stone-500">{checkLine(i, (d) => prettyDateYear(d, today))}</p>
             </div>
             <button className="btn-ghost min-h-10 px-2 text-sm" onClick={() => gotIt(i)} aria-label={`Got it: ${i.name}`}>
               Got it

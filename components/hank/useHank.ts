@@ -14,6 +14,7 @@ import {
   type VetVisit,
   type Weight,
 } from "@/lib/hank";
+import type { PetShot } from "@/lib/pet-shots";
 
 export type HankData = {
   loaded: boolean;
@@ -29,6 +30,10 @@ export type HankData = {
   moneyOn: boolean;
   /** Spending categories already used in Money, for the vet category picker. */
   categories: string[];
+  /** Vaccines & checkups for this pet (page only). */
+  shots: PetShot[];
+  /** False until the pet vaccines SQL update has run. */
+  shotsReady: boolean;
 };
 
 const EMPTY: HankData = {
@@ -42,6 +47,8 @@ const EMPTY: HankData = {
   weights: [],
   moneyOn: false,
   categories: [],
+  shots: [],
+  shotsReady: true,
 };
 
 /** Everything for one pet (the first unless petId says). Reloads when the planner's tasks change, since finishing a dose task updates a med. */
@@ -71,7 +78,7 @@ export function useHank({ full = false, petId = null }: { full?: boolean; petId?
       if (n === seq.current) setData({ ...EMPTY, loaded: true, pets });
       return;
     }
-    const [itemsR, checksR, medsR, visitsR, weightsR, moneyR, catsR] = await Promise.all([
+    const [itemsR, checksR, medsR, visitsR, weightsR, moneyR, catsR, shotsR] = await Promise.all([
       supabase.from("pet_care_items").select("*").eq("pet_id", pet.id).eq("archived", false).order("sort"),
       supabase.from("pet_care_checks").select("item_id").eq("day", today),
       supabase.from("pet_meds").select("*").eq("pet_id", pet.id).eq("active", true).order("created_at"),
@@ -86,6 +93,7 @@ export function useHank({ full = false, petId = null }: { full?: boolean; petId?
       full
         ? supabase.from("transactions").select("category").lt("amount", 0).order("posted_on", { ascending: false }).limit(2000)
         : Promise.resolve({ data: [] }),
+      full ? supabase.from("pet_shots").select("*").eq("pet_id", pet.id).order("created_at") : Promise.resolve({ data: [], error: null }),
     ]);
     const categories = [
       ...new Set(((catsR.data ?? []) as { category: string | null }[]).map((r) => r.category?.trim()).filter(Boolean) as string[]),
@@ -104,6 +112,8 @@ export function useHank({ full = false, petId = null }: { full?: boolean; petId?
       weights: ((weightsR.data ?? []) as Weight[]).map((w) => ({ ...w, lbs: Number(w.lbs) })),
       moneyOn: !!(moneyR.data as { set_up_at?: string | null } | null)?.set_up_at,
       categories,
+      shots: (shotsR.data ?? []) as PetShot[],
+      shotsReady: !shotsR.error,
     });
   }, [supabase, userId, today, full, petId]);
 

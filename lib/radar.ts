@@ -4,6 +4,7 @@ import { itemState, type Car, type CarItem } from "@/lib/car";
 import { kindOf, leadFor, type Doc } from "@/lib/documents";
 import { medStatus, type PetMed } from "@/lib/hank";
 import { addMonths, datesInMonth, type Recurring } from "@/lib/money";
+import { shotDue, type PetShot } from "@/lib/pet-shots";
 import { passportNote, type Trip } from "@/lib/renewals";
 import { addDays, daysBetween } from "@/lib/time";
 
@@ -44,6 +45,7 @@ export function radarItems(
     pets: Pet[];
     docs?: (Pick<Doc, "id" | "kind" | "title" | "expires_on"> & Partial<Pick<Doc, "remind_days">>)[];
     trips?: Trip[];
+    petShots?: PetShot[];
   },
   today: string,
   days = RADAR_DAYS,
@@ -97,6 +99,12 @@ export function radarItems(
     // Monthly-ish meds (flea, heartworm) are worth seeing ahead; daily ones are just noise here.
     if (m.every_days >= 28 && s.due && s.due <= end)
       out.push({ key: `pd:${m.id}`, day: s.due < today ? today : s.due, kind: "pet", title: `${who}: ${m.name}`, note: s.text, href: "/pets" });
+  }
+  for (const sh of src.petShots ?? []) {
+    const due = shotDue(sh);
+    if (!due || due > end) continue;
+    const who = src.pets.find((p) => p.id === sh.pet_id)?.name ?? "Pet";
+    out.push({ key: `ps:${sh.id}`, day: due < today ? today : due, kind: "pet", title: `${who}: ${sh.name}`, note: due < today ? "Overdue" : "Due", href: `/pets?pet=${sh.pet_id}` });
   }
   for (const d of src.docs ?? []) {
     if (!d.expires_on || d.expires_on < today) continue;

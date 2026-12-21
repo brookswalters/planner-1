@@ -5,6 +5,7 @@ import type { Car, CarItem } from "@/lib/car";
 import type { PetMed } from "@/lib/hank";
 import type { Recurring } from "@/lib/money";
 import { radarItems, type RadarItem } from "@/lib/radar";
+import type { PetShot } from "@/lib/pet-shots";
 import type { Trip } from "@/lib/renewals";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -25,7 +26,8 @@ export function useRadar(days?: number) {
       sb.from("pets").select("id, name"),
       sb.from("documents").select("id, kind, title, expires_on, remind_days").not("expires_on", "is", null),
       sb.from("trips").select("id, destination, start_on, end_on").gte("start_on", today),
-    ]).then(([r, c, ci, m, pm, p, d, t]) => {
+      sb.from("pet_shots").select("*"),
+    ]).then(([r, c, ci, m, pm, p, d, t, ps]) => {
       if (!live) return;
       setItems(
         radarItems(
@@ -38,6 +40,7 @@ export function useRadar(days?: number) {
             pets: (p.data ?? []) as { id: string; name: string }[],
             docs: (d.data ?? []) as Parameters<typeof radarItems>[0]["docs"],
             trips: (t.data ?? []) as Trip[],
+            petShots: ps.error ? [] : ((ps.data ?? []) as PetShot[]),
           },
           today,
           days,
