@@ -252,6 +252,20 @@ export function sleeperTeam(me: string, rosters: SleeperRoster[], users: Sleeper
 const SITES = /\b(draftkings|draft kings|fanduel|fan duel|betmgm|caesars sportsbook|espn bet|espnbet|fanatics|hard rock bet|bet365|betrivers|underdog|prizepicks|sleeper|yahoo fantasy|pointsbet)\b/;
 export const SPORTS_CATEGORIES = /bet|fantasy|gambl|sportsbook/i;
 
+/** Card rooms and casinos: kept out of Money lists along with sportsbooks (not counted as sports money). */
+const GAMBLING = /poker|casino|lotter/i;
+
+/**
+ * Charges that stay out of every Money list, recap and export: sportsbooks, fantasy sites, poker and casinos,
+ * and anything on a betting account. They still count in totals where a total is shown.
+ */
+export function isPrivateCharge(t: Pick<Txn, "description" | "category" | "account">, bettingAccounts?: Set<string>) {
+  const cat = t.category ?? "";
+  if (SITES.test(merchantKey(t.description ?? ""))) return true;
+  if (!NOT_SPENDING.has(cat) && (SPORTS_CATEGORIES.test(cat) || GAMBLING.test(cat))) return true;
+  return !!t.account && !!bettingAccounts?.has(t.account);
+}
+
 /** Money transactions with sportsbooks and fantasy sites (by merchant or a betting/fantasy category). */
 export function sportsCharges(txns: Txn[]) {
   return txns.filter((t) => SITES.test(merchantKey(t.description)) || (!NOT_SPENDING.has(t.category) && SPORTS_CATEGORIES.test(t.category)));

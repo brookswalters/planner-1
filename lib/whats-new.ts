@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-tax-pack",
+    date: "2026-12-21",
+    title: "Tax pack in Money",
+    items: [
+      "Money → Wrap-up → Tax pack: a year's income by who paid it, possible deductions (charity, medical, education, childcare and more) and spending by category.",
+      "A forms-to-gather checklist built from your accounts and income, with boxes to tick off as they arrive.",
+      "Download a CSV of every transaction with its tax group, or print it or save it as a PDF for whoever does your taxes. Worked out on your device; never sent to Claude.",
+    ],
+    href: "/money/taxes",
+  },
+  {
     id: "2026-12-21-year-in-review",
     date: "2026-12-21",
     title: "Your year in review",

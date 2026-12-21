@@ -1,7 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { addMonths, money, monthLabel, monthOf, shortDay } from "@/lib/money";
 import { wrapMonth, wrapUp } from "@/lib/money-wrapup";
+import { taxYear } from "@/lib/tax-pack";
 import type { MoneyApi } from "./useMoney";
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
@@ -171,6 +173,13 @@ export function WrapUpTab({ api, today }: { api: MoneyApi; today: string }) {
           )}
         </div>
       )}
+      <Link href="/money/taxes" className="card flex items-center justify-between gap-2 p-4 hover:bg-stone-50 dark:hover:bg-stone-900">
+        <span>
+          <span className="block font-semibold">🧾 Tax pack for {taxYear(today)}</span>
+          <span className="block text-sm text-stone-500">Income, possible deductions, forms to gather, and a CSV to hand over.</span>
+        </span>
+        <span aria-hidden>›</span>
+      </Link>
     </section>
   );
 }

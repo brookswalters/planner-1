@@ -1,7 +1,6 @@
 // Monthly recap (pure): one month's numbers from rows the page loads. Nothing leaves the device.
 import { bestStreak, hitRate, type Habit, type HabitCheck } from "@/lib/habits";
-import type { Txn } from "@/lib/money";
-import { sportsCharges } from "@/lib/sports";
+import { isPrivateCharge } from "@/lib/sports";
 
 
 export type RecapSrc = {
@@ -29,8 +28,7 @@ export const monthRange = (ym: string) => {
   return { from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, "0")}`, days: last };
 };
 
-const isSports = (t: RecapSrc["txns"][number]) =>
-  sportsCharges([{ posted_on: "", account: null, amount: t.amount, description: t.description ?? "", category: t.category ?? "" } satisfies Txn]).length > 0;
+const isSports = (t: RecapSrc["txns"][number]) => isPrivateCharge({ description: t.description ?? "", category: t.category ?? "", account: null });
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 

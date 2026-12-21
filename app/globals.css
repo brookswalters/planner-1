@@ -111,3 +111,26 @@ html {
     display: none;
   }
 }
+
+/* Pages that print just themselves (Money → Tax pack): hide the app around them, black on white. */
+@media print {
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+  body:has(.print-area) .print-area {
+    position: absolute;
+    inset: 0 0 auto 0;
+    max-width: none;
+    color: #000;
+    background: #fff;
+  }
+  body:has(.print-area) .print-area .card {
+    break-inside: avoid;
+    box-shadow: none;
+    background: #fff;
+  }
+}

@@ -1,7 +1,7 @@
 // The monthly Money wrap-up: last month in one place (pure; runs on your device, never sent to Claude).
 import { addMonths, monthOf, NOT_SPENDING, num, spendingByCategory, YEARLY_GOAL, yearlySetAside, type Budget, type MoneyGoal, type Recurring, type Txn } from "./money";
 import { findSubscriptions, type Merchant } from "./money-merchants";
-import { sportsCharges } from "./sports";
+import { isPrivateCharge } from "./sports";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const lastDay = (ym: string) => {
@@ -42,8 +42,7 @@ export function wrapUp(
   const before = [1, 2, 3].map((i) => flow(txns, addMonths(ym, -i)).spent).filter((v) => v > 0);
   const avg3 = before.length ? r2(before.reduce((a, b) => a + b, 0) / before.length) : null;
 
-  const sports = new Set(sportsCharges(txns));
-  const isSports = (t: Txn) => sports.has(t);
+  const isSports = (t: Txn) => isPrivateCharge(t);
   const plain = txns.filter((t) => !isSports(t));
 
   // Budgets
