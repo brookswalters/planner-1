@@ -27,6 +27,7 @@ import {
   type Visit,
 } from "@/lib/health";
 import { formatClock, fromTimeInput, prettyDate } from "@/lib/time";
+import { CheckupsCard } from "./Checkups";
 import { SleepSteps, dailyLine, useDaily } from "./SleepSteps";
 import { useHealth, type HealthApi } from "./useHealth";
 
@@ -190,6 +191,7 @@ function VisitsTab({ h, onError }: { h: HealthApi; onError: (e: string | null) =
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      <CheckupsCard h={h} onError={onError} />
       <section className="card min-w-0 space-y-2 p-4" aria-label="Appointments">
         <div className="flex items-center justify-between gap-2">
           <H2>Appointments</H2>

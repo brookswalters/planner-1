@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-checkups",
+    date: "2026-12-21",
+    title: "Check-ups due",
+    items: [
+      "Health → Doctors & visits → Check-ups: every checkup in one list, most urgent first, with when you last went and when the next is due.",
+      "Add ones that don't belong to a doctor here: flu shot, tetanus booster, blood work, skin check, or your own, with how often.",
+      "Done ✓ records the day you went and starts the clock again. For a doctor it logs the visit and closes Book a checkup.",
+      "Today shows Check-ups to book a month ahead, so there's time to get in. Private to you; never sent to Claude.",
+    ],
+    href: "/health",
+  },
+  {
     id: "2026-12-21-renewals",
     date: "2026-12-21",
     title: "Renewals & expirations",
