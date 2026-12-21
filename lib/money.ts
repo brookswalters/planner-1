@@ -4,7 +4,17 @@
 export type EntryKind = "bill" | "card" | "income" | "savings" | "oneoff";
 export type AccountKind = "checking" | "savings" | "card" | "plan" | "loan" | "betting" | "other";
 
-export type MoneySettings = { user_id: string; cushion: number; checking_account_id: string | null; set_up_at: string | null };
+export type MoneySettings = {
+  user_id: string;
+  cushion: number;
+  checking_account_id: string | null;
+  set_up_at: string | null;
+  import_remind?: boolean;
+  import_nudged_on?: string | null;
+  last_import_at?: string | null;
+  last_import_rows?: number | null;
+  last_import_through?: string | null;
+};
 export type Account = {
   id: string;
   name: string;
@@ -24,7 +34,7 @@ export type Recurring = {
   name: string;
   amount: number;
   kind: EntryKind;
-  freq: "monthly" | "biweekly";
+  freq: "monthly" | "biweekly" | "yearly";
   day: number | null;
   anchor: string | null;
   end_on: string | null;
@@ -59,6 +69,9 @@ export type Txn = {
   account: string | null;
   source?: string;
   import_key?: string | null;
+  alert?: "higher" | "double" | "new" | null;
+  alert_ok?: boolean;
+  created_at?: string;
 };
 export type Budget = { id?: string; category: string; monthly: number };
 export type MoneyGoal = {
@@ -178,12 +191,17 @@ export function datesInMonth(r: Pick<Recurring, "freq" | "day" | "anchor" | "end
       out.push(d);
       d = addDaysISO(d, 14);
     }
+  } else if (r.freq === "yearly") {
+    // anchor is a date it's due; it lands on that month and day every year
+    if (!r.anchor || Number(r.anchor.slice(5, 7)) !== m) return [];
+    const day = Math.min(Number(r.anchor.slice(8, 10)), daysInMonth(y, m));
+    out.push(`${ym}-${String(day).padStart(2, "0")}`);
   } else {
     const day = Math.min(Math.max(1, r.day ?? 1), daysInMonth(y, m));
     out.push(`${ym}-${String(day).padStart(2, "0")}`);
   }
   // A monthly item with a later anchor (a plan that starts next month) waits for it.
-  return out.filter((d) => d >= from && (!r.end_on || d <= r.end_on) && (r.freq === "biweekly" || !r.anchor || d >= r.anchor));
+  return out.filter((d) => d >= from && (!r.end_on || d <= r.end_on) && (r.freq !== "monthly" || !r.anchor || d >= r.anchor));
 }
 
 export type EntryDraft = Omit<Entry, "id" | "done" | "cleared_on" | "settled" | "created_at">;
@@ -256,10 +274,49 @@ export function grossSpent(txns: Txn[], category: string, ym: string) {
   return r2(txns.filter((t) => t.category === category && t.posted_on.startsWith(ym) && num(t.amount) < 0).reduce((s, t) => s - num(t.amount), 0));
 }
 
-/** What a recurring item costs you per month (your share if it's split; every-2-weeks ≈ 26/12). */
+/** What a recurring item costs you per month (your share if it's split; every-2-weeks ≈ 26/12; yearly ÷ 12). */
 export function monthlyCost(r: Recurring) {
   const amt = Math.abs(r.share ?? num(r.amount));
-  return r2(r.freq === "biweekly" ? (amt * 26) / 12 : amt);
+  return r2(r.freq === "biweekly" ? (amt * 26) / 12 : r.freq === "yearly" ? amt / 12 : amt);
+}
+
+/** The next date a yearly item is due, on or after `today`. */
+export function nextYearly(anchor: string, today: string) {
+  const md = anchor.slice(5);
+  const y = Number(today.slice(0, 4));
+  const fit = (yr: number) => {
+    const [m, d] = md.split("-").map(Number);
+    return `${yr}-${String(m).padStart(2, "0")}-${String(Math.min(d, daysInMonth(yr, m))).padStart(2, "0")}`;
+  };
+  const thisYear = fit(y);
+  return thisYear >= today ? thisYear : fit(y + 1);
+}
+
+export type YearlyLine = { bill: Recurring; next: string; amount: number; monthly: number; months: number };
+export const YEARLY_GOAL = "Yearly bills";
+
+/**
+ * Yearly bills and what to put aside for them: a twelfth of each a month. `months` is how many monthly
+ * set-asides are left before it's due (at least 1), for "set aside $X a month to cover it in time".
+ */
+export function yearlySetAside(recurring: Recurring[], today: string) {
+  const lines: YearlyLine[] = recurring
+    .filter((r) => r.active && r.freq === "yearly" && r.anchor && num(r.amount) < 0)
+    .map((r) => {
+      const next = nextYearly(r.anchor!, today);
+      const amount = Math.abs(r.share ?? num(r.amount));
+      const months = Math.max(1, (Number(next.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(next.slice(5, 7)) - Number(today.slice(5, 7)));
+      return { bill: r, next, amount, monthly: r2(amount / 12), months };
+    })
+    .sort((a, b) => a.next.localeCompare(b.next));
+  const total = r2(lines.reduce((s, l) => s + l.amount, 0));
+  return { lines, total, monthly: r2(total / 12) };
+}
+
+/** The set-aside per paycheck, from how often you're paid (every 2 weeks → 12/26 of the monthly amount). */
+export function perPaycheck(monthly: number, recurring: Recurring[]) {
+  const pay = recurring.find((r) => r.active && r.kind === "income");
+  return r2(pay?.freq === "biweekly" ? (monthly * 12) / 26 : monthly);
 }
 
 export function netWorth(accounts: Account[]) {

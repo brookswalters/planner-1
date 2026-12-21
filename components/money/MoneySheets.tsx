@@ -189,7 +189,7 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
       kind,
       freq,
       day: freq === "monthly" ? Math.min(31, Math.max(1, parseInt(day) || 1)) : null,
-      anchor: freq === "biweekly" ? anchor : null,
+      anchor: freq !== "monthly" ? anchor : null,
       end_on: end || null,
       category: orNull(category),
       autopay,
@@ -241,9 +241,14 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
           <select className="input" value={freq} onChange={(e) => setFreq(e.target.value as Recurring["freq"])}>
             <option value="monthly">Monthly</option>
             <option value="biweekly">Every 2 weeks</option>
+            <option value="yearly">Yearly</option>
           </select>
         </Field>
-        {freq === "monthly" ? (
+        {freq === "yearly" ? (
+          <Field label="Next due">
+            <input type="date" className="input" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
+          </Field>
+        ) : freq === "monthly" ? (
           <Field label="Day of month">
             <input className="input" inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} />
           </Field>

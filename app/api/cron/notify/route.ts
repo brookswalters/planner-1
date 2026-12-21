@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDayDeadline } from "@/lib/due";
 import { meetingKey } from "@/lib/meetings";
+import { daysSince, shouldNudgeImport } from "@/lib/money-alerts";
 import { inQuiet, scheduledState } from "@/lib/notify-rules";
 import { sendToUser, takePushSlot } from "@/lib/push";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   const now = new Date();
   const today = todayCT(now);
   const nowMin = ctMinutesOf(now);
-  const result = { reminders: 0, tasks: 0, meetings: 0, digests: 0, weekly: 0, shutdown: 0, capped: 0, quiet: 0, muted: 0 };
+  const result = { reminders: 0, tasks: 0, meetings: 0, digests: 0, weekly: 0, shutdown: 0, money: 0, capped: 0, quiet: 0, muted: 0 };
 
   // Only people with a device subscribed.
   const { data: subs } = await admin.from("push_subscriptions").select("user_id");
@@ -225,8 +226,53 @@ export async function GET(req: Request) {
     }
   }
 
+  // 5. Money: a week since the last Rocket Money import → one nudge at 10 AM, at most once a week.
+  //    The push says how long it's been, never amounts or merchants.
+  if (scheduledState(nowMin, MONEY_NUDGE_AT) === "due") {
+    const { data: ms } = await admin
+      .from("money_settings")
+      .select("user_id, import_remind, import_nudged_on, last_import_at")
+      .in("user_id", people)
+      .not("set_up_at", "is", null)
+      .eq("import_remind", true);
+    for (const m of ms ?? []) {
+      const uid = m.user_id as string;
+      let last = (m.last_import_at as string | null)?.slice(0, 10) ?? null;
+      if (!last) {
+        const { data: t } = await admin
+          .from("transactions")
+          .select("created_at")
+          .eq("user_id", uid)
+          .in("source", ["csv", "rocket", "import"])
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        last = (t?.created_at as string | undefined)?.slice(0, 10) ?? null;
+      }
+      if (!shouldNudgeImport(m, last, today)) continue;
+      if (quiet(uid)) {
+        result.quiet++;
+        continue;
+      }
+      await admin.from("money_settings").update({ import_nudged_on: today }).eq("user_id", uid);
+      if (!(await takePushSlot(admin, uid))) {
+        result.capped++;
+        continue;
+      }
+      await sendToUser(admin, uid, {
+        title: "Money",
+        body: `Your last Rocket Money import was ${daysSince(last!, today)} days ago. Export a CSV and import it to stay current.`,
+        url: "/money",
+        tag: "money-import",
+      });
+      result.money++;
+    }
+  }
+
   return NextResponse.json(result);
 }
+
+const MONEY_NUDGE_AT = "10:00";
 
 type Admin = ReturnType<typeof supabaseAdmin>;
 

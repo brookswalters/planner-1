@@ -62,6 +62,24 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
     });
   };
 
+  // Remember this import (when, how many rows, the newest charge in the file) for "Up to date?".
+  const remember = async (added: number) => {
+    if (!api.settings || !parsed) return;
+    const through = parsed.rows.reduce<string | null>((m, t) => (!m || t.posted_on > m ? t.posted_on : m), null);
+    await api.supabase
+      .from("money_settings")
+      .update({ last_import_at: new Date().toISOString(), last_import_rows: added, last_import_through: through, updated_at: new Date().toISOString() })
+      .eq("user_id", api.settings.user_id);
+  };
+  const upToDate = async () => {
+    setBusy(true);
+    await remember(0);
+    await api.reload();
+    setBusy(false);
+    setResult("Nothing new in this file. You're up to date.");
+    setText("");
+  };
+
   const save = async () => {
     if (!chosen.length) return;
     setBusy(true);
@@ -80,6 +98,7 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
       }
       added += data?.length ?? 0;
     }
+    await remember(added);
     await api.reload();
     setBusy(false);
     setResult(`Added ${added} transaction${added === 1 ? "" : "s"}.`);
@@ -173,7 +192,12 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
             {result ? "Done" : "Cancel"}
           </button>
         )}
-        <button type="button" className={`btn-primary ${onClose ? "" : "ml-auto"}`} onClick={save} disabled={busy || !chosen.length}>
+        {review && !fresh.length && api.settings && (
+          <button type="button" className={`btn-primary ${onClose ? "" : "ml-auto"}`} onClick={upToDate} disabled={busy}>
+            Nothing new: mark up to date
+          </button>
+        )}
+        <button type="button" className={`btn-primary ${onClose ? "" : "ml-auto"} ${review && !fresh.length && api.settings ? "hidden" : ""}`} onClick={save} disabled={busy || !chosen.length}>
           {busy ? "Adding…" : `Add ${chosen.length || ""}`.trim()}
         </button>
       </div>

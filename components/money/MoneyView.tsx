@@ -26,6 +26,7 @@ import {
 } from "@/lib/money";
 import { ForecastChart } from "./ForecastChart";
 import { ImportSheet } from "./ImportSheet";
+import { ChargeAlerts, UpToDate, YearlyBills } from "./Upkeep";
 import { MoneySetup } from "./MoneySetup";
 import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet } from "./MoneySheets";
 import { SpendingCharts } from "./SpendingCharts";
@@ -53,7 +54,11 @@ export function MoneyView() {
 }
 
 function MoneyPage({ api, today }: { api: MoneyApi; today: string }) {
-  const [tab, setTab] = useState<Tab>("forecast");
+  // ?tab=spending (from the Today tile) opens that tab. This page only renders in the browser, after Money loads.
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return TABS.some((x) => x.id === t) ? (t as Tab) : "forecast";
+  });
   const [updating, setUpdating] = useState(false);
   const start = api.checking?.balance ?? 0;
   const asOf = api.checking?.as_of ?? today;
@@ -108,6 +113,8 @@ function MoneyPage({ api, today }: { api: MoneyApi; today: string }) {
           <dt>still to clear</dt>
         </div>
       </dl>
+
+      <UpToDate api={api} today={today} onBalance={() => setUpdating(true)} onAccounts={() => setTab("accounts")} />
 
       <nav className="-mx-1 flex gap-1 overflow-x-auto px-1" role="tablist" aria-label="Money sections">
         {TABS.map((t) => (
@@ -224,6 +231,7 @@ function SpendingTab({ api, today }: { api: MoneyApi; today: string }) {
   const list = api.txns.filter((t) => !q || `${t.description} ${t.category} ${t.account ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <section className="space-y-4" aria-label="Spending">
+      <ChargeAlerts api={api} today={today} onOpen={setTxn} />
       <div className="flex flex-wrap gap-2">
         <button className="btn-primary" onClick={() => setImporting(true)}>
           Import Rocket Money CSV
@@ -291,9 +299,10 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
   const sorted = [...api.recurring].sort(
     (a, b) => Number(a.freq === "biweekly") - Number(b.freq === "biweekly") || (a.day ?? 0) - (b.day ?? 0),
   );
-  const bills = sorted.filter((r) => r.kind !== "income" && r.kind !== "savings");
+  const bills = sorted.filter((r) => r.kind !== "income" && r.kind !== "savings" && r.freq !== "yearly");
   const pay = sorted.filter((r) => r.kind === "income" || r.kind === "savings");
-  const monthly = bills.reduce((s, r) => s + monthlyCost(r), 0);
+  // yearly bills count as a twelfth a month
+  const monthly = sorted.filter((r) => r.kind !== "income" && r.kind !== "savings").reduce((s, r) => s + monthlyCost(r), 0);
   const fill = async () => {
     const add = fillMonth(api.recurring, api.entries, ym, asOf);
     if (add.length) await api.run((sb) => sb.from("money_entries").insert(add));
@@ -320,7 +329,11 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
             )}
           </span>
           <span className="block text-sm text-stone-500">
-            {r.freq === "biweekly" ? `Every 2 weeks from ${shortDay(r.anchor!)}` : `Monthly on the ${ordinal(r.day ?? 1)}`}
+            {r.freq === "biweekly"
+              ? `Every 2 weeks from ${shortDay(r.anchor!)}`
+              : r.freq === "yearly"
+                ? `Yearly on ${shortDay(r.anchor!)}`
+                : `Monthly on the ${ordinal(r.day ?? 1)}`}
             {r.end_on ? `, until ${shortDay(r.end_on)}` : ""}
             {r.category ? ` · ${r.category}` : ""}
             {r.share != null && r.share !== Math.abs(r.amount) ? ` · your share ${money(r.share)}` : ""}
@@ -337,6 +350,7 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
   return (
     <section className="space-y-4" aria-label="Bills">
       <Subscriptions api={api} today={today} onAdd={setItem} />
+      <YearlyBills api={api} today={today} onEdit={setItem} />
       <div className="card space-y-2 p-4">
         <p className="text-sm text-stone-500">
           Pick a month to drop all your regular bills and paychecks into the forecast. Anything already there is skipped.

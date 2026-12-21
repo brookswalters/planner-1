@@ -13,6 +13,20 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-money-upkeep",
+    date: "2026-12-21",
+    title: "Money stays up to date",
+    items: [
+      "Money → Up to date: when you last imported from Rocket Money (how many new, and through what date), and how old your checking and card balances are, with a button for whatever needs it.",
+      "Every import is remembered. A file with nothing new can be marked “up to date” too.",
+      "A week without an import: Today shows a reminder, and one push goes out at 10 AM (at most once a week, and it counts toward your daily limit). Turn it off on the Money page.",
+      "Charges to check, on Spending and Today: a charge well above what you usually pay somewhere, the same amount twice on one day, or a big first charge at a new place. “Looks right” clears it.",
+      "Yearly bills: Bills → + Add a yearly bill. You see what to set aside each month (and each paycheck), and one tap keeps a Yearly bills goal in step. The charge itself lands in the forecast in its month.",
+      "All worked out on your device. Your money data still never goes to Claude.",
+    ],
+    href: "/money",
+  },
+  {
     id: "2026-12-21-subscriptions-rules",
     date: "2026-12-21",
     title: "Subscription finder and category rules",

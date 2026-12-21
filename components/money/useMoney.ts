@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Merchant } from "@/lib/money-merchants";
+import { alertUpdates, findAlerts } from "@/lib/money-alerts";
 import { addMonths, num, type Account, type Budget, type Entry, type MoneyGoal, type MoneySettings, type Recurring, type Txn } from "@/lib/money";
 
 export type MoneyData = {
@@ -48,13 +49,19 @@ export function useMoney() {
     ]);
     if (n !== seq.current) return;
     const st = s.data as MoneySettings | null;
+    const txns = numify(t.data as Txn[], ["amount"]);
+    // Keep the stored "charge to check" flags in step (Today counts those without loading every transaction).
+    void (async () => {
+      for (const [kind, ids] of alertUpdates(txns, findAlerts(txns, today), today))
+        for (let i = 0; i < ids.length; i += 200) await supabase.from("transactions").update({ alert: kind }).in("id", ids.slice(i, i + 200));
+    })();
     setData({
       loaded: true,
       settings: st ? { ...st, cushion: num(st.cushion) } : null,
       accounts: numify(a.data as Account[], ["balance", "credit_limit", "apr"]),
       recurring: numify(r.data as Recurring[], ["amount", "share"]),
       entries: numify(e.data as Entry[], ["amount"]),
-      txns: numify(t.data as Txn[], ["amount"]),
+      txns,
       budgets: numify(b.data as Budget[], ["monthly"]),
       goals: numify(g.data as MoneyGoal[], ["target", "saved", "per_paycheck"]),
       merchants: (m.data ?? []) as Merchant[],
