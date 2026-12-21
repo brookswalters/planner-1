@@ -29,6 +29,7 @@ import { ImportSheet } from "./ImportSheet";
 import { MoneySetup } from "./MoneySetup";
 import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet } from "./MoneySheets";
 import { SpendingCharts } from "./SpendingCharts";
+import { MerchantRules, Subscriptions } from "./Subscriptions";
 import { useMoney, type MoneyApi } from "./useMoney";
 
 type Tab = "forecast" | "spending" | "bills" | "accounts" | "goals";
@@ -124,7 +125,7 @@ function MoneyPage({ api, today }: { api: MoneyApi; today: string }) {
 
       {tab === "forecast" && <ForecastTab api={api} rows={rows} asOf={asOf} cushion={cushion} today={today} />}
       {tab === "spending" && <SpendingTab api={api} today={today} />}
-      {tab === "bills" && <BillsTab api={api} asOf={asOf} />}
+      {tab === "bills" && <BillsTab api={api} asOf={asOf} today={today} />}
       {tab === "accounts" && <AccountsTab api={api} />}
       {tab === "goals" && <GoalsTab api={api} />}
 
@@ -218,6 +219,7 @@ function SpendingTab({ api, today }: { api: MoneyApi; today: string }) {
   const [budget, setBudget] = useState<Partial<Budget> | null>(null);
   const [importing, setImporting] = useState(false);
   const [q, setQ] = useState("");
+  const [rules, setRules] = useState(false);
   const [shown, setShown] = useState(50);
   const list = api.txns.filter((t) => !q || `${t.description} ${t.category} ${t.account ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -229,6 +231,11 @@ function SpendingTab({ api, today }: { api: MoneyApi; today: string }) {
         <button className="btn-outline" onClick={() => setTxn({})}>
           Add transaction
         </button>
+        {api.merchants.length > 0 && (
+          <button className="btn-ghost" onClick={() => setRules(true)}>
+            Merchant rules ({api.merchants.length})
+          </button>
+        )}
       </div>
       <SpendingCharts txns={api.txns} budgets={api.budgets} today={today} onEditBudget={(b) => setBudget(b)} />
 
@@ -271,11 +278,12 @@ function SpendingTab({ api, today }: { api: MoneyApi; today: string }) {
       <TxnSheet api={api} txn={txn} today={today} onClose={() => setTxn(null)} />
       <BudgetSheet api={api} budget={budget} onClose={() => setBudget(null)} />
       <ImportSheet api={api} open={importing} onClose={() => setImporting(false)} />
+      <MerchantRules api={api} open={rules} onClose={() => setRules(false)} />
     </section>
   );
 }
 
-function BillsTab({ api, asOf }: { api: MoneyApi; asOf: string }) {
+function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: string }) {
   const [item, setItem] = useState<Partial<Recurring> | null>(null);
   const { opts, def } = fillMonthOptions(asOf, api.entries);
   const [ym, setYm] = useState(def);
@@ -328,6 +336,7 @@ function BillsTab({ api, asOf }: { api: MoneyApi; asOf: string }) {
   );
   return (
     <section className="space-y-4" aria-label="Bills">
+      <Subscriptions api={api} today={today} onAdd={setItem} />
       <div className="card space-y-2 p-4">
         <p className="text-sm text-stone-500">
           Pick a month to drop all your regular bills and paychecks into the forecast. Anything already there is skipped.

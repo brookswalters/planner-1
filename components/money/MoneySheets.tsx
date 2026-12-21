@@ -5,6 +5,7 @@ import { Sheet } from "@/components/Sheet";
 import {
   ACCOUNT_KIND_LABEL,
   KIND_LABEL,
+  NOT_SPENDING,
   num,
   type Account,
   type AccountKind,
@@ -15,6 +16,7 @@ import {
   type Recurring,
   type Txn,
 } from "@/lib/money";
+import { billName, merchantKey, sameMerchant } from "@/lib/money-merchants";
 import type { MoneyApi } from "./useMoney";
 
 const parseAmt = (v: string) => Math.abs(parseFloat(v.replace(/[$,\s]/g, ""))) || 0;
@@ -550,10 +552,27 @@ function TxnForm({ api, txn, today, onClose }: { api: MoneyApi; txn: Partial<Txn
   const [error, setError] = useState<string | null>(null);
   const cats = [...new Set([...api.budgets.map((b) => b.category), ...api.txns.map((t) => t.category)])].sort();
   const accts = [...new Set(api.txns.map((t) => t.account).filter(Boolean) as string[])].sort();
+  // Changed the category? Offer a rule for this merchant, so the rest of its transactions (and future imports) follow.
+  const key = merchantKey(desc);
+  const newCat = category.trim();
+  const canRule = !!txn.id && key.length >= 2 && !!newCat && newCat !== txn.category && !NOT_SPENDING.has(newCat) && !NOT_SPENDING.has(txn.category ?? "");
+  const others = canRule ? sameMerchant(api.txns, key, newCat).filter((t) => t.id !== txn.id) : [];
+  const [always, setAlways] = useState(true);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const row = { description: desc.trim(), posted_on: date, amount: (inflow ? 1 : -1) * parseAmt(amount), category: category.trim() || "Other", account: orNull(account) };
-    const err = await api.run((sb) => (txn.id ? sb.from("transactions").update(row).eq("id", txn.id) : sb.from("transactions").insert({ ...row, source: "manual" })));
+    const err = await api.run(async (sb) => {
+      const r = await (txn.id ? sb.from("transactions").update(row).eq("id", txn.id) : sb.from("transactions").insert({ ...row, source: "manual" }));
+      if (r.error || !canRule || !always) return r;
+      const rule = await sb.from("money_merchants").upsert({ key, category: newCat }, { onConflict: "user_id,key" });
+      if (rule.error) return rule;
+      const ids = others.map((t) => t.id!);
+      for (let i = 0; i < ids.length; i += 200) {
+        const u = await sb.from("transactions").update({ category: newCat }).in("id", ids.slice(i, i + 200));
+        if (u.error) return u;
+      }
+      return { error: null };
+    });
     if (err) setError(err);
     else onClose();
   };
@@ -594,6 +613,18 @@ function TxnForm({ api, txn, today, onClose }: { api: MoneyApi; txn: Partial<Txn
           </datalist>
         </Field>
       </div>
+      {canRule && (
+        <label className="flex min-h-11 items-start gap-2 rounded-lg bg-stone-50 p-2 text-sm dark:bg-stone-800">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={always} onChange={(e) => setAlways(e.target.checked)} />
+          <span>
+            Always put <strong>{billName(desc)}</strong> in {newCat}
+            <span className="block text-xs text-stone-500">
+              {others.length ? `Also changes ${others.length} other transaction${others.length === 1 ? "" : "s"} from the past year, and ` : "Applies to "}
+              future imports.
+            </span>
+          </span>
+        </label>
+      )}
       <Actions onDelete={txn.id ? del : undefined} onCancel={onClose} saveLabel={txn.id ? "Save" : "Add"} error={error} />
     </form>
   );

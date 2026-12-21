@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import type { Merchant } from "@/lib/money-merchants";
 import { addMonths, num, type Account, type Budget, type Entry, type MoneyGoal, type MoneySettings, type Recurring, type Txn } from "@/lib/money";
 
 export type MoneyData = {
@@ -13,8 +14,9 @@ export type MoneyData = {
   txns: Txn[]; // last 13 months
   budgets: Budget[];
   goals: MoneyGoal[];
+  merchants: Merchant[]; // category rules and "not a subscription"
 };
-const EMPTY: MoneyData = { loaded: false, settings: null, accounts: [], recurring: [], entries: [], txns: [], budgets: [], goals: [] };
+const EMPTY: MoneyData = { loaded: false, settings: null, accounts: [], recurring: [], entries: [], txns: [], budgets: [], goals: [], merchants: [] };
 
 const numify = <T extends object>(rows: T[] | null, keys: (keyof T)[]): T[] =>
   (rows ?? []).map((r) => {
@@ -34,7 +36,7 @@ export function useMoney() {
     if (!userId) return;
     const n = ++seq.current;
     const since = addMonths(today.slice(0, 7), -12) + "-01";
-    const [s, a, r, e, t, b, g] = await Promise.all([
+    const [s, a, r, e, t, b, g, m] = await Promise.all([
       supabase.from("money_settings").select("*").maybeSingle(),
       supabase.from("accounts").select("*").eq("archived", false).order("sort").order("name"),
       supabase.from("money_recurring").select("*").eq("active", true).order("created_at"),
@@ -42,6 +44,7 @@ export function useMoney() {
       supabase.from("transactions").select("*").gte("posted_on", since).order("posted_on", { ascending: false }).limit(5000),
       supabase.from("budgets").select("*").order("monthly", { ascending: false }),
       supabase.from("money_goals").select("*").order("created_at"),
+      supabase.from("money_merchants").select("key, category, not_sub").order("key"),
     ]);
     if (n !== seq.current) return;
     const st = s.data as MoneySettings | null;
@@ -54,6 +57,7 @@ export function useMoney() {
       txns: numify(t.data as Txn[], ["amount"]),
       budgets: numify(b.data as Budget[], ["monthly"]),
       goals: numify(g.data as MoneyGoal[], ["target", "saved", "per_paycheck"]),
+      merchants: (m.data ?? []) as Merchant[],
     });
   }, [supabase, userId, today]);
 

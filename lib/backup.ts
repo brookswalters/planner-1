@@ -16,7 +16,7 @@ export const BACKUP_TABLES = [
   "cars", "car_items", "car_logs", "documents",
   "work_settings", "work_wins", "oncall_incidents", "ba_projects", "ba_items", "skills", "skill_steps", "resume_bullets",
   "daily_games", "daily_results", "video_games", "game_sessions", "realm_builds", "pencil_pages",
-  "meeting_action_items",
+  "meeting_action_items", "money_merchants",
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];

@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { money, num, parseTransactionsCsv, shortDay, type Txn } from "@/lib/money";
+import { applyRules } from "@/lib/money-merchants";
 import type { MoneyApi } from "./useMoney";
 
 /**
@@ -27,7 +28,11 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
   const [result, setResult] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const parsed = useMemo(() => (text.trim() ? parseTransactionsCsv(text, { flip }) : null), [text, flip]);
+  // Your category rules apply before you see the rows.
+  const parsed = useMemo(() => {
+    const p = text.trim() ? parseTransactionsCsv(text, { flip }) : null;
+    return p ? { ...p, rows: applyRules(p.rows, api.merchants) } : null;
+  }, [text, flip, api.merchants]);
 
   // Compare against what's already saved (the last 13 months the page has loaded, plus a direct check on save).
   const review = useMemo(() => {

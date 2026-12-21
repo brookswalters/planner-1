@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-subscriptions-rules",
+    date: "2026-12-21",
+    title: "Subscription finder and category rules",
+    items: [
+      "Money → Bills → Subscriptions found: repeating charges in your transactions that aren't bills yet, with New and price-increase tags. + Bill adds one; Not one hides it.",
+      "It also tells you when a bill's latest charge doesn't match the bill, with one tap to update it.",
+      "Change a transaction's category and tick “Always put … in …”: that merchant's other transactions change too, and every import after follows the rule. Money → Spending → Merchant rules lists them.",
+      "All worked out on your device. Your money data still never goes to Claude.",
+    ],
+    href: "/money",
+  },
+  {
     id: "2026-12-21-restore-and-wins",
     date: "2026-12-21",
     title: "Restore a backup, wins from tasks and dinner ratings",

@@ -422,7 +422,9 @@ export const HELP: HelpTopic[] = [
     steps: [
       "First visit: a one-page setup (balance, paycheck, bills, cards).",
       "Forecast: check entries off as they clear; Update balance settles them.",
-      "Spending: import a Rocket Money CSV to see spending vs budget.",
+      "Spending: import a Rocket Money CSV (or a card's CSV download) to see spending vs budget. Export from Rocket Money every week or two; rows you already have are skipped.",
+      "Category rules: change a transaction's category and tick “Always put … in …”. That merchant's other transactions from the past year change too, and every import after follows the rule (it wins over Rocket Money's category). Spending → Merchant rules lists them; ✕ removes one.",
+      "Bills → Subscriptions found: charges that repeat about monthly (or yearly) at about the same price and aren't a bill yet. New ones and price increases are tagged. + Bill opens a new bill filled in (charged to a card means it stays out of the checking forecast); Not one stops offering it. When a bill's latest charge doesn't match the bill, Update bill fixes the amount.",
       "Bills without autopay become a “Pay …” task 3 days before they're due.",
     ],
   },
