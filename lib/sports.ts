@@ -52,7 +52,11 @@ export type PickRow = {
   payout: number | null;
   book: string | null;
   note: string | null;
+  /** What paid for it: your own cash, or a bonus / free bet from the app (its stake isn't yours and doesn't come back). */
+  funding?: Funding;
+  live?: boolean;
 };
+export type Funding = "cash" | "bonus";
 export const PICK_KINDS: { id: PickKind; label: string }[] = [
   { id: "straight", label: "Straight" },
   { id: "parlay", label: "Parlay" },
@@ -94,10 +98,16 @@ export function decimalOdds(odds: number) {
 }
 /** What a winning pick returns in total (stake included). */
 export const toWin = (stake: number, odds: number | null) => (odds == null ? null : r2(stake * decimalOdds(odds)));
+/** What a winning bonus bet pays: the profit only. */
+export const bonusWin = (stake: number, odds: number | null) => (odds == null ? 0 : r2(stake * decimalOdds(odds) - stake));
+/** The payout to save when a pick is marked won and no amount was typed. */
+export const wonPayout = (p: Pick<PickRow, "stake" | "odds" | "funding">) => (p.funding === "bonus" ? bonusWin(p.stake, p.odds) : toWin(p.stake, p.odds));
 
 /** Profit or loss on a settled pick (0 while pending). A win with no payout entered uses the odds. */
 export function pickNet(p: PickRow) {
   const stake = num(p.stake);
+  // A bonus bet costs you nothing, and payout is just what came back (the app keeps the stake).
+  if (p.funding === "bonus") return p.result === "won" ? r2(p.payout != null ? num(p.payout) : bonusWin(stake, p.odds)) : p.result === "cashout" ? r2(num(p.payout)) : 0;
   switch (p.result) {
     case "won":
       return r2((p.payout != null ? num(p.payout) : (toWin(stake, p.odds) ?? stake)) - stake);
@@ -117,8 +127,19 @@ export function pickStats(picks: PickRow[], from = "0000-01-01", to = "9999-12-3
   const won = settled.filter((p) => p.result === "won").length;
   const lost = settled.filter((p) => p.result === "lost").length;
   const push = settled.filter((p) => p.result === "push").length;
-  const staked = r2(settled.reduce((s, p) => s + num(p.stake), 0));
+  const cash = settled.filter((p) => p.funding !== "bonus");
+  const bonus = settled.filter((p) => p.funding === "bonus");
+  const live = settled.filter((p) => p.live);
+  // Your own money only: bonus stakes weren't yours.
+  const staked = r2(cash.reduce((s, p) => s + num(p.stake), 0));
   const net = r2(settled.reduce((s, p) => s + pickNet(p), 0));
+  const tally = (xs: PickRow[]) => ({
+    count: xs.length,
+    won: xs.filter((p) => p.result === "won").length,
+    lost: xs.filter((p) => p.result === "lost").length,
+    net: r2(xs.reduce((s, p) => s + pickNet(p), 0)),
+    staked: r2(xs.reduce((s, p) => s + num(p.stake), 0)),
+  });
   const pending = list.filter((p) => p.result === "pending");
   const bySport = new Map<string, { net: number; count: number }>();
   for (const p of settled) {
@@ -133,16 +154,28 @@ export function pickStats(picks: PickRow[], from = "0000-01-01", to = "9999-12-3
     push,
     staked,
     net,
-    roi: staked ? Math.round((net / staked) * 1000) / 10 : null,
+    // Return on your own cash: bonus winnings would make it look better than it is.
+    roi: staked ? Math.round((cash.reduce((s, p) => s + pickNet(p), 0) / staked) * 1000) / 10 : null,
     winRate: won + lost ? Math.round((won / (won + lost)) * 100) : null,
     pending: pending.length,
     pendingStake: r2(pending.reduce((s, p) => s + num(p.stake), 0)),
     bySport: [...bySport.entries()].map(([sport, v]) => ({ sport, ...v })).sort((a, b) => b.count - a.count),
+    cash: tally(cash),
+    bonus: tally(bonus),
+    live: tally(live),
   };
 }
 
-/** Staked in a month (YYYY-MM), pending included: what the monthly amount compares against. */
-export const stakedIn = (picks: PickRow[], ym: string) => r2(picks.filter((p) => p.placed_on.startsWith(ym)).reduce((s, p) => s + num(p.stake), 0));
+/** Winnings vs what you've banked: what's still sitting in the apps (and could go back in). */
+export function bankView(picks: PickRow[], banked: number) {
+  const up = pickStats(picks).net;
+  const b = r2(Math.max(0, banked));
+  return { up, banked: b, inApps: r2(Math.max(0, up - b)) };
+}
+
+/** Your own cash staked in a month (YYYY-MM), pending included: what the monthly amount compares against. Bonus bets don't count. */
+export const stakedIn = (picks: PickRow[], ym: string) =>
+  r2(picks.filter((p) => p.placed_on.startsWith(ym) && p.funding !== "bonus").reduce((s, p) => s + num(p.stake), 0));
 
 /** Net by month for the last n months, oldest first. */
 export function netByMonth(picks: PickRow[], today: string, n = 6) {
@@ -274,7 +307,12 @@ export function validateFantasyShot(x: unknown): FantasyShot | null {
   return Object.values(out).some((v) => v != null) ? out : null;
 }
 
-export type SlipShot = Pick<PickRow, "event" | "pick" | "kind" | "odds" | "stake" | "result" | "payout" | "book" | "sport"> & { placed_on: string | null; event_at: string | null };
+export type SlipShot = Pick<PickRow, "event" | "pick" | "kind" | "odds" | "stake" | "result" | "payout" | "book" | "sport"> & {
+  placed_on: string | null;
+  event_at: string | null;
+  funding: Funding;
+  live: boolean;
+};
 
 export function validateSlips(xs: unknown, today: string): SlipShot[] {
   if (!Array.isArray(xs)) return [];
@@ -291,7 +329,8 @@ export function validateSlips(xs: unknown, today: string): SlipShot[] {
     const kind = PICK_KINDS.find((k) => k.id === o.kind)?.id ?? "straight";
     const date = typeof o.placed_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.placed_on) && o.placed_on <= today ? o.placed_on : null;
     const at = typeof o.event_at === "string" && !Number.isNaN(Date.parse(o.event_at)) ? new Date(o.event_at).toISOString() : null;
-    out.push({ event, pick, kind, odds, stake, result, payout: dec(o.payout, 10_000_000), book: str(o.book, 40), sport: str(o.sport, 30), placed_on: date, event_at: at });
+    const funding: Funding = o.funding === "bonus" ? "bonus" : "cash";
+    out.push({ event, pick, kind, odds, stake, result, payout: dec(o.payout, 10_000_000), book: str(o.book, 40), sport: str(o.sport, 30), placed_on: date, event_at: at, funding, live: o.live === true });
   }
   return out;
 }

@@ -37,6 +37,8 @@ const Slips = z.object({
       result: z.enum(["pending", "won", "lost", "push", "cashout"]),
       payout: n,
       book: z.string().nullable(),
+      funding: z.enum(["cash", "bonus"]),
+      live: z.boolean(),
     }),
   ),
 });
@@ -53,7 +55,9 @@ const SLIPS = `You read screenshots of sportsbook or pick'em bet slips and list 
 
 - event: the game or event ("Chiefs vs Bills"); for a parlay, a short summary of the legs. pick: what was picked ("Chiefs -3.5", "Over 47.5", "3-leg parlay").
 - kind: straight, parlay, prop, future, or other. odds: American odds as a number (+150 → 150, -110 → -110), else null.
-- stake: the amount wagered. payout: the total returned for a settled win or cash out (stake included), else null.
+- stake: the amount wagered. payout: the total returned for a settled win or cash out, else null. For a cash bet that includes the stake; a bonus bet returns only the winnings.
+- funding: "bonus" if it was paid with a bonus bet, free bet, bet credit, site credit, token or promo money; else "cash".
+- live: true if the slip marks it as a live or in-game bet; else false.
 - result: pending, won, lost, push or cashout. book: the sportsbook or app name, else null. sport: NFL, NBA, College football, etc., else null.
 - placed_on: the date placed as YYYY-MM-DD, else null. event_at: the game's start as an ISO date-time, else null.
 - If it isn't a bet slip, return an empty slips list.`;

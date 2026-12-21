@@ -6,10 +6,12 @@ import { sportsCharges, type Contest, type League, type PickRow, type Week } fro
 import { addDays } from "@/lib/time";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-export type SportsSettings = { sleeper_username: string | null; sleeper_user_id: string | null; synced_at: string | null; pick_limit: number | null };
+export type SportsSettings = { sleeper_username: string | null; sleeper_user_id: string | null; synced_at: string | null; pick_limit: number | null; banked: number };
 type Data = {
   loaded: boolean;
   ready: boolean;
+  /** The bonus/cash, live and banked update has been run. */
+  extras: boolean;
   settings: SportsSettings | null;
   leagues: League[];
   weeks: Week[];
@@ -18,7 +20,7 @@ type Data = {
   /** Sportsbook and fantasy site transactions from Money (empty without Money). */
   charges: Txn[];
 };
-const EMPTY: Data = { loaded: false, ready: true, settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
+const EMPTY: Data = { loaded: false, ready: true, extras: false, settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
 const n = (v: unknown) => (v == null ? null : Number(v));
 
 /** Everything on the Sports page. Owner-only; never sent to Claude (only a screenshot you pick). */
@@ -32,20 +34,23 @@ export function useSports() {
     if (!userId) return;
     const k = ++seq.current;
     const since = addDays(today, -800);
-    const [sR, lR, wR, pR, cR, tR] = await Promise.all([
+    const [sR, lR, wR, pR, cR, tR, xR] = await Promise.all([
       supabase.from("sports_settings").select("sleeper_username, sleeper_user_id, synced_at, pick_limit").maybeSingle(),
       supabase.from("fantasy_leagues").select("*").order("season", { ascending: false }).order("name"),
       supabase.from("fantasy_weeks").select("league_id, week, my_score, opp_name, opp_score").order("week"),
       supabase.from("sports_picks").select("*").gte("placed_on", since).order("placed_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
       supabase.from("sports_contests").select("*").order("deadline", { ascending: true, nullsFirst: false }).order("created_at"),
       supabase.from("transactions").select("id, posted_on, description, amount, category, account").gte("posted_on", addDays(today, -400)).limit(5000),
+      // Bonus/cash, live and banked came in a later update: work without them until it's run.
+      supabase.from("sports_settings").select("banked").maybeSingle(),
     ]);
     if (k !== seq.current) return;
     if (sR.error && /sports_settings/.test(sR.error.message)) return setData({ ...EMPTY, loaded: true, ready: false });
     setData({
       loaded: true,
       ready: true,
-      settings: sR.data ? { ...(sR.data as SportsSettings), pick_limit: n(sR.data.pick_limit) } : null,
+      extras: !xR.error,
+      settings: sR.data ? { ...(sR.data as SportsSettings), pick_limit: n(sR.data.pick_limit), banked: num(xR.data?.banked ?? 0) } : null,
       leagues: ((lR.data ?? []) as League[]).map((l) => ({ ...l, points_for: n(l.points_for), points_against: n(l.points_against), entry_fee: n(l.entry_fee), winnings: n(l.winnings) })),
       weeks: ((wR.data ?? []) as Week[]).map((w) => ({ ...w, my_score: n(w.my_score), opp_score: n(w.opp_score) })),
       picks: ((pR.data ?? []) as PickRow[]).map((p) => ({ ...p, stake: num(p.stake), payout: n(p.payout) })),

@@ -2,7 +2,23 @@
 // Picks: what you put on what, at what odds, and how it went. A monthly amount to stay under, if you want one.
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import { PICK_KINDS, SPORTS, netByMonth, pickNet, pickStats, stakedIn, toWin, type PickKind, type PickRow, type Result, type SlipShot } from "@/lib/sports";
+import {
+  PICK_KINDS,
+  SPORTS,
+  bankView,
+  bonusWin,
+  netByMonth,
+  pickNet,
+  pickStats,
+  stakedIn,
+  toWin,
+  wonPayout,
+  type Funding,
+  type PickKind,
+  type PickRow,
+  type Result,
+  type SlipShot,
+} from "@/lib/sports";
 import { shortDay } from "@/lib/money";
 import { Err, H2, NetBars, ShotButton, fromLocalInput, moneyOrNull, plusMinus, toLocalInput, tone, usd } from "./parts";
 import type { SportsApi } from "./useSports";
@@ -26,7 +42,8 @@ export function PicksTab({ api }: { api: SportsApi }) {
 
   const settle = async (p: PickRow, result: Result) => {
     if (result === "cashout") return setEditing({ ...p, result });
-    const e = await api.run((sb) => sb.from("sports_picks").update({ result, payout: result === "won" ? (p.payout ?? toWin(p.stake, p.odds)) : result === "push" ? p.stake : null }).eq("id", p.id));
+    const payout = result === "won" ? (p.payout ?? wonPayout(p)) : result === "push" ? (p.funding === "bonus" ? 0 : p.stake) : null;
+    const e = await api.run((sb) => sb.from("sports_picks").update({ result, payout }).eq("id", p.id));
     setErr(e);
   };
 
@@ -53,7 +70,32 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </div>
       </section>
 
+      {(ytd.bonus.count > 0 || ytd.live.count > 0) && (
+        <p className="text-sm text-stone-500" aria-label="Cash, bonus and live">
+          {year}: your cash <span className={tone(ytd.cash.net)}>{plusMinus(ytd.cash.net)}</span> ({ytd.cash.won}-{ytd.cash.lost})
+          {ytd.bonus.count > 0 && (
+            <>
+              {" "}
+              · bonus bets <span className={tone(ytd.bonus.net)}>{plusMinus(ytd.bonus.net)}</span> ({ytd.bonus.won}-{ytd.bonus.lost})
+            </>
+          )}
+          {ytd.live.count > 0 && (
+            <>
+              {" "}
+              · live bets <span className={tone(ytd.live.net)}>{plusMinus(ytd.live.net)}</span> ({ytd.live.won}-{ytd.live.lost})
+            </>
+          )}
+        </p>
+      )}
+
       <Limit api={api} staked={staked} limit={limit} />
+      {api.extras ? (
+        <Bank api={api} />
+      ) : (
+        <p className="text-xs text-stone-500">
+          To mark bonus bets and live bets and keep track of what you&apos;ve banked, run <code>supabase/migrations/20270202000000_picks_extras.sql</code> in Supabase.
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-primary" onClick={() => setEditing({ placed_on: api.today, kind: "straight", result: "pending" })}>
@@ -72,10 +114,11 @@ export function PicksTab({ api }: { api: SportsApi }) {
                 <button type="button" className="block w-full text-left" onClick={() => setEditing(p)} aria-label={`Edit ${p.pick}`}>
                   <span className="block font-medium">
                     {p.pick} <span className="text-stone-500">{oddsText(p.odds)}</span>
+                    <Tags p={p} />
                   </span>
                   <span className="block text-sm text-stone-500">
                     {p.event} · {usd(p.stake)}
-                    {p.odds != null ? ` to win ${usd((toWin(p.stake, p.odds) ?? 0) - p.stake)}` : ""}
+                    {p.odds != null ? ` to win ${usd(p.funding === "bonus" ? bonusWin(p.stake, p.odds) : (toWin(p.stake, p.odds) ?? 0) - p.stake)}` : ""}
                     {p.book ? ` · ${p.book}` : ""}
                   </span>
                 </button>
@@ -119,6 +162,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
                     <span className="min-w-0">
                       <span className="block truncate">
                         {p.pick} <span className="text-stone-500">{oddsText(p.odds)}</span>
+                        <Tags p={p} />
                       </span>
                       <span className="block truncate text-sm text-stone-500">
                         {shortDay(p.placed_on)} · {p.event} · {RESULT[p.result]}
@@ -141,6 +185,82 @@ export function PicksTab({ api }: { api: SportsApi }) {
       {editing && <PickSheet api={api} initial={editing} onClose={() => setEditing(null)} />}
       {slips && <SlipsSheet api={api} slips={slips} onClose={() => setSlips(null)} />}
     </div>
+  );
+}
+
+function Tags({ p }: { p: Pick<PickRow, "funding" | "live"> }) {
+  return (
+    <>
+      {p.funding === "bonus" && <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">Bonus</span>}
+      {p.live && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">Live</span>}
+    </>
+  );
+}
+
+/** Winnings you've moved out of the apps vs what's still in them. Just a number you keep; nothing is blocked. */
+function Bank({ api }: { api: SportsApi }) {
+  const banked = api.settings?.banked ?? 0;
+  const b = bankView(api.picks, banked);
+  const [mode, setMode] = useState<"add" | "set" | null>(null);
+  const [v, setV] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const save = async () => {
+    const amt = moneyOrNull(v);
+    if (amt == null || amt < 0) return setErr("Type an amount.");
+    const next = Math.round((mode === "add" ? banked + amt : amt) * 100) / 100;
+    const e = await api.run((sb) => sb.from("sports_settings").upsert({ user_id: api.userId, banked: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
+    if (e) return setErr(e);
+    setMode(null);
+    setV("");
+    setErr(null);
+  };
+  if (b.up <= 0 && banked <= 0 && !mode) return null;
+  return (
+    <section className="card space-y-2 p-4" aria-label="Banked">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-stone-500">Up overall</p>
+          <p className={`tnum text-lg font-semibold ${tone(b.up)}`}>{plusMinus(b.up)}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wide text-stone-500">Banked</p>
+          <p className="tnum text-lg font-semibold text-emerald-700 dark:text-emerald-400">{usd(b.banked)}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wide text-stone-500">Still in the apps</p>
+          <p className="tnum text-lg font-semibold">{usd(b.inApps)}</p>
+        </div>
+      </div>
+      {mode ? (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <label className="flex-1 text-sm">
+            <span className="mb-1 block font-medium">{mode === "add" ? "Amount you moved out" : "Total banked"}</span>
+            <input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder="$" autoFocus />
+          </label>
+          <button className="btn-primary">Save</button>
+          <button type="button" className="btn-ghost" onClick={() => setMode(null)}>
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn-outline min-h-9 px-3 text-sm" onClick={() => setMode("add")}>
+            + Bank some
+          </button>
+          <button type="button" className="btn-ghost min-h-9 px-2 text-sm" onClick={() => (setV(String(banked)), setMode("set"))}>
+            Fix the total
+          </button>
+          {b.inApps > 0 && <p className="text-xs text-stone-500">Withdrew some? Add it here so it counts as banked.</p>}
+        </div>
+      )}
+      <Err msg={err} />
+    </section>
   );
 }
 
@@ -208,12 +328,15 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
     payout: initial.payout != null ? String(initial.payout) : "",
     book: initial.book ?? "",
     note: initial.note ?? "",
+    funding: (initial.funding ?? "cash") as Funding,
+    live: !!initial.live,
   });
   const [err, setErr] = useState<string | null>(null);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: Exclude<keyof typeof f, "live">) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const bonus = f.funding === "bonus";
   const odds = f.odds.trim() ? Number(f.odds.replace(/^\+/, "")) : null;
   const stake = moneyOrNull(f.stake);
-  const win = stake && odds != null && Math.abs(odds) >= 100 ? toWin(stake, odds) : null;
+  const win = stake && odds != null && Math.abs(odds) >= 100 ? (bonus ? bonusWin(stake, odds) : toWin(stake, odds)) : null;
   const save = async () => {
     if (!f.event.trim() || !f.pick.trim()) return setErr("Add the game and your pick.");
     if (!stake || stake <= 0) return setErr("Add how much you put in.");
@@ -229,9 +352,10 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
       odds: odds == null ? null : Math.round(odds),
       stake,
       result: f.result,
-      payout: f.result === "won" ? (payout ?? win) : f.result === "cashout" ? (payout ?? 0) : f.result === "push" ? stake : null,
+      payout: f.result === "won" ? (payout ?? win) : f.result === "cashout" ? (payout ?? 0) : f.result === "push" ? (bonus ? 0 : stake) : null,
       book: f.book.trim().slice(0, 40) || null,
       note: f.note.trim() || null,
+      ...(api.extras ? { funding: f.funding, live: f.live } : {}),
     };
     const e = await api.run((sb) => (initial.id ? sb.from("sports_picks").update(row).eq("id", initial.id) : sb.from("sports_picks").insert({ ...row, user_id: api.userId })));
     if (e) return setErr(e);
@@ -263,7 +387,26 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
             <span className="mb-1 block font-medium">Put in</span>
             <input className="input" inputMode="decimal" value={f.stake} onChange={set("stake")} placeholder="$" />
           </label>
-          {win != null && stake && <p className="col-span-2 -mt-1 text-sm text-stone-500">Pays {usd(win)} if it hits ({usd(win - stake)} profit).</p>}
+          {win != null && stake && (
+            <p className="col-span-2 -mt-1 text-sm text-stone-500">
+              {bonus ? `Pays ${usd(win)} if it hits (a bonus stake doesn't come back).` : `Pays ${usd(win)} if it hits (${usd(win - stake)} profit).`}
+            </p>
+          )}
+          {api.extras && (
+            <>
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">Paid with</span>
+                <select className="input" value={f.funding} onChange={set("funding")}>
+                  <option value="cash">My cash</option>
+                  <option value="bonus">Bonus / free bet</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
+                <input type="checkbox" className="size-5" checked={f.live} onChange={(e) => setF({ ...f, live: e.target.checked })} />
+                Live bet
+              </label>
+            </>
+          )}
           <label className="text-sm">
             <span className="mb-1 block font-medium">Kind</span>
             <select className="input" value={f.kind} onChange={set("kind")}>
@@ -352,9 +495,10 @@ function SlipsSheet({ api, slips, onClose }: { api: SportsApi; slips: SlipShot[]
         odds: s.odds,
         stake: s.stake,
         result: s.result,
-        payout: s.result === "won" ? (s.payout ?? toWin(s.stake, s.odds)) : s.result === "push" ? s.stake : s.result === "cashout" ? (s.payout ?? 0) : null,
+        payout: s.result === "won" ? (s.payout ?? wonPayout(s)) : s.result === "push" ? (s.funding === "bonus" ? 0 : s.stake) : s.result === "cashout" ? (s.payout ?? 0) : null,
         book: s.book,
         note: null,
+        ...(api.extras ? { funding: s.funding, live: s.live } : {}),
       }));
     const e = await api.run((sb) => sb.from("sports_picks").insert(rows));
     if (e) return setErr(e);
@@ -381,6 +525,7 @@ function SlipsSheet({ api, slips, onClose }: { api: SportsApi; slips: SlipShot[]
                 <span className="min-w-0">
                   <span className="block font-medium">
                     {s.pick} <span className="text-stone-500">{oddsText(s.odds)}</span>
+                    <Tags p={s} />
                   </span>
                   <span className="block text-sm text-stone-500">
                     {s.event} · {usd(s.stake)} · {RESULT[s.result]}

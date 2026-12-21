@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Txn } from "@/lib/money";
 import {
+  bankView,
+  bonusWin,
   decimalOdds,
   netByMonth,
   pickNet,
@@ -10,6 +12,7 @@ import {
   sleeperTeam,
   sportsMoney,
   stakedIn,
+  wonPayout,
   toWin,
   validateFantasyShot,
   validateSlips,
@@ -137,5 +140,50 @@ describe("screenshots", () => {
     );
     expect(s.length).toBe(2);
     expect(s[1]).toMatchObject({ odds: null, result: "pending", kind: "straight", placed_on: null });
+  });
+});
+
+describe("bonus bets, live bets and banked", () => {
+  const today = "2026-12-21";
+  it("a bonus bet costs nothing and pays only the profit", () => {
+    expect(bonusWin(10, 150)).toBe(15);
+    expect(wonPayout({ stake: 10, odds: 150, funding: "bonus" })).toBe(15);
+    expect(wonPayout({ stake: 10, odds: 150, funding: "cash" })).toBe(25);
+    expect(pickNet(pick({ stake: 10, odds: 150, result: "won", payout: null, funding: "bonus" }))).toBe(15);
+    expect(pickNet(pick({ stake: 10, odds: 150, result: "won", payout: 15, funding: "bonus" }))).toBe(15);
+    expect(pickNet(pick({ stake: 10, result: "lost", funding: "bonus" }))).toBe(0);
+    expect(pickNet(pick({ stake: 10, result: "push", payout: 0, funding: "bonus" }))).toBe(0);
+    expect(pickNet(pick({ stake: 10, result: "cashout", payout: 4, funding: "bonus" }))).toBe(4);
+    expect(pickNet(pick({ stake: 10, result: "lost" }))).toBe(-10);
+  });
+  it("splits cash, bonus and live, and only your cash counts toward the monthly amount", () => {
+    const picks = [
+      pick({ placed_on: "2026-12-02", stake: 20, odds: 100, result: "won", payout: 40 }),
+      pick({ placed_on: "2026-12-03", stake: 50, result: "lost", live: true }),
+      pick({ placed_on: "2026-12-04", stake: 10, odds: 200, result: "won", payout: null, funding: "bonus", live: true }),
+      pick({ placed_on: "2026-12-05", stake: 25, result: "lost", funding: "bonus" }),
+      pick({ placed_on: "2026-12-06", stake: 30, result: "pending", funding: "bonus" }),
+    ];
+    const s = pickStats(picks);
+    expect(s.cash).toMatchObject({ count: 2, won: 1, lost: 1, net: -30, staked: 70 });
+    expect(s.bonus).toMatchObject({ count: 2, won: 1, lost: 1, net: 20 });
+    expect(s.live).toMatchObject({ count: 2, won: 1, lost: 1, net: -30 });
+    expect(s.net).toBe(-10);
+    expect(s.staked).toBe(70);
+    expect(stakedIn(picks, "2026-12")).toBe(70);
+  });
+  it("banked vs still in the apps", () => {
+    const picks = [pick({ stake: 100, odds: 100, result: "won", payout: 200 }), pick({ stake: 10, odds: 300, result: "won", funding: "bonus" })];
+    expect(bankView(picks, 0)).toEqual({ up: 130, banked: 0, inApps: 130 });
+    expect(bankView(picks, 50)).toEqual({ up: 130, banked: 50, inApps: 80 });
+    expect(bankView(picks, 500)).toEqual({ up: 130, banked: 500, inApps: 0 });
+    expect(bankView([pick({ stake: 40, result: "lost" })], 0)).toEqual({ up: -40, banked: 0, inApps: 0 });
+  });
+  it("reads bonus and live off slips, cash and not live otherwise", () => {
+    const base = { event: "A vs B", pick: "A", stake: 5, kind: "straight", result: "pending" };
+    const [a, b, c] = validateSlips([{ ...base, funding: "bonus", live: true }, { ...base, funding: "weird", live: "yes" }, base], today);
+    expect([a.funding, a.live]).toEqual(["bonus", true]);
+    expect([b.funding, b.live]).toEqual(["cash", false]);
+    expect([c.funding, c.live]).toEqual(["cash", false]);
   });
 });
