@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poker Spot Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#DCE3DE; --surface:#F7F9F7; --ink:#15201B; --muted:#4F5F57; --line:#B9C6BE;
+  --felt:#1F5B43; --felt-deep:#164532; --rail:#4A2A1E; --brass:#C9A44C; --brass-ink:#2B2110;
+  --red:#B83A30; --good:#2E7D4F; --okc:#A6781F; --bad:#B83A30;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Segoe UI",Helvetica,Arial,sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1612; --surface:#18231E; --ink:#E6EDE8; --muted:#9DB0A6; --line:#2E3E36;
+  }
+}
+:root[data-theme="dark"]{ --bg:#0E1612; --surface:#18231E; --ink:#E6EDE8; --muted:#9DB0A6; --line:#2E3E36; }
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(2rem,6vw,2.8rem);line-height:1;margin:0;letter-spacing:.01em}
+.score{font-family:var(--display);font-size:1.15rem;color:var(--muted)}
+.score b{color:var(--ink)}
+nav{display:flex;gap:6px;margin:6px 0 18px;flex-wrap:wrap}
+nav button{font-family:var(--display);font-size:1.1rem;font-weight:600;padding:8px 16px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+nav button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+
+/* Table */
+.table{position:relative;width:100%;aspect-ratio:1.75;margin:28px 0 34px;border-radius:999px;background:radial-gradient(ellipse at 50% 40%,var(--felt) 0%,var(--felt-deep) 100%);border:12px solid var(--rail);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.pot{font-family:var(--display);font-weight:600;color:#F3E6C2;font-size:1.05rem;background:rgba(0,0,0,.28);padding:2px 12px;border-radius:999px}
+.board{display:flex;gap:5px;min-height:62px;align-items:center}
+.board .empty{color:rgba(255,255,255,.55);font-family:var(--display);font-size:1rem}
+.seat{position:absolute;transform:translate(-50%,-50%);font-family:var(--display);font-weight:600;font-size:.95rem;min-width:52px;text-align:center;padding:3px 8px;border-radius:999px;background:#2A2A26;color:#9A9A90;border:2px solid #3B3B35;white-space:nowrap}
+.seat.hero{background:var(--brass);color:var(--brass-ink);border-color:#F0D58A}
+.seat.villain{background:#F2F0EA;color:#1C1C18;border-color:var(--red)}
+.seat .tag{display:block;font-size:.72rem;font-weight:500;line-height:1.1}
+
+/* Cards */
+.card{width:42px;height:58px;border-radius:6px;background:#FCFCFA;border:1px solid #CFCFC8;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.card .r{font-size:1.35rem}.card .s{font-size:1.15rem}
+.card.big{width:62px;height:86px;border-radius:8px}.card.big .r{font-size:2rem}.card.big .s{font-size:1.6rem}
+.s-s{color:#1A1A1A}.s-h{color:#C0282D}.s-d{color:#1F5FBF}.s-c{color:#1E7F3E}
+.hand-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.hand-row .cards{display:flex;gap:6px}
+.hand-meta{font-family:var(--display);font-size:1.2rem;line-height:1.2}
+.hand-meta small{display:block;font-family:var(--body);font-size:.9rem;color:var(--muted)}
+
+.story{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0 14px}
+.story h2{font-family:var(--display);font-size:1.45rem;margin:0 0 4px;line-height:1.1}
+.story p{margin:4px 0}
+.facing{font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.act{flex:1 1 120px;font-family:var(--display);font-size:1.25rem;font-weight:700;padding:12px 10px;border-radius:999px;cursor:pointer;border:3px dashed rgba(255,255,255,.55);color:#fff;background:#3F4A44;box-shadow:0 0 0 3px #3F4A44}
+.act.fold{background:var(--red);box-shadow:0 0 0 3px var(--red)}
+.act.aggr{background:var(--brass);color:var(--brass-ink);box-shadow:0 0 0 3px var(--brass);border-color:rgba(43,33,16,.4)}
+.act[disabled]{opacity:.45;cursor:default}
+.act.picked{opacity:1;outline:3px solid var(--ink);outline-offset:4px}
+.result{margin-top:16px;border-radius:12px;padding:14px 16px;background:var(--surface);border-left:8px solid var(--line)}
+.result.best{border-color:var(--good)}.result.ok{border-color:var(--okc)}.result.wrong{border-color:var(--bad)}
+.result h3{font-family:var(--display);font-size:1.4rem;margin:0 0 4px}
+.result p{margin:6px 0;max-width:68ch}
+.concept{display:inline-block;font-size:.85rem;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-top:4px}
+.next{margin-top:12px;font-family:var(--display);font-weight:700;font-size:1.15rem;padding:10px 22px;border-radius:999px;border:none;background:var(--ink);color:var(--bg);cursor:pointer}
+
+/* Range grid */
+.grid-wrap{overflow-x:auto;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(13,minmax(26px,1fr));gap:2px;min-width:360px;max-width:520px}
+.grid div{font-family:var(--display);font-size:.78rem;text-align:center;padding:4px 0;border-radius:3px;background:var(--bg);color:var(--muted)}
+.grid div.in{background:var(--felt);color:#E9F2EC}
+.grid div.me{outline:3px solid var(--brass);outline-offset:-1px;font-weight:700;color:#fff;background:var(--red)}
+.grid div.cl{background:#D9C38A;color:#2B2110}
+.grid div.me{outline:3px solid var(--ink);outline-offset:-2px;font-weight:700}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 10px}
+.recap{color:var(--muted);font-size:.95rem}
+.legend{font-size:.9rem;color:var(--muted);margin-top:6px}
+
+/* Cheat sheet */
+.sheet section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.sheet h2{font-family:var(--display);font-size:1.5rem;margin:0 0 6px}
+.sheet p,.sheet li{max-width:68ch}
+.sheet ul{padding-left:20px;margin:6px 0}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;min-width:420px;width:100%;font-size:.95rem}
+.tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl th{font-family:var(--display);font-size:1.05rem}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:24px;color:var(--muted);font-size:.9rem}
+.foot button{background:none;border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:999px;cursor:pointer;font-family:var(--body)}
+@media (max-width:520px){
+  .table{border-width:8px;aspect-ratio:1.35;margin:26px 4px 32px}
+  .card{width:34px;height:48px}.card .r{font-size:1.1rem}.card .s{font-size:.95rem}
+  .seat{font-size:.82rem;min-width:44px;padding:2px 6px}
+  .act{font-size:1.1rem;flex-basis:44%}
+}
+@media (prefers-reduced-motion:no-preference){
+  .result{animation:pop .22s ease-out}
+  @keyframes pop{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Poker Spot Trainer</h1>
+    <div class="score" id="score"></div>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="pre" aria-selected="true">Preflop</button>
+    <button role="tab" data-tab="flop" aria-selected="false">Flop</button>
+    <button role="tab" data-tab="post" aria-selected="false">Hand scenarios</button>
+    <button role="tab" data-tab="sheet" aria-selected="false">Cheat sheet</button>
+  </nav>
+  <main id="app"></main>
+  <div class="foot">
+    <span>6-handed No-Limit Hold'em, $0.25/$0.50 blinds, $40 stacks, 7-2 bounty.</span>
+    <button id="reset">Reset score</button>
+  </div>
+</div>
+
+<script>
+const RANKS = 'AKQJT98765432';
+const SUIT = {s:'♠',h:'♥',d:'♦',c:'♣'};
+const POS = ['UTG','HJ','CO','BTN','SB','BB'];
+const POS_NAME = {UTG:'Under the gun',HJ:'Hijack',CO:'Cutoff',BTN:'Button',SB:'Small blind',BB:'Big blind'};
+const SLOTS = [[50,100],[6,74],[6,26],[50,0],[94,26],[94,74]];
+const $ = n => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
+
+/* storage */
+let stats = {pre:{r:0,t:0}, flop:{r:0,t:0}, post:{r:0,t:0}};
+try{ const s = localStorage.getItem('pst-stats3'); if(s) stats = Object.assign(stats, JSON.parse(s)); }catch(e){}
+function save(){ try{ localStorage.setItem('pst-stats3', JSON.stringify(stats)); }catch(e){} }
+function renderScore(){
+  const p=stats.pre, f=stats.flop, q=stats.post, pct = x => x.t ? Math.round(100*x.r/x.t)+'%' : '–';
+  document.getElementById('score').innerHTML = `Preflop <b>${p.r}/${p.t}</b> (${pct(p)}) &nbsp; Flop <b>${f.r}/${f.t}</b> (${pct(f)}) &nbsp; Scenarios <b>${q.r}/${q.t}</b> (${pct(q)})`;
+}
+
+/* helpers */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function cardHTML(c, big){
+  const r = c[0]==='T' ? '10' : c[0], s = c[1];
+  return `<div class="card ${big?'big':''}" aria-label="${r} of ${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[s]}"><span class="r s-${s}">${r}</span><span class="s s-${s}">${SUIT[s]}</span></div>`;
+}
+function tableHTML({hero, villains=[], board=[], pot, labels={}}){
+  const hi = POS.indexOf(hero); let seats = '';
+  for(let k=0;k<6;k++){
+    const p = POS[(hi+k)%6], [x,y] = SLOTS[k];
+    const cls = p===hero ? 'hero' : villains.includes(p) ? 'villain' : '';
+    const tag = p===hero ? 'You' : (labels[p] || (villains.includes(p) ? 'In hand' : ''));
+    seats += `<div class="seat ${cls}" style="left:${x}%;top:${y}%">${p}${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>`;
+  }
+  const b = board.length ? board.map(c=>cardHTML(c)).join('') : '<span class="empty">Preflop</span>';
+  return `<div class="table" role="img" aria-label="Table diagram">${seats}<div class="center">${pot!=null?`<div class="pot">Pot ${$(pot)}</div>`:''}<div class="board">${b}</div></div></div>`;
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* ranges */
+function expand(tok){
+  const out=[], plus=tok.endsWith('+'), t=tok.replace('+','');
+  if(t.length===2){ const i=RANKS.indexOf(t[0]); if(plus){for(let k=0;k<=i;k++) out.push(RANKS[k]+RANKS[k]);} else out.push(t); }
+  else { const ia=RANKS.indexOf(t[0]), ib=RANKS.indexOf(t[1]); if(plus){ for(let k=ia+1;k<=ib;k++) out.push(t[0]+RANKS[k]+t[2]); } else out.push(t); }
+  return out;
+}
+const mk = str => new Set(str.split(' ').flatMap(expand));
+const OPEN = {
+  UTG:mk('22+ A2s+ KTs+ QTs+ JTs T9s 98s AJo+ KQo'),
+  HJ:mk('22+ A2s+ K9s+ Q9s+ J9s+ T9s 98s 87s ATo+ KJo+ QJo'),
+  CO:mk('22+ A2s+ K8s+ Q9s+ J9s+ T8s+ 98s 87s 76s A9o+ KTo+ QTo+ JTo'),
+  BTN:mk('22+ A2s+ K4s+ Q7s+ J7s+ T7s+ 96s+ 86s+ 75s+ 65s 54s A4o+ K9o+ Q9o+ J9o+ T9o 98o'),
+  SB:mk('22+ A2s+ K7s+ Q8s+ J8s+ T8s+ 97s+ 87s 76s 65s A7o+ KTo+ QTo+ JTo')
+};
+const ISO_EARLY = mk('77+ ATs+ KJs+ QJs AJo+ KQo');
+const ISO_LATE = mk('77+ ATs+ KTs+ QTs+ JTs ATo+ KJo+ QTs');
+const OVERLIMP = mk('22+ A2s+ K9s+ Q9s+ J9s+ T8s+ 97s+ 86s+ 75s+ 64s+ 54s');
+const SB_RAISE = mk('TT+ AQs+ AQo+ KQs');
+const SB_COMPLETE = mk('22+ A2s+ K2s+ Q8s+ J8s+ T8s+ 97s+ 86s+ 75s+ 64s+ 54s ATo+ KTo+ QTo+ JTo');
+const BB_RAISE = mk('TT+ AQs+ AQo+');
+const THREEBET = mk('QQ+ AKs AKo');
+const CALL_IP = mk('22+ ATs+ A2s+ KQs KJs QJs JTs T9s 98s AQo');
+const CALL_OOP = mk('22+ AJs+ KQs AQo');
+const ALL = [];
+for(let i=0;i<13;i++) for(let j=0;j<13;j++) ALL.push(i===j ? RANKS[i]+RANKS[i] : i<j ? RANKS[i]+RANKS[j]+'s' : RANKS[j]+RANKS[i]+'o');
+const POOL = [...new Set([...OPEN.BTN, ...OVERLIMP, ...SB_COMPLETE])];
+const is72 = c => c==='72o' || c==='72s';
+const smallSuitedAce = c => /^A[2-5]s$/.test(c);
+const late = p => p==='CO' || p==='BTN';
+
+function raiseSize(spot){
+  const n = spot.limpers.length;
+  if(spot.kind==='open') return 1.5;
+  if(spot.kind==='limp') return 1.5 + 0.5*n;
+  if(spot.kind==='raised') return 6;
+  return 2.5 + 0.5*n; // blinds, out of position
+}
+function correct(spot, cls){
+  const {kind, pos} = spot, n = spot.limpers.length;
+  if(kind==='open'){ if(is72(cls)) return late(pos) ? 'raise' : 'fold'; return OPEN[pos].has(cls) ? 'raise' : 'fold'; }
+  if(kind==='limp'){
+    if(is72(cls)) return late(pos) && n<=2 ? 'raise' : 'fold';
+    if((late(pos) ? ISO_LATE : ISO_EARLY).has(cls)) return 'raise';
+    return OVERLIMP.has(cls) ? 'call' : 'fold';
+  }
+  if(kind==='sblimp') return SB_RAISE.has(cls) ? 'raise' : SB_COMPLETE.has(cls) ? 'call' : 'fold';
+  if(kind==='bblimp') return BB_RAISE.has(cls) ? 'raise' : 'call';
+  if(kind==='raised'){
+    if(is72(cls)) return 'fold';
+    if(THREEBET.has(cls)) return 'raise';
+    return (late(pos) ? CALL_IP : CALL_OOP).has(cls) ? 'call' : 'fold';
+  }
+}
+const POS_NOTE = {
+  UTG:'Five players still act behind you, so you need hands that hold up when someone has a strong one. Your friends rarely re-raise, so pairs and suited aces are fine here.',
+  HJ:'Four players behind. Still fairly tight, but more suited hands come in.',
+  CO:'Only the button and blinds are left. You can open a lot more, especially suited hands.',
+  BTN:'The best seat at the table: you act last after the flop, so you can play the most hands.',
+  SB:"Only the big blind is left, but you'll be first to act every street after the flop, so stay a bit tighter than the button."
+};
+function dealClass(cls){
+  const su = shuffle(['s','h','d','c']);
+  if(cls.length===2) return [cls[0]+su[0], cls[1]+su[1]];
+  return cls[2]==='s' ? [cls[0]+su[0], cls[1]+su[0]] : [cls[0]+su[0], cls[1]+su[1]];
+}
+const WEIGHTS = {UTG:6, HJ:13, CO:20, BTN:29, SB:15, BB:17};
+function pickPos(){ let r = Math.random()*100; for(const p of POS){ r -= WEIGHTS[p]; if(r<0) return p; } return 'BTN'; }
+function someOf(arr, max){ const n = 1 + Math.floor(Math.random()*Math.min(max, arr.length)); return shuffle([...arr]).slice(0,n).sort((a,b)=>POS.indexOf(a)-POS.indexOf(b)); }
+function newPreflop(){
+  const pos = pickPos(), before = POS.slice(0, POS.indexOf(pos));
+  let kind = 'open', limpers = [], raiser = null;
+  if(pos==='BB'){ kind='bblimp'; limpers = someOf(['UTG','HJ','CO','BTN','SB'], 3); }
+  else if(pos==='SB'){ if(Math.random()<0.55){ kind='sblimp'; limpers = someOf(before, 3); } }
+  else if(before.length){
+    const r = Math.random();
+    if(r<0.6){ kind='limp'; limpers = someOf(before, 3); }
+    else if(r<0.8){ kind='raised'; raiser = pick(before); }
+  }
+  const r = Math.random();
+  const cls = r<0.06 ? '72o' : r<0.7 ? pick(POOL) : pick(ALL);
+  return {pos, kind, limpers, raiser, cls, cards:dealClass(cls)};
+}
+
+/* views */
+const app = document.getElementById('app');
+let tab='pre', cur=null, answered=false;
+
+function preLabels(spot){
+  const labels = {}, {pos, kind, limpers, raiser} = spot;
+  const upto = pos==='BB' ? ['UTG','HJ','CO','BTN','SB'] : POS.slice(0, POS.indexOf(pos));
+  upto.forEach(p => labels[p] = limpers.includes(p) ? (p==='SB' ? 'Completed' : 'Limped') : p===raiser ? 'Raised $2' : 'Folded');
+  return labels;
+}
+function prePot(spot){
+  if(spot.kind==='raised') return 2.75;
+  return 0.75 + spot.limpers.reduce((s,p)=> s + (p==='SB' ? 0.25 : 0.5), 0);
+}
+function renderPre(){
+  if(!cur) cur = newPreflop();
+  const {pos, kind, limpers, cards} = cur, n = limpers.length, size = $(raiseSize(cur));
+  const sub = {
+    open:'Everyone before you folded.',
+    limp:`${n} player${n>1?'s':''} limped in front of you.`,
+    sblimp:`${n} player${n>1?'s':''} limped. You've already posted 25¢.`,
+    bblimp:`${n} player${n>1?'s':''} limped. You've already posted 50¢ and nobody raised.`,
+    raised:`${cur.raiser} raised to $2. Everyone else folded to you.`
+  }[kind];
+  const mid = {
+    open: pos==='SB' ? 'Limp (add $0.25)' : 'Limp in ($0.50)',
+    limp:'Limp behind ($0.50)', sblimp:'Complete (add $0.25)', bblimp:'Check', raised:'Call $2'
+  }[kind];
+  const raiseLabel = kind==='raised' ? `Re-raise to ${size}` : `Raise to ${size}`;
+  app.innerHTML = `
+    ${tableHTML({hero:pos, villains: kind==='raised' ? [cur.raiser] : limpers, pot:prePot(cur), labels:preLabels(cur)})}
+    <div class="hand-row"><div class="cards">${cards.map(c=>cardHTML(c,true)).join('')}</div>
+      <div class="hand-meta">${POS_NAME[pos]} (${pos})<small>${sub}</small></div></div>
+    <div class="story"><p class="facing">What do you do?</p></div>
+    <div class="actions">
+      <button class="act fold" data-a="fold">Fold</button>
+      <button class="act" data-a="call">${mid}</button>
+      <button class="act aggr" data-a="raise">${raiseLabel}</button>
+    </div><div id="res"></div>`;
+  app.querySelectorAll('.act').forEach(b=>b.onclick=()=>answerPre(b.dataset.a,b));
+}
+function explainPre(spot, a, ans){
+  const {pos, kind, cls} = spot, size = $(raiseSize(spot));
+  let why = '';
+  if(is72(cls)){
+    if(ans==='raise') why = `7-2 is your bounty hand: winning with it collects $1 from everyone. From a late seat with few players in, raise to ${size} and plan to keep betting heads-up. If they fold, show it and get paid.`;
+    else why = `Even with the 7-2 bounty, this is a fold. ${kind==='raised' ? 'Someone already raised, so they won’t fold easily.' : kind==='limp' ? 'Too many players are already in for a bluff to work.' : 'Too many players act after you, and it only works as a bluff.'} Save it for the cutoff or button.`;
+    return why;
+  }
+  if(kind==='open'){
+    if(a==='call') why = 'Limping first in is the leak to fix. You can’t win the pot right away, you invite everyone in, and you play a crowded pot without knowing where you stand. First in, it’s raise or fold. ';
+    why += ans==='raise' ? `${cls} is good enough to open from ${pos}: raise to $1.50.` : `${cls} isn’t strong enough to open from ${pos}, so fold.`;
+    if(ans==='fold'){ const op=['HJ','CO','BTN'].find(p=>POS.indexOf(p)>POS.indexOf(pos)&&OPEN[p].has(cls)); if(op) why+=` It becomes a raise from the ${POS_NAME[op].toLowerCase()}.`; }
+    why += ' ' + POS_NOTE[pos];
+  } else if(kind==='limp'){
+    if(ans==='raise') why = `${cls} is strong enough to punish the limpers. Raise to ${size} ($1.50 plus 50¢ per limper) so you play against one or two people with the lead, instead of a crowd.`;
+    else if(ans==='call') why = `${cls} wants a cheap, crowded flop: it rarely wins with one pair but can hit a set, flush or straight and win a big pot. Limping behind is fine. Raising mostly builds a pot you’ll usually miss.`;
+    else why = `${cls} mostly makes second-best pairs in a crowded pot, which is how you lose money slowly. Fold it, even though it’s only 50¢.`;
+  } else if(kind==='sblimp'){
+    if(ans==='raise') why = `${cls} is strong enough to raise even from the small blind. Make it ${size}, bigger than usual, because you’ll act first after the flop.`;
+    else if(ans==='call') why = `Completing costs only 25¢ more, and ${cls} can flop a set, a strong draw or a good pair. That’s a great price with this many players.`;
+    else why = `Even at 25¢, ${cls} loses more than it wins: offsuit junk, out of position, in a crowded pot. Fold.`;
+  } else if(kind==='bblimp'){
+    if(a==='fold') why = 'Never fold the big blind when nobody raised. Checking is free, so folding just throws away a free flop. ';
+    why += ans==='raise' ? `${cls} is strong enough to raise the limpers. Make it ${size}, bigger than usual, since you’ll act first after the flop.`
+                         : `Check and see a free flop. Raising ${cls} from the big blind builds a pot you’ll play from the worst seat.`;
+  } else if(kind==='raised'){
+    if(ans==='raise') why = `${cls} is well ahead of a normal raising range. Re-raise to ${size} to build the pot and keep the blinds from coming along cheaply.`;
+    else if(ans==='call') why = late(pos) ? `Calling $2 is fine with ${cls}: you’ll have position after the flop, and with $40 stacks you can win a lot when you hit.` : `Calling $2 with ${cls} is okay: it’s strong enough or can flop a set. Keep it to this short list, because the blinds still act behind you.`;
+    else why = `Against a raise, ${cls} is often dominated or plays badly after the flop. Fold and wait for a better spot.`;
+  }
+  if(smallSuitedAce(cls) && ans!=='fold') why += ' With a small suited ace, you’re hoping for the nut flush or a 5-4-3 straight. If an ace flops, your kicker is weak, so treat top pair as a medium hand.';
+  return why;
+}
+function answerPre(a,btn){
+  if(answered) return; answered=true;
+  const {pos, cls, kind} = cur, ans = correct(cur, cls), right = a===ans;
+  stats.pre.t++; if(right) stats.pre.r++; save(); renderScore();
+  app.querySelectorAll('.act').forEach(b=>b.disabled=true); btn.classList.add('picked');
+  let grid=''; for(const h of ALL){ const c=correct(cur,h); grid += `<div class="${c==='raise'?'in':c==='call'?'cl':''} ${h===cls?'me':''}">${h}</div>`; }
+  const midName = {open:'Limp', limp:'Limp behind', sblimp:'Complete', bblimp:'Check', raised:'Call'}[kind];
+  const raiseName = kind==='raised' ? 'Re-raise' : 'Raise';
+  const sw = (bg,t) => `<span class="sw" style="background:${bg}"></span>${t}`;
+  let legend = sw('var(--felt)', raiseName);
+  if(kind!=='open') legend += sw('#D9C38A', midName);
+  if(kind!=='bblimp') legend += sw('var(--bg);border:1px solid var(--line)', 'Fold');
+  const ansName = {raise:raiseName, call:midName, fold:'Fold'}[ans].toLowerCase();
+  const ctx = {open:'when first in', limp:'with limpers', sblimp:'with limpers', bblimp:'with limpers, no raise', raised:'facing a $2 raise'}[kind];
+  document.getElementById('res').innerHTML = `
+    <div class="result ${right?'best':'wrong'}">
+      <h3>${right?'Correct':'Not this time'}: ${ansName}</h3>
+      <p>${explainPre(cur, a, ans)}</p>
+      <div class="grid-wrap"><div class="grid">${grid}</div></div>
+      <div class="legend">Chart for ${pos} ${ctx}: ${legend}. Your hand is outlined.${is72(cls)?' (7-2 bounty spots aren’t shown on the chart.)':''}</div>
+      <button class="next">Next hand</button>
+    </div>`;
+  document.querySelector('.next').onclick=()=>{cur=null;answered=false;renderPre();};
+  document.querySelector('.next').focus({preventScroll:true});
+}
+
+/* scenarios */
+const OPT = {
+  fold:{label:'Fold',k:'fold'}, check:{label:'Check',k:''}, call:{label:'Call',k:''},
+  'bet-s':{label:'Bet small (⅓ pot)',k:'aggr'}, 'bet-b':{label:'Bet big (¾ pot)',k:'aggr'}, raise:{label:'Raise',k:'aggr'}
+};
+const SCEN = [
+ /* full hands, street by street */
+ {t:'Full hand: top pair, then a scary river',hero:'BTN',v:['BB'],cards:['Ks','Jd'],
+  story:'You raised to $1.50 on the button and the big blind called.',
+  steps:[
+   {board:['Kh','8c','4d'],pot:3.25,facing:'Flop. BB checks to you.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $1','bet-b':'Bet $2'},best:'bet-b',ok:['bet-s'],concept:'Value betting',
+    ex:'Top pair, good kicker. Worse kings, eights and pocket pairs will call, so bet. Around $2 is a good size.',recap:'Flop: you bet $2, BB called.'},
+   {board:['Kh','8c','4d','2s'],pot:7.25,facing:'Turn 2♠. BB checks again.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $2.50','bet-b':'Bet $5'},best:'bet-b',ok:['bet-s'],concept:'Value betting',
+    ex:'The 2 changes nothing. You’re still ahead of most hands that called the flop, so keep betting.',recap:'Turn: you bet $5, BB called.'},
+   {board:['Kh','8c','4d','2s','Qh'],pot:17.25,facing:'River Q♥. BB suddenly leads out for $15.',opts:['fold','call'],best:'fold',ok:[],concept:'Reading strength',
+    ex:'A quiet player who called twice and then bets big on the river usually has K-Q, a set or two pair. Your one pair only beats a bluff, and they rarely bluff. Fold.'}
+  ]},
+ {t:'Full hand: a draw that gets there',hero:'BB',v:['UTG','BTN'],cards:['9h','8h'],
+  story:'UTG and BTN limped, the small blind folded, and you checked your option.',
+  steps:[
+   {board:['Tc','7h','2h'],pot:1.75,facing:'Flop. You check. UTG bets $1, BTN folds.',opts:['fold','call','raise'],best:'call',ok:['raise'],concept:'Pot odds',
+    ex:'You have a flush draw plus an open-ended straight draw: 15 outs, about 54% by the river. You need only about 27% to call $1. Call, or raise as a semi-bluff.',recap:'Flop: UTG bet $1, BTN folded, you called.'},
+   {board:['Tc','7h','2h','Jd'],pot:3.75,facing:'Turn J♦. You made a straight. You act first.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $1','bet-b':'Bet $3'},best:'bet-b',ok:[],concept:'Protecting a strong hand',
+    ex:'You likely have the best hand, but a heart could still give someone a flush. Bet about $3 so flush draws pay a bad price, and so pairs and two pair pay you.',recap:'Turn: you bet $3, UTG called.'},
+   {board:['Tc','7h','2h','Jd','3s'],pot:9.75,facing:'River 3♠. You act first.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $3','bet-b':'Bet $7'},best:'bet-b',ok:['bet-s'],concept:'Value betting',
+    ex:'A blank. Anyone with a jack, a ten or two pair will call a big bet. Don’t check and hope they bet for you.'}
+  ]},
+ {t:'Full hand: middle pair, keep it cheap',hero:'CO',v:['UTG','HJ','BB'],cards:['8s','8c'],labels:{UTG:'Limped',HJ:'Limped'},
+  story:'UTG and HJ limped. You limped behind, the small blind folded and the big blind checked.',
+  steps:[
+   {board:['Kd','6s','3c'],pot:2.25,facing:'Flop. Everyone checks to you.',opts:['check','bet-s','bet-b'],best:'check',ok:[],concept:'Pot control',
+    ex:'With three opponents and a king on board, worse hands won’t call and better ones won’t fold. Check and take a free card.',recap:'Flop: checked around.'},
+   {board:['Kd','6s','3c','5h'],pot:2.25,facing:'Turn 5♥. UTG bets $1. HJ and BB fold.',opts:['fold','call','raise'],best:'call',ok:[],concept:'Not folding too soon',
+    ex:'You call $1 to win $3.25, so you need about 24%. Your pair of eights is often still good against a small bet. Call.',recap:'Turn: UTG bet $1, you called.'},
+   {board:['Kd','6s','3c','5h','As'],pot:4.25,facing:'River A♠. UTG bets $4.',opts:['fold','call'],best:'fold',ok:[],concept:'Reading strength',
+    ex:'Both overcards are on board now, and a second, bigger bet usually means a king or an ace. Fold.'}
+  ]},
+ {t:'Full hand: the 7-2 bounty bluff',hero:'BTN',v:['BB'],cards:['7c','2d'],
+  story:'You raised to $1.50 on the button and the big blind called. BB is a tight player who can fold.',
+  steps:[
+   {board:['Ad','Qd','9c'],pot:3.25,facing:'Flop. BB checks.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $1','bet-b':'Bet $2'},best:'bet-b',ok:['bet-s'],concept:'Bluffing',
+    ex:'This board fits a button raise (big aces and high cards) better than a big blind call. Heads-up against a player who can fold, bet.',recap:'Flop: you bet $2, BB called.'},
+   {board:['Ad','Qd','9c','4h'],pot:7.25,facing:'Turn 4♥. BB checks.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $2.50','bet-b':'Bet $5'},best:'bet-b',ok:['check'],concept:'Bluffing',
+    ex:'Against a tight player, a second bet folds out pairs of nines and weak draws. Against the friend who never folds, give up here instead.',recap:'Turn: you bet $5, BB called.'},
+   {board:['Ad','Qd','9c','4h','3s'],pot:17.25,facing:'River 3♠. BB checks.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $5','bet-b':'Bet $12'},best:'bet-b',ok:[],concept:'Bluffing',
+    ex:'You can’t win by checking. A big bet tells the story of a strong ace, and a tight player folds a lot here. If they fold, show the 7-2 and collect your $1 from everyone.'}
+  ]},
+ {t:'Full hand: missed, then hit the nuts',hero:'CO',v:['UTG','BTN','BB'],cards:['Ac','Qc'],
+  story:'UTG limped, you raised to $2.50, and UTG, BTN and BB called.',
+  steps:[
+   {board:['Jh','Th','6s'],pot:10.25,facing:'Flop. BB and UTG check to you. BTN acts after you.',opts:['check','bet-s','bet-b'],best:'check',ok:[],concept:'Don’t bluff a crowd',
+    ex:'You only have a gutshot (any king) and overcards. With three opponents on a board that hits calling hands, someone has a piece. Check.',recap:'Flop: checked around.'},
+   {board:['Jh','Th','6s','Kd'],pot:10.25,facing:'Turn K♦. You made the best possible straight. UTG bets $3, BB folds.',opts:['fold','call','raise'],best:'raise',ok:['call'],concept:'Protecting a strong hand',
+    ex:'Anyone with two hearts still has a flush draw, and two pair or a set will pay you. Raise to about $10 to charge the draws and build the pot.',recap:'Turn: you raised to $10, UTG called, BTN folded.'},
+   {board:['Jh','Th','6s','Kd','2c'],pot:30.25,facing:'River 2♣. UTG checks.',opts:['check','bet-s','bet-b'],lab:{'bet-s':'Bet $8','bet-b':'Bet $20'},best:'bet-b',ok:[],concept:'Value betting',
+    ex:'Only two hearts came, so no flush is possible. A-Q is the best possible hand. Bet big: UTG called a raise, so they have something they like.'}
+  ]},
+ /* A-2 suited */
+ {t:'A-2 suited: weak top pair',hero:'BTN',v:['UTG','HJ'],cards:['2s','As'],board:['Ah','9c','5d'],pot:2.75,labels:{UTG:'Bet $2.50',HJ:'Called'},
+  story:'UTG and HJ limped, you limped behind, and the blinds checked.',facing:'UTG bets $2.50 and HJ calls.',
+  opts:['fold','call','raise'],best:'fold',ok:[],concept:'Kicker trouble',
+  ex:'You have top pair, but with the worst possible kicker. A big bet and a call in a limped pot usually means at least one better ace. Fold.'},
+ {t:'A-2 suited: flush and straight draw',hero:'BTN',v:['BB'],cards:['Ah','2h'],board:['Kh','4h','3c'],pot:3.25,
+  story:'You raised to $1.50 on the button and the big blind called.',facing:'BB checks to you.',
+  opts:['check','bet-s','bet-b'],best:'bet-b',ok:['bet-s'],concept:'Semi-bluffing',
+  ex:'This is what you play A-2 suited for: the nut flush draw plus a gutshot to a 5 for a straight. That’s about 12 outs. Bet. You can win now or hit later.'},
+ /* single-decision spots */
+ {t:'Top pair, top kicker on a dry flop',hero:'BTN',v:['BB'],cards:['As','Kd'],board:['Kc','7d','2s'],pot:3.25,
+  story:'You raised to $1.50 on the button and the big blind called.',facing:'BB checks to you.',
+  opts:['check','bet-s','bet-b'],best:'bet-s',ok:['bet-b'],concept:'Value betting',
+  ex:'You have the best hand almost every time. On a dry board with no draws, a small bet (about $1) gets called by worse kings, sevens and pocket pairs. A big bet folds most of those out.'},
+ {t:'Bottom set on a soaking-wet board',hero:'BB',v:['BTN'],cards:['4d','4s'],board:['9h','8h','4c'],pot:3.25,
+  story:'BTN raised to $1.50 and you called in the big blind.',facing:'You check. BTN bets $1.25.',
+  opts:['fold','call','raise'],best:'raise',ok:['call'],concept:'Protecting a strong hand',
+  ex:'Lots of turn cards (any heart, any T, 7, 6 or 5) can kill your set. Raise now so draws pay a high price, and so the pot is already big when you win it.'},
+ {t:'Set on a bone-dry board',hero:'BB',v:['BTN'],cards:['3c','3h'],board:['Ad','7c','3s'],pot:3.25,
+  story:'BTN raised to $1.50 and you called in the big blind.',facing:'You check. BTN bets $1.',
+  opts:['fold','call','raise'],best:'call',ok:['raise'],concept:'Slowplaying',
+  ex:'There are no draws to worry about, so there is little to protect. Calling keeps his bluffs and weaker aces in, and he will often keep betting.'},
+ {t:'Open-ender facing an all-in',hero:'CO',v:['BB'],cards:['Jc','Tc'],board:['9s','8d','2h','3c'],pot:7.25,
+  story:'You raised from the cutoff and BB called. Flop: BB checked, you bet $2, BB called. The turn is the 3♣.',facing:'BB shoves all-in for his last $20.',
+  opts:['fold','call'],best:'fold',ok:[],concept:'Pot odds',
+  ex:'You have 8 outs with one card to come: about 16%. You must call $20 to win $47.25, so you need about 42%. A clear fold.'},
+ {t:'Flush draw vs a small turn bet',hero:'BTN',v:['BB'],cards:['Qs','Js'],board:['As','7s','4d','2c'],pot:7,
+  story:'You raised on the button, BB called. BB check-called your flop bet. The turn is the 2♣.',facing:'BB bets $2.50.',
+  opts:['fold','call','raise'],best:'call',ok:['raise'],concept:'Pot odds + implied odds',
+  ex:'You call $2.50 to win $12, so you need about 21%. Nine spade outs with one card left is about 19%, and when a spade hits you can win more on the river. Call.'},
+ {t:'Gutshot vs a big flop bet',hero:'BB',v:['BTN'],cards:['6s','5s'],board:['Ad','8c','4h'],pot:3.25,
+  story:'BTN raised and you called in the big blind.',facing:'You check. BTN bets $2.50.',
+  opts:['fold','call','raise'],best:'fold',ok:[],concept:'Pot odds',
+  ex:'Only a 7 helps (4 outs). You need about 30% to call $2.50 into $5.75, and you’ll likely face another bet. Fold.'},
+ {t:'River check-raise in a home game',hero:'BTN',v:['BB'],cards:['Ac','Jd'],board:['Js','9s','6h','4d','2s'],pot:18,
+  story:'You raised on the button. BB called your bets on the flop and turn. The river 2♠ completes the flush draw.',facing:'BB checks. You bet $7. BB check-raises to $24.',
+  opts:['fold','call'],best:'fold',ok:[],concept:'Reading strength',
+  ex:'Top pair only beats a bluff here, and very few home-game players check-raise the river as a bluff, especially right after the flush comes in. Fold.'},
+ {t:'Overpair on a paired board',hero:'CO',v:['BB'],cards:['Qs','Qd'],board:['7c','7d','2h'],pot:3.25,
+  story:'You raised from the cutoff and BB called.',facing:'BB checks to you.',
+  opts:['check','bet-s','bet-b'],best:'bet-s',ok:[],concept:'Value betting',
+  ex:'This board rarely hits anyone and you are way ahead. A small bet gets calls from pairs and overcards. Checking gives free cards to hands that could catch up.'},
+ {t:'Busted draw vs a calling station',hero:'BTN',v:['BB'],cards:['Qh','Jh'],board:['Ah','8h','3c','Ks','2d'],pot:6.5,
+  story:'BB is the friend who calls with any pair. He check-called your flop bet, then checked the turn and you checked back.',facing:'River: BB checks.',
+  opts:['check','bet-s','bet-b'],best:'check',ok:[],concept:'Know your opponent',
+  ex:'A bluff only works if he folds, and this player won’t fold any pair. Give up and save your money.'},
+ {t:'Thin value on the river',hero:'BTN',v:['BB'],cards:['Ad','Tc'],board:['Th','6s','3c','8d','2s'],pot:6.5,
+  story:'You raised on the button. BB called your flop bet. On the turn you both checked.',facing:'River: BB checks.',
+  opts:['check','bet-s','bet-b'],best:'bet-s',ok:[],concept:'Value betting',
+  ex:'Top pair, best kicker is ahead of most hands that would call. A bet around $2–2.50 gets those calls. A big bet makes them fold.'},
+ {t:'Set-mining a small pair',hero:'CO',v:['UTG'],cards:['5c','5d'],board:[],pot:2.75,labels:{UTG:'Raised $2'},
+  story:'Everyone has about $40.',facing:'UTG raises to $2. It folds to you.',
+  opts:['fold','call','raise'],best:'call',ok:['fold'],concept:'Implied odds',
+  ex:'You flop a set about 1 time in 8. With $40 behind, the times you hit pay for the misses. Call when stacks are at least 15–20× the raise. When you miss, let it go.'},
+ {t:'The limper re-raises',hero:'BTN',v:['UTG'],cards:['Ad','Qs'],board:[],pot:11,labels:{UTG:'Limp, then $8'},
+  story:'UTG limped. You raised to $2. Everyone else folded.',facing:'UTG, who limped first, now re-raises to $8.',
+  opts:['fold','call','raise'],best:'fold',ok:[],concept:'Reading strength',
+  ex:'In home games, limping and then re-raising almost always means A-A or K-K. A-Q is crushed. Fold.'},
+ {t:'Top pair in a crowded limped pot',hero:'BTN',v:['UTG','CO','BB'],cards:['Ks','Js'],board:['Kd','8d','5c'],pot:2.25,labels:{UTG:'Checked',CO:'Checked',BB:'Checked'},
+  story:'Three players limped, you limped behind, and the big blind checked.',facing:'Everyone checks to you.',
+  opts:['check','bet-s','bet-b'],best:'bet-b',ok:['bet-s'],concept:'Protecting a strong hand',
+  ex:'Top pair is probably best, but with three opponents someone has a diamond or straight draw. Bet about $1.50 so draws pay a bad price.'},
+ {t:'Middle pair vs a small bet in a limped pot',hero:'BB',v:['UTG'],cards:['Qh','9c'],board:['9s','5d','2c'],pot:2,labels:{UTG:'Bet $1'},
+  story:'Three players limped and you checked your option. Everyone checked to UTG.',facing:'UTG bets $1. Everyone else folds to you.',
+  opts:['fold','call','raise'],best:'call',ok:['raise'],concept:'Not folding too soon',
+  ex:'Call $1 to win $4: you need only 25%. Top pair on a low board is often best, and in limped pots people bet with weaker pairs and draws.'},
+ {t:'Big blind with a weak hand',hero:'BB',v:['UTG','CO','SB'],cards:['Ac','9d'],board:['Kh','Js','4c'],pot:2,labels:{UTG:'Bet $1.50',CO:'Called',SB:'Folded'},
+  story:'Three players limped and you checked your option.',facing:'SB checks, you check. UTG bets $1.50 and CO calls.',
+  opts:['fold','call','raise'],best:'fold',ok:[],concept:'Out of position',
+  ex:'Ace-high with no draw, two players showing interest, and you act first on every later street. Folding a free hand you got to see is fine.'},
+ {t:'Nut flush draw in position',hero:'BTN',v:['BB'],cards:['Ah','5h'],board:['Kh','9h','3c'],pot:3.25,
+  story:'You raised on the button and the big blind called.',facing:'BB checks to you.',
+  opts:['check','bet-s','bet-b'],best:'bet-s',ok:['bet-b'],concept:'Semi-bluffing',
+  ex:'A bet can win right now when he folds, and if he calls you still have 9 outs to the best flush (about 35% by the river). Checking gives up the chance to take it down without a showdown.'},
+ {t:'Dominated ace vs a tight raiser',hero:'HJ',v:['UTG'],cards:['Ad','Tc'],board:[],pot:2.75,labels:{UTG:'Raised $2'},
+  story:'UTG is a tight player who only raises good hands.',facing:'UTG raises to $2. It folds to you.',
+  opts:['fold','call','raise'],best:'fold',ok:[],concept:'Domination',
+  ex:'A tight player’s raise is full of A-J, A-Q and A-K. When you both hit an ace you lose a big pot, and you rarely get paid when you are ahead. A-T offsuit is a fold.'},
+ {t:'Pocket queens facing a raise',hero:'BTN',v:['HJ'],cards:['Qc','Qh'],board:[],pot:2.75,labels:{HJ:'Raised $2'},
+  story:'Folded to the hijack.',facing:'HJ raises to $2. It folds to you.',
+  opts:['fold','call','raise'],best:'raise',ok:['call'],concept:'3-betting for value',
+  ex:'Queens are well ahead of a normal raising range. Re-raise to about $6 to build the pot and keep the blinds from coming along cheaply. Calling is okay but lets them in.'},
+ {t:'Two limpers in front of you',hero:'BTN',v:['UTG','HJ'],cards:['As','Qd'],board:[],pot:1.75,labels:{UTG:'Limped',HJ:'Limped'},
+  story:'Two players just called the 50¢ big blind.',facing:'UTG and HJ both limp for $0.50.',
+  opts:['fold','call','raise'],best:'raise',ok:[],concept:'Isolating limpers',
+  ex:'A-Q is much better than the hands that usually limp. Raise to $2.50 ($1.50 plus 50¢ per limper) to take control, play against fewer people, and keep position.'},
+ {t:'You missed, and three people called',hero:'CO',v:['UTG','BTN','BB'],cards:['Ac','Kc'],board:['9h','8h','6s'],pot:10.25,labels:{UTG:'Checked',BB:'Checked'},
+  story:'UTG limped, you raised to $2.50, and three players called.',facing:'BB and UTG check to you. BTN is still to act after you.',
+  opts:['check','bet-s','bet-b'],best:'check',ok:[],concept:'Don’t bluff a crowd',
+  ex:'You have ace-high on a board that hits calling hands hard. Against three players someone almost always has a piece. Check and see a free card.'},
+ {t:'Second pair vs a small c-bet',hero:'BB',v:['BTN'],cards:['9c','8c'],board:['Ks','9d','4h'],pot:3.25,
+  story:'BTN raised to $1.50 and you called in the big blind.',facing:'You check. BTN bets $1.',
+  opts:['fold','call','raise'],best:'call',ok:[],concept:'Not folding too soon',
+  ex:'You need only about 23% (call $1 to win $4.25). Middle pair beats all his bluffs and can improve. Folding is too weak, and raising turns your hand into a bluff.'},
+ {t:'Scary turn, keep the pot small',hero:'BTN',v:['BB'],cards:['Ad','9d'],board:['9h','5c','2d','Js'],pot:7,
+  story:'You raised on the button. BB called your flop bet. The turn is the J♠.',facing:'BB checks to you.',
+  opts:['check','bet-s','bet-b'],best:'check',ok:[],concept:'Pot control',
+  ex:'The jack hit a lot of the hands that called your flop bet. Worse hands rarely call a second bet now, while better ones do. Check to keep the pot small.'},
+ {t:'You have the nuts on the river',hero:'BTN',v:['BB'],cards:['Ah','Qh'],board:['Kh','8h','3c','2d','6h'],pot:14,
+  story:'BB check-called your bets on the flop and turn.',facing:'River: BB checks.',
+  opts:['check','bet-s','bet-b'],best:'bet-b',ok:[],concept:'Value betting',
+  ex:'You have the best possible hand. Anyone with a king and a heart, two pair or a set struggles to fold after calling twice. Bet $10 or more.'}
+];
+let order = shuffle(SCEN.map((_,i)=>i)), oi = 0, si = 0;
+const STREET = {0:'Preflop',3:'Flop',4:'Turn',5:'River'};
+
+function renderPost(){
+  const s = SCEN[order[oi]], steps = s.steps || [s], st = steps[si];
+  const recap = steps.slice(0,si).map(x=>x.recap).filter(Boolean);
+  const meta = steps.length>1 ? `Spot ${oi+1} of ${SCEN.length}, ${STREET[st.board.length]} (${si+1} of ${steps.length})` : `Spot ${oi+1} of ${SCEN.length}`;
+  app.innerHTML = `
+    ${tableHTML({hero:s.hero, villains:s.v, board:st.board, pot:st.pot, labels:st.labels||s.labels||{}})}
+    <div class="hand-row"><div class="cards">${s.cards.map(c=>cardHTML(c,true)).join('')}</div>
+      <div class="hand-meta">${POS_NAME[s.hero]} (${s.hero})<small>${meta}</small></div></div>
+    <div class="story"><h2>${esc(s.t)}</h2><p>${esc(s.story)}</p>${recap.map(r=>`<p class="recap">${esc(r)}</p>`).join('')}<p class="facing">${esc(st.facing)}</p></div>
+    <div class="actions">${st.opts.map(o=>`<button class="act ${OPT[o].k}" data-a="${o}">${esc((st.lab&&st.lab[o])||OPT[o].label)}</button>`).join('')}</div>
+    <div id="res"></div>`;
+  app.querySelectorAll('.act').forEach(b=>b.onclick=()=>answerPost(b.dataset.a,b,s,steps,st));
+}
+function answerPost(a,btn,s,steps,st){
+  if(answered) return; answered=true;
+  const kind = a===st.best ? 'best' : st.ok.includes(a) ? 'ok' : 'wrong';
+  stats.post.t++; if(kind!=='wrong') stats.post.r++; save(); renderScore();
+  app.querySelectorAll('.act').forEach(b=>b.disabled=true); btn.classList.add('picked');
+  const head = kind==='best' ? 'Best play' : kind==='ok' ? 'Playable, but there’s a better option' : 'Not this time';
+  const bestLabel = ((st.lab&&st.lab[st.best])||OPT[st.best].label).toLowerCase();
+  const more = si < steps.length-1;
+  const nextLabel = more ? `Next: the ${STREET[steps[si+1].board.length].toLowerCase()}` : (oi===SCEN.length-1 ? 'Shuffle and start over' : 'Next spot');
+  document.getElementById('res').innerHTML = `
+    <div class="result ${kind}">
+      <h3>${head}: ${esc(bestLabel)}</h3>
+      <p>${esc(st.ex)}</p>
+      <span class="concept">${esc(st.concept)}</span><br>
+      <button class="next">${nextLabel}</button>
+    </div>`;
+  document.querySelector('.next').onclick=()=>{
+    if(more){ si++; } else { si=0; oi++; if(oi>=SCEN.length){order=shuffle(order);oi=0;} }
+    answered=false; renderPost(); window.scrollTo({top:0});
+  };
+  document.querySelector('.next').focus({preventScroll:true});
+}
+
+/* flop drills */
+const RV = r => '23456789TJQKA'.indexOf(r)+2;
+const RNAME = {14:'aces',13:'kings',12:'queens',11:'jacks',10:'tens',9:'nines',8:'eights',7:'sevens',6:'sixes',5:'fives',4:'fours',3:'threes',2:'twos'};
+function evalFlop(hole, board){
+  const rk = c => RV(c[0]);
+  const h = hole.map(rk), b = board.map(rk), all = [...hole, ...board];
+  const bcnt = {}; b.forEach(r => bcnt[r] = (bcnt[r]||0)+1);
+  const suits = {}; all.forEach(c => suits[c[1]] = (suits[c[1]]||0)+1);
+  const bsuits = {}; board.forEach(c => bsuits[c[1]] = (bsuits[c[1]]||0)+1);
+  let flush = false, fd = false;
+  for(const s in suits){ const hs = hole.filter(c=>c[1]===s).length; if(!hs) continue; if(suits[s]>=5) flush = true; else if(suits[s]===4) fd = true; }
+  const holeR = new Set(h.flatMap(r => r===14 ? [14,1] : [r]));
+  const mkSet = rs => { const s = new Set(rs); if(s.has(14)) s.add(1); return s; };
+  const present = mkSet(all.map(rk));
+  const straightIn = set => { for(let s=10;s>=1;s--){ let ok=true, uses=false; for(let k=0;k<5;k++){ if(!set.has(s+k)){ok=false;break;} if(holeR.has(s+k)) uses=true; } if(ok && uses) return true; } return false; };
+  const straight = straightIn(present);
+  let outRanks = 0;
+  if(!straight) for(let x=2;x<=14;x++){ if(present.has(x)) continue; const s2 = new Set(present); s2.add(x); if(x===14) s2.add(1); if(straightIn(s2)) outRanks++; }
+  const pp = h[0]===h[1], uniq = [...new Set(b)].sort((x,y)=>y-x), top = uniq[0], boardPaired = uniq.length<3;
+  const matches = h.filter(r => bcnt[r]);
+  let monster = null;
+  if(pp && bcnt[h[0]]===2) monster = 'four of a kind';
+  else if(pp && bcnt[h[0]]===1) monster = boardPaired ? 'a full house' : `a set of ${RNAME[h[0]]}`;
+  else if(!pp && matches.length===2 && boardPaired) monster = 'a full house';
+  else if(flush) monster = 'a flush';
+  else if(straight) monster = 'a straight';
+  else if(!pp && matches.some(r => bcnt[r]===2)) monster = `trips (three ${RNAME[matches.find(r=>bcnt[r]===2)]})`;
+  else if(!pp && matches.length===2) monster = 'two pair';
+  let outs = fd && outRanks ? 9 + outRanks*4 - outRanks : fd ? 9 : outRanks*4;
+  const drawName = fd && outRanks>=2 ? 'a flush draw and an open-ended straight draw' : fd && outRanks ? 'a flush draw and a gutshot' : fd ? 'a flush draw' : outRanks>=2 ? 'an open-ended straight draw' : outRanks ? 'a gutshot straight draw' : '';
+  const sMax = Math.max(...Object.values(bsuits));
+  const span = uniq.length===3 ? uniq[0]-uniq[2] : 99;
+  const close = uniq.some((x,i)=> uniq.slice(i+1).some(y => x-y<=2 && y>=6 && y<=10));
+  const wet = sMax>=2 || span<=5 || close;
+  const base = {outs, wet, top, dryHigh: !wet && top>=11};
+  if(monster) return {...base, bucket:'monster', name:monster};
+  let pr = pp ? h[0] : matches.length===1 ? matches[0] : null, kind = null, name = '';
+  if(pr!=null){
+    if(pp && pr>top){ kind='strong'; name=`an overpair (pocket ${RNAME[pr]})`; }
+    else if(pr===top && !pp){ const kick = h[0]===pr ? h[1] : h[0]; const good = kick>=10; kind = good ? 'strong' : 'medium'; name = `top pair with a ${good?'good':'weak'} kicker`; }
+    else if(pp){ kind = pr>uniq[1] ? 'medium' : 'weak'; name = pr>uniq[1] ? `pocket ${RNAME[pr]} below the top card` : `a small underpair (pocket ${RNAME[pr]})`; }
+    else if(pr===uniq[1] && !boardPaired){ kind='medium'; name='middle pair'; }
+    else { kind='weak'; name='bottom pair'; }
+  }
+  if(kind==='strong') return {...base, bucket:'strong', name: name + (drawName ? ` plus ${drawName}` : '')};
+  if(outs>=8) return {...base, bucket:'draw', name: (pr!=null ? `${name} plus ` : '') + drawName, outs: outs + (pr!=null ? 5 : 0)};
+  if(kind) return {...base, bucket:kind, name: name + (drawName ? ` plus ${drawName}` : '')};
+  if(outs) return {...base, bucket:'draw', name: drawName};
+  const over = h[0]>top && h[1]>top;
+  return {...base, bucket:'nothing', name: (over ? 'two overcards, no pair' : h.includes(14) ? 'ace-high, no pair' : 'no pair') + (boardPaired ? ' (the pair on the board counts for everyone)' : '')};
+}
+const BUCKET = {monster:'Monster', strong:'Strong pair', medium:'Medium hand', weak:'Weak pair', draw:'Draw', nothing:'Nothing'};
+const r25 = x => Math.max(0.5, Math.round(x*4)/4);
+const SITS = [
+  {w:30, make(){ const hero = pick(['BTN','CO']); return {hero, v:['BB'], hu:true, raiser:true, facing:false, pot:3.25, range:OPEN[hero],
+    story:`You raised to $1.50 from the ${POS_NAME[hero].toLowerCase()} and the big blind called.`, labels:{BB:'Checked'}, act:'The big blind checks to you.'}; }},
+  {w:20, make(){ return {hero:'BB', v:['BTN'], hu:true, raiser:false, facing:true, pot:3.25, range:SB_COMPLETE, bettor:'BTN',
+    story:'The button raised to $1.50 and you called in the big blind.', act:b=>`You check. The button bets ${$(b)}.`}; }},
+  {w:10, make(){ return {hero:'BTN', v:['BB'], hu:true, raiser:true, facing:true, pot:3.25, range:OPEN.BTN, bettor:'BB',
+    story:'You raised to $1.50 on the button and the big blind called.', act:b=>`The big blind leads out for ${$(b)}.`}; }},
+  {w:20, make(){ const v = someOf(['UTG','HJ','CO'],3).concat(['BB']); const range = new Set([...OVERLIMP].filter(x=>!ISO_LATE.has(x)));
+    return {hero:'BTN', v, hu:false, raiser:false, facing:false, pot:0.5*(v.length+1)+0.25, range,
+    story:`${v.filter(p=>p!=='BB').join(' and ')} limped, you limped behind, the small blind folded and the big blind checked.`, labels:Object.fromEntries(v.map(p=>[p,'Checked'])), act:'Everyone checks to you.'}; }},
+  {w:20, make(){ const lim = someOf(['UTG','HJ','CO','BTN'],3), bettor = pick(lim), callers = Math.random()<0.5 ? lim.filter(p=>p!==bettor).slice(0,1) : [];
+    return {hero:'BB', v:[bettor, ...callers], hu:!callers.length, raiser:false, facing:true, pot:0.5*(lim.length+1)+0.25, range:new Set(ALL), bettor, callers,
+    story:`${lim.join(' and ')} limped, the small blind folded and you checked your option.`,
+    act:b=>`You check. ${bettor} bets ${$(b)}${callers.length?`, ${callers[0]} calls`:', everyone else folds'}, and it’s on you.`}; }}
+];
+function newFlop(){
+  let tot = SITS.reduce((s,x)=>s+x.w,0), r = Math.random()*tot, sitDef = SITS[0];
+  for(const s of SITS){ r -= s.w; if(r<0){ sitDef = s; break; } }
+  const sit = sitDef.make();
+  const want = pick(['monster','strong','strong','medium','medium','weak','draw','draw','draw','nothing','nothing']);
+  const rangeArr = [...sit.range];
+  let deal;
+  for(let i=0;i<500;i++){
+    const hole = dealClass(pick(rangeArr));
+    const deck = []; for(const rr of RANKS) for(const s of 'shdc'){ const c = rr+s; if(!hole.includes(c)) deck.push(c); }
+    shuffle(deck); const board = deck.slice(0,3);
+    const ev = evalFlop(hole, board);
+    deal = {hole, board, ev};
+    if(ev.bucket===want) break;
+  }
+  const fr = pick([1/3, 1/2, 3/4, 1]);
+  const b = sit.facing ? r25(sit.pot*fr) : 0;
+  return {...sit, ...deal, b, frac:fr};
+}
+function decideFlop(d){
+  const {ev, hu, raiser, facing, pot, b} = d, wet = ev.wet, ncall = (d.callers||[]).length;
+  if(!facing){
+    const many = hu ? '' : ' With several players in, someone usually has a draw or a pair.';
+    switch(ev.bucket){
+      case 'monster': return (!wet && hu) ? {best:'bet-s', ok:['bet-b','check'], why:'You have a monster on a dry board. Nothing much can catch up, so a small bet keeps worse hands calling. Betting big or checking once are both fine.'}
+        : {best:'bet-b', ok:['bet-s'], why:`You have a monster, and ${wet?'the board has draws':'there are several players'}. Bet big so draws pay a bad price and worse hands build the pot for you.${many}`};
+      case 'strong': return (!wet && hu) ? {best:'bet-s', ok:['bet-b'], why:'Strong pair on a dry board, heads-up. A small bet gets called by weaker pairs and keeps them in.'}
+        : {best:'bet-b', ok:['bet-s'], why:`Strong pair, but ${wet?'the board is full of draws':'there are several opponents'}. Bet bigger to protect it and get value from worse pairs.${many}`};
+      case 'draw':
+        if(ev.outs>=12) return {best:'bet-b', ok:['bet-s'], why:`A big draw with about ${ev.outs} outs (around ${Math.min(ev.outs*4,60)}% by the river). Bet: you win when they fold and are often a favorite when called.`};
+        if(ev.outs>=8) return hu ? {best:'bet-s', ok:['bet-b','check'], why:`A good draw heads-up: bet as a semi-bluff. You can win now if they fold, and still hit about ${ev.outs*4}% of the time by the river.`}
+          : {best:'check', ok:['bet-s'], why:'A good draw, but semi-bluffs rarely make three players fold. Take the free card.'};
+        return (hu && raiser && ev.dryHigh) ? {best:'bet-s', ok:['check'], why:'Just a small draw, but you raised before the flop and this high, dry board fits your hand range. One small bet often wins heads-up.'}
+          : {best:'check', ok:[], why:'A gutshot alone is too weak to bet here. Check and take a free card.'};
+      case 'medium': return {best:'check', ok:(hu && raiser && !wet) ? ['bet-s'] : [], why:'A medium hand wants a cheap showdown. If you bet, worse hands fold and better ones call. Check, and be ready to call a small bet.'};
+      case 'weak': return {best:'check', ok:[], why:'A weak pair. Betting only gets called by better hands. Check and see what happens.'};
+      default: return (hu && raiser && ev.dryHigh) ? {best:'bet-s', ok:['check'], why:'You missed, but heads-up on a high, dry board after raising, one small bet (a c-bet) wins often. Give up if they call.'}
+        : {best:'check', ok:[], why: hu ? 'You missed, and this board can easily have helped them. Check and fold to a bet.' : 'You missed, and with several players someone always has something. Don’t bluff a crowd: check.'};
+    }
+  }
+  const potAfter = pot + b*(1+ncall) + b, need = b/potAfter, needPct = Math.round(need*100);
+  const odds = `You call ${$(b)} to win ${$(pot + b*(1+ncall))}, so you need to win about ${needPct}% of the time.`;
+  switch(ev.bucket){
+    case 'monster': return (!wet && hu) ? {best:'call', ok:['raise'], odds, why:'A monster on a dry board. Calling keeps their bluffs and weaker hands in. Raising is fine too.'}
+      : {best:'raise', ok:['call'], odds, why:'A monster on a board with draws or several players. Raise to build the pot and charge the draws.'};
+    case 'strong': return {best:'call', ok: wet ? ['raise'] : [], odds, why:'A strong pair: you’re usually ahead, so don’t fold. Calling keeps their bluffs in and the pot under control.'};
+    case 'draw': {
+      const eq = Math.min(ev.outs*4, 60), dr = `Your draw: about ${ev.outs} outs × 4 ≈ ${eq}% by the river.`;
+      if(ev.outs>=12) return {best: hu ? 'raise' : 'call', ok:[hu ? 'call' : 'raise'], odds:odds+' '+dr, why:'A huge draw. You’re often close to even with a made hand, so you’re happy to put money in.'};
+      if(eq >= needPct) return {best:'call', ok: hu && ev.outs>=8 ? ['raise'] : [], odds:odds+' '+dr, why:'The price is good enough for your draw. Call.'};
+      return {best:'fold', ok:[], odds:odds+' '+dr, why:'The price is too high for this draw. Fold and wait for a better spot.'};
+    }
+    case 'medium':
+      if(need<=0.25 && ncall===0) return {best:'call', ok:[], odds, why:'A medium hand against a small bet. You’re often ahead of their range, and the price is cheap. Call.'};
+      if(need<=0.3 && ncall===0) return {best:'fold', ok:['call'], odds, why:'A medium hand against a bigger bet. Calling once is close, but folding is the safer play.'};
+      return {best:'fold', ok:[], odds, why: ncall ? 'A medium hand facing a bet and a call. Someone usually has you beat. Fold.' : 'A medium hand against a big bet. They usually have better. Fold.'};
+    case 'weak':
+      if(need<=0.2 && ncall===0) return {best:'call', ok:['fold'], odds, why:'A weak pair, but the bet is tiny. One cheap call is okay. Fold to more pressure.'};
+      return {best:'fold', ok:[], odds, why:'A weak pair is rarely good against a real bet. Fold.'};
+    default: return {best:'fold', ok:[], odds, why:'You have nothing. Fold and save your money.'};
+  }
+}
+let fcur = null;
+function renderFlop(){
+  if(!fcur) fcur = newFlop();
+  const d = fcur, act = d.facing ? d.act(d.b) : d.act;
+  const labels = {...(d.labels||{})};
+  if(d.facing){ labels[d.bettor] = `Bet ${$(d.b)}`; (d.callers||[]).forEach(p=>labels[p]='Called'); }
+  const opts = d.facing
+    ? [['fold','Fold','fold'],['call',`Call ${$(d.b)}`,''],['raise',`Raise to ${$(r25(d.b*3))}`,'aggr']]
+    : [['check','Check',''],['bet-s',`Bet ${$(r25(d.pot/3))}`,'aggr'],['bet-b',`Bet ${$(r25(d.pot*0.75))}`,'aggr']];
+  app.innerHTML = `
+    ${tableHTML({hero:d.hero, villains:d.v, board:d.board, pot:d.pot, labels})}
+    <div class="hand-row"><div class="cards">${d.hole.map(c=>cardHTML(c,true)).join('')}</div>
+      <div class="hand-meta">${POS_NAME[d.hero]} (${d.hero})<small>${d.hu?'Heads-up':`${d.v.length+1} players`} on the flop</small></div></div>
+    <div class="story"><p>${esc(d.story)}</p><p class="facing">${esc(act)}</p></div>
+    <div class="actions">${opts.map(([k,l,c])=>`<button class="act ${c}" data-a="${k}">${l}</button>`).join('')}</div>
+    <div id="res"></div>`;
+  app.querySelectorAll('.act').forEach(btn=>btn.onclick=()=>answerFlop(btn.dataset.a, btn, opts));
+}
+function answerFlop(a, btn, opts){
+  if(answered) return; answered = true;
+  const d = fcur, r = decideFlop(d), kind = a===r.best ? 'best' : r.ok.includes(a) ? 'ok' : 'wrong';
+  stats.flop.t++; if(kind!=='wrong') stats.flop.r++; save(); renderScore();
+  app.querySelectorAll('.act').forEach(b=>b.disabled=true); btn.classList.add('picked');
+  const head = kind==='best' ? 'Best play' : kind==='ok' ? 'Playable, but there’s a better option' : 'Not this time';
+  const bestLabel = opts.find(o=>o[0]===r.best)[1].toLowerCase();
+  document.getElementById('res').innerHTML = `
+    <div class="result ${kind}">
+      <h3>${head}: ${bestLabel}</h3>
+      <p><b>Your hand:</b> ${esc(d.ev.name)}.</p>
+      ${r.odds ? `<p>${esc(r.odds)}</p>` : ''}
+      <p>${esc(r.why)}</p>
+      <span class="concept">${BUCKET[d.ev.bucket]}</span> <span class="concept">${d.ev.wet?'Wet board':'Dry board'}</span><br>
+      <button class="next">Next flop</button>
+    </div>`;
+  document.querySelector('.next').onclick=()=>{ fcur=null; answered=false; renderFlop(); window.scrollTo({top:0}); };
+  document.querySelector('.next').focus({preventScroll:true});
+}
+
+function renderSheet(){
+  app.innerHTML = `<div class="sheet">
+  <section><h2>Before the flop</h2>
+    <ul><li><b>First one in:</b> raise to $1.50 or fold. Never limp.</li>
+    <li><b>People limped ahead of you:</b> raise strong hands to $1.50 + 50¢ per limper. Limp behind with pairs and suited hands. Fold offsuit junk.</li>
+    <li><b>Someone raised to $2:</b> re-raise to $6 with QQ+ and A-K. Call with pairs, suited aces and good suited cards on the cutoff or button. Fold weak offsuit aces.</li>
+    <li><b>A limper re-raises you:</b> assume aces or kings.</li></ul></section>
+  <section><h2>From the blinds</h2>
+    <ul><li><b>Small blind, people limped:</b> complete for 25¢ with pairs, suited hands and decent offsuit cards. Raise TT+, A-Q+ and K-Q suited to about $3. Fold junk.</li>
+    <li><b>Big blind, nobody raised:</b> never fold, checking is free. Raise TT+ and A-Q+ to about $3.</li>
+    <li>After the flop you act first, so check more and keep pots smaller with medium hands.</li></ul></section>
+  <section><h2>A-2 suited and other small suited aces</h2>
+    <p>Play them for the nut flush and the 5-4-3 straight. If an ace flops, your kicker is the worst possible, so treat top pair as a medium hand: check, call small bets, fold to big ones.</p></section>
+  <section><h2>The 7-2 bounty</h2>
+    <p>Winning with 7-2 collects $1 from everyone. Raise it on the cutoff or button when you’re first in or there are one or two limpers, then keep betting heads-up against players who can fold. Fold it everywhere else, and never bluff the friend who calls everything.</p></section>
+  <section><h2>After the flop: sort your hand</h2>
+    <ul><li><b>Monster</b> (two pair+): bet big.</li>
+    <li><b>Strong pair:</b> bet for value, slow down if a scary card brings big action.</li>
+    <li><b>Medium hand:</b> check, call small bets, fold to big ones.</li>
+    <li><b>Draw:</b> semi-bluff heads-up, otherwise call only when the price is right.</li>
+    <li><b>Nothing:</b> one small bet heads-up at most, otherwise check and fold.</li></ul></section>
+  <section><h2>Should I call? Pot odds in dollars</h2>
+    <p><b>Equity you need = amount to call ÷ pot after you call.</b> Pot $4, he bets $2: you call $2 to win $8, so you need 25%.</p>
+    <div class="tbl"><table><tr><th>Into a $6 pot he bets</th><th>You need to win</th></tr>
+    <tr><td>$2 (⅓ pot)</td><td>20%</td></tr><tr><td>$3 (½ pot)</td><td>25%</td></tr><tr><td>$4.50 (¾ pot)</td><td>30%</td></tr><tr><td>$6 (pot)</td><td>33%</td></tr><tr><td>$12 (2× pot)</td><td>40%</td></tr></table></div>
+    <p style="margin-top:10px"><b>Your chances from outs:</b> outs × 4 on the flop, outs × 2 on the turn.</p>
+    <div class="tbl"><table><tr><th>Draw</th><th>Outs</th><th>Flop → river</th><th>One card</th></tr>
+    <tr><td>Flush + open-ender</td><td>15</td><td>~54%</td><td>~33%</td></tr>
+    <tr><td>Flush draw</td><td>9</td><td>~35%</td><td>~20%</td></tr>
+    <tr><td>Open-ended straight</td><td>8</td><td>~32%</td><td>~17%</td></tr>
+    <tr><td>Gutshot</td><td>4</td><td>~17%</td><td>~9%</td></tr></table></div></section>
+  <section><h2>Home game adjustments</h2>
+    <ul><li>Bet your good hands bigger: friends call too much.</li>
+    <li>Don’t bluff into three or more players.</li>
+    <li>Small bets on the flop: call more. Big raises on the river: believe them.</li></ul></section>
+  </div>`;
+}
+
+function render(){ answered=false; if(tab==='pre') renderPre(); else if(tab==='flop') renderFlop(); else if(tab==='post') renderPost(); else renderSheet(); }
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  if(tab==='pre' && b.dataset.tab!=='pre') cur=null;
+  if(tab==='flop' && b.dataset.tab!=='flop') fcur=null;
+  tab=b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected', x===b));
+  render();
+});
+document.getElementById('reset').onclick=()=>{ stats={pre:{r:0,t:0},flop:{r:0,t:0},post:{r:0,t:0}}; save(); renderScore(); };
+renderScore(); render();
+</script>
+</body>
+</html>

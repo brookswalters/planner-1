@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Golf Cards">
+<title>Golf Card Scores</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly card-table scorekeeper, quick to tap between hands
+   IDEA: the felt of a card table; each player's total is a face-up playing card
+   PICTURE: two big playing cards with running totals, the leader's card lifted
+   COLOUR and TYPE: felt green field, ivory cards, heart-red accent; Barlow Condensed numbers, Barlow text
+   LAYOUT: one phone column: cards, entry keypad, scorecard; tabs pinned at bottom */
+:root{color-scheme:light dark;--felt:light-dark(#1d5b40,#0e2a1e);--felt2:light-dark(#174c35,#0a2017);--card:light-dark(#fbf8f1,#e8e3d6);--ink:#1b1d1c;--soft:#5d625f;--on:light-dark(#eef6f0,#dbe9e0);--red:#d2373a;--gold:#f0c24b;--line:#d9d3c4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--felt);background-image:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.08),transparent 60%);color:var(--on);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 110px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
+h1{font:700 32px/1.05 'Barlow Condensed',sans-serif;margin:0}
+.sync{font-size:13px;opacity:.8}
+h2{font:700 24px/1.1 'Barlow Condensed',sans-serif;margin:24px 0 10px}
+.num{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 8px}
+.pc{background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px 10px;position:relative;box-shadow:0 2px 0 rgba(0,0,0,.25),0 10px 24px rgba(0,0,0,.25);transition:transform .25s}
+.pc.lead{transform:translateY(-6px) rotate(-1deg);outline:3px solid var(--gold)}
+.pc .suit{position:absolute;top:10px;right:12px;font-size:20px;line-height:1}
+.pc .nm{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:22px}
+.pc .big{font:700 clamp(48px,15vw,68px)/1 'Barlow Condensed',sans-serif}
+.pc .sub{font-size:13px;color:var(--soft)}
+.red{color:var(--red)}
+.status{text-align:center;font-weight:600;margin:6px 0 14px}
+.panel{background:var(--felt2);border-radius:16px;padding:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.ptitle{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:600}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.inp{background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:12px;padding:8px 10px;color:inherit;text-align:left;font:inherit;min-height:84px}
+.inp.on{border-color:var(--gold);background:rgba(255,255,255,.13)}
+.inp .v{font:700 40px/1 'Barlow Condensed',sans-serif;display:block}
+.inp .q{font-size:13px;color:var(--gold);min-height:18px;display:block}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:48px;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.k{background:var(--card);color:var(--ink);font:700 26px 'Barlow Condensed',sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.k:active{transform:translateY(2px);box-shadow:none}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.quad{background:transparent;border:2px solid var(--gold);color:var(--gold);font-weight:600}
+.quad.set{background:var(--gold);color:var(--ink)}
+.go{background:var(--red);color:#fff;font-weight:600;font-size:17px}
+.go:disabled{opacity:.45}
+.ghost{background:rgba(255,255,255,.1);font-weight:500;padding:0 14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+table{width:100%;border-collapse:collapse;background:var(--card);color:var(--ink);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-size:13px;font-weight:600;color:var(--soft)}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+tr.tap{cursor:pointer}tr.tap:active{background:#efe9da}
+tr.cur td{background:#f6edd0}
+.rt{font-size:13px;color:var(--soft);margin-left:6px}
+.win{font-weight:700}
+.tbadge{font-size:12px;background:var(--gold);color:var(--ink);border-radius:6px;padding:1px 5px;margin-left:4px;font-weight:600}
+.games{display:grid;gap:10px}
+details.g{background:var(--card);color:var(--ink);border-radius:12px;overflow:hidden}
+details.g summary{list-style:none;padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;cursor:pointer}
+details.g summary::-webkit-details-marker{display:none}
+.gmeta{font-size:13px;color:var(--soft)}
+.gsc{font:700 24px 'Barlow Condensed',sans-serif;text-align:right;grid-row:span 2;align-self:center;white-space:nowrap}
+details.g table{border-radius:0;border-top:1px solid var(--line)}
+.gtools{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap}
+.gtools button{background:#ebe5d6;color:var(--ink);min-height:44px;padding:0 14px}
+.gtools .danger{background:var(--red);color:#fff}
+.rec{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:var(--card);color:var(--ink);border-radius:14px;padding:14px}
+.rec .side{text-align:center}.rec .big{font:700 56px/1 'Barlow Condensed',sans-serif}
+.rec .dash{font:700 28px 'Barlow Condensed',sans-serif;color:var(--soft)}
+.note{font-size:13px;opacity:.85;margin:8px 0 0}
+.bars{background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px}
+.bar{display:grid;grid-template-columns:2.4em 1fr 1fr;align-items:center;gap:0;height:28px;font-size:13px}
+.bar .l{display:flex;justify-content:flex-end;border-right:2px solid var(--line);height:100%;align-items:center}
+.bar .r{display:flex;height:100%;align-items:center}
+.bar i{display:block;height:16px;border-radius:4px}
+.bar .l i{background:var(--felt);border-radius:4px 0 0 4px}.bar .r i{background:var(--red);border-radius:0 4px 4px 0}
+.bar b{font-weight:600;padding:0 4px;white-space:nowrap}
+.blegend{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-bottom:6px}
+.field{display:grid;gap:4px;margin-bottom:10px;font-size:14px}
+.field input{font:16px Barlow,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.stepper{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+.stepper button{width:48px;background:var(--card);color:var(--ink);font:700 24px 'Barlow Condensed'}
+.stepper .num{font-size:36px;font-weight:700;min-width:2ch;text-align:center}
+.empty{background:var(--felt2);border-radius:14px;padding:18px;text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--felt2);border-top:1px solid rgba(255,255,255,.1);padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom))}
+nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav button{background:transparent;font-weight:600;font-size:16px}
+nav button.on{background:var(--card);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--felt2);padding:4px;border-radius:14px;margin-bottom:14px}
+.seg button{background:transparent;font-weight:600;min-height:44px}.seg button.on{background:var(--card);color:var(--ink)}
+.tbl{display:grid;gap:10px}
+.who{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;margin-bottom:6px;gap:8px}
+.who .rt{color:var(--on);opacity:.8}
+.hand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.opp .hand{max-width:290px;margin:0 auto;gap:5px}
+.cd{aspect-ratio:5/7;min-height:0;border-radius:9px;background:var(--card);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 clamp(20px,7vw,32px)/1 'Barlow Condensed',sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.3);border:0;padding:0;transition:transform .15s}
+.opp .cd{font-size:clamp(15px,5vw,22px);border-radius:7px}
+.cd .s{font-size:.75em}
+.cd.red{color:var(--red)}.cd.jk{color:#9a6b00}
+.cd.down{background:repeating-linear-gradient(45deg,#b8292c 0 5px,#9c2023 5px 10px);box-shadow:inset 0 0 0 3px var(--card),0 2px 0 rgba(0,0,0,.3)}
+.cd.pair{box-shadow:0 0 0 3px var(--gold),0 2px 0 rgba(0,0,0,.3)}
+.cd.pick{transform:translateY(-3px);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.3)}
+.cd.down.pick{box-shadow:inset 0 0 0 3px var(--card),0 0 0 3px var(--gold)}
+.cd.empty{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.mid{display:flex;justify-content:center;gap:16px;align-items:flex-end;margin:4px 0}
+.slot{width:74px;text-align:center;font-size:13px}.slot .cd{width:74px;margin-bottom:4px}
+.held .cd{transform:rotate(-4deg);box-shadow:0 0 0 3px var(--gold),0 8px 16px rgba(0,0,0,.35)}
+.msg{background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px;font-weight:600;text-align:center}
+.msg small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.chips{display:flex;gap:8px;justify-content:space-between;font-size:14px}
+.chips span{background:var(--felt2);border-radius:999px;padding:4px 12px}
+details.rules{background:var(--felt2);border-radius:12px;padding:10px 14px;margin-top:16px;font-size:15px}
+details.rules summary{font-weight:600;cursor:pointer}
+details.rules ul{padding-left:20px;margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Golf Cards</h1><span class="sync" id="sync">Loading…</span></header>
+<main id="view"></main>
+</div>
+<nav><div class="in">
+<button data-tab="play">Score</button><button data-tab="cards">Play</button><button data-tab="history">History</button><button data-tab="stats">Stats</button>
+</div></nav>
+<div class="toast" id="toast" role="status"></div>
+<script>window.claude=window.claude||(window.parent!==window&&window.parent.__golfDb?{use:async()=>window.parent.__golfDb()}:undefined);</script>
+<script>
+{
+const P=['a','b'];
+const LS='golfcards.v1';
+let S={cfg:{a:'Player 1',b:'Player 2'},games:{}};
+let db=null, tab=['play','cards','history','stats'].includes(location.hash.slice(1))?location.hash.slice(1):'play';
+let E={who:'a',buf:{a:'',b:''},q:{a:0,b:0},edit:null};
+let newHoles=9, pendingDel=null, pendingDiscard=false, openId=null;
+const view=document.getElementById('view');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nm=p=>esc(S.cfg[p]||(p==='a'?'Player 1':'Player 2'));
+const sgn=v=>v>0?'+'+v:String(v);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ht=(h,p)=>h&&typeof h[p]==='number'?h[p]-10*(h['q'+p]||0):null;
+const totals=g=>{const t={a:0,b:0};(g.holes||[]).forEach(h=>P.forEach(p=>{const v=ht(h,p);if(v!=null)t[p]+=v}));return t};
+const winner=g=>{const t=totals(g);return t.a<t.b?'a':t.b<t.a?'b':'tie'};
+const all=()=>Object.values(S.games).sort((x,y)=>(x.order||0)-(y.order||0));
+const active=()=>all().find(g=>g.status==='active');
+const finals=()=>all().filter(g=>g.status==='final');
+const fmtDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'From Notes';
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2200)}
+function setSync(m){document.getElementById('sync').textContent=m}
+
+/* ---- storage ---- */
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v&&v.games){S=v}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const chains={};
+function queue(id,fn){chains[id]=(chains[id]||Promise.resolve()).then(fn).catch(e=>{const c=(e&&e.code)||'error';if(c==='invalid_argument'){setSync('View only');toast('This login can view but not save scores. Ask the owner to invite you as an Editor.');}else toast('Could not save ('+c+')')})}
+function persist(g){S.games[g.id]=g;render();if(db){const b=clone(g);delete b.id;queue(g.id,()=>db.collection('games').doc(g.id).set(b))}else saveLocal()}
+function removeGame(id){delete S.games[id];render();if(db)queue(id,()=>db.collection('games').doc(id).delete());else saveLocal()}
+function saveCfg(){render();if(db)queue('cfg',()=>db.doc('config/main').set({a:S.cfg.a,b:S.cfg.b}));else saveLocal()}
+
+/* ---- entry ---- */
+function resetEntry(){E={who:'a',buf:{a:'',b:''},q:{a:0,b:0},edit:null}}
+const valid=s=>/^-?\d{1,3}$/.test(s);
+function curIndex(g){return E.edit!=null?E.edit:(g.holes||[]).length}
+function saveHole(){const g=clone(active());const i=curIndex(g);
+  g.holes=g.holes||[];g.holes[i]={a:parseInt(E.buf.a,10),b:parseInt(E.buf.b,10),qa:E.q.a,qb:E.q.b};
+  const wasEdit=E.edit!=null;resetEntry();persist(g);
+  if(!wasEdit&&g.holes.length>=g.n)toast('All '+g.n+' holes in, finish when ready');}
+
+/* ---- render ---- */
+function card(p,t,g,lead,thru){return `<div class="pc${lead?' lead':''}"><span class="suit ${p==='a'?'':'red'}">${p==='a'?'♠':'♥'}</span><div class="nm">${nm(p)}</div><div class="big num">${t}</div><div class="sub">${thru}</div></div>`}
+function scorecard(g,opts={}){const tot={a:0,b:0};let rows='';
+  (g.holes||[]).forEach((h,i)=>{const v={};P.forEach(p=>{v[p]=ht(h,p);tot[p]+=v[p]});
+    const w=v.a<v.b?'a':v.b<v.a?'b':'';
+    rows+=`<tr class="${opts.tap?'tap':''}${opts.cur===i?' cur':''}" ${opts.tap?`data-act="edit" data-i="${i}"`:''}><td>${i+1}</td>${P.map(p=>`<td class="num${w===p?' win':''}">${sgn(v[p])}${h['q'+p]?`<span class="tbadge">4×${h['q'+p]>1?h['q'+p]:''}</span>`:''}<span class="rt">${tot[p]}</span></td>`).join('')}</tr>`});
+  return `<table><thead><tr><th>Hole</th><th>${nm('a')} <span class="rt">total</span></th><th>${nm('b')} <span class="rt">total</span></th></tr></thead><tbody>${rows||'<tr><td colspan="3" style="text-align:center;color:var(--soft)">No holes yet</td></tr>'}</tbody></table>`}
+
+function renderPlay(){const g=active();
+  if(!g){const f=finals(),last=f[f.length-1];let lastHtml='';
+    if(last){const t=totals(last),w=winner(last);lastHtml=`<p class="note">Last game: ${nm('a')} ${t.a}, ${nm('b')} ${t.b}. ${w==='tie'?'A tie.':(w==='a'?nm('a'):nm('b'))+' won.'}</p>`}
+    return `<div class="empty"><h2 style="margin-top:0">New game</h2><div>Holes</div>
+    <div class="stepper" style="justify-content:center"><button data-act="nh" data-d="-1" aria-label="Fewer holes">−</button><span class="num">${newHoles}</span><button data-act="nh" data-d="1" aria-label="More holes">+</button></div>
+    <button class="go" style="width:100%" data-act="deal">Deal ’em</button>${lastHtml}</div>`}
+  const t=totals(g),n=(g.holes||[]).length,i=curIndex(g),done=E.edit==null&&n>=g.n;
+  const lead=t.a<t.b?'a':t.b<t.a?'b':null;
+  const st=n===0?'Lowest score wins. Good luck.':lead?`${nm(lead)} leads by ${Math.abs(t.a-t.b)}`:'All square';
+  let entry='';
+  if(done){entry=`<div class="panel"><div class="ptitle">All ${g.n} holes are in</div><button class="go" style="width:100%" data-act="finish">Finish game</button><div class="tools"><button class="ghost" data-act="addhole">Play one more hole</button></div></div>`}
+  else{const can=valid(E.buf.a)&&valid(E.buf.b),other=E.who==='a'?'b':'a';
+    const label=can?(E.edit!=null?'Update hole '+(i+1):'Save hole '+(i+1)):(valid(E.buf[E.who])&&!valid(E.buf[other])?'Next: '+nm(other):'Save hole');
+    entry=`<div class="panel"><div class="ptitle"><span>${E.edit!=null?'Editing hole '+(i+1):'Hole '+(i+1)+' of '+g.n}</span>${E.edit!=null?'<button class="ghost" data-act="cancel">Cancel</button>':''}</div>
+    <div class="inputs">${P.map(p=>`<button class="inp${E.who===p?' on':''}" data-act="who" data-p="${p}"><span>${nm(p)}</span><span class="v num">${E.buf[p]===''?'–':esc(E.buf[p])}</span><span class="q">${E.q[p]?'4 of a kind ×'+E.q[p]+' (−'+10*E.q[p]+')':''}</span></button>`).join('')}</div>
+    <div class="keys">${['1','2','3','4','5','6','7','8','9','±','0','⌫'].map(k=>`<button class="k" data-act="key" data-k="${k}" aria-label="${k==='±'?'Toggle minus':k==='⌫'?'Delete':k}">${k}</button>`).join('')}</div>
+    <div class="row2"><button class="quad${E.q[E.who]?' set':''}" data-act="quad">4 of a kind −10${E.q[E.who]>1?' ×'+E.q[E.who]:''}</button><button class="go" data-act="next" ${valid(E.buf[E.who])||can?'':'disabled'}>${label}</button></div></div>`}
+  return `<div class="board">${card('a',t.a,g,lead==='a',n?'thru '+n:'')}${card('b',t.b,g,lead==='b',n?'thru '+n:'')}</div>
+  <div class="status">${st}</div>${entry}
+  <h2>Scorecard</h2>${scorecard(g,{tap:true,cur:E.edit})}<p class="note">Tap a hole to fix it. A 4 of a kind is entered as the card total, then the −10 button.</p>
+  <div class="tools">${n&&!done?'<button class="ghost" data-act="finish">End game now</button>':''}<button class="ghost" data-act="discard">${pendingDiscard?'Tap again to discard':'Discard game'}</button></div>`}
+
+function renderHistory(){const f=finals().map((g,i)=>({g,num:i+1})).reverse();
+  if(!f.length)return '<div class="empty">No finished games yet.</div>';
+  return `<div class="games">${f.map(({g,num})=>{const t=totals(g),w=winner(g);
+    return `<details class="g" data-id="${esc(g.id)}" ${openId===g.id?'open':''}><summary><span><b>Game ${num}</b> · ${w==='tie'?'Tie':(w==='a'?nm('a'):nm('b'))+' won'}</span><span class="gsc num">${t.a} – ${t.b}</span><span class="gmeta">${esc(fmtDate(g.date))} · ${(g.holes||[]).length} holes</span></summary>
+    ${scorecard(g)}<div class="gtools"><button data-act="reopen" data-id="${esc(g.id)}">Edit scores</button><button class="danger" data-act="del" data-id="${esc(g.id)}">${pendingDel===g.id?'Tap again to delete':'Delete'}</button></div></details>`}).join('')}</div>
+  <p class="note">Scores read ${nm('a')} – ${nm('b')}. Lowest total wins.</p>`}
+
+function renderStats(){const f=finals();
+  const settings=`<h2>Players</h2><div class="panel"><label class="field">Player 1<input id="na" value="${nm('a')}" maxlength="20"></label><label class="field">Player 2<input id="nb" value="${nm('b')}" maxlength="20"></label><button class="go" style="width:100%" data-act="names">Save names</button></div>`;
+  if(!f.length)return '<div class="empty">Finish a game to see stats.</div>'+settings;
+  const s={a:{w:0,pts:0,holes:0,hw:0,q:0,best:null,worst:null,bh:null},b:{w:0,pts:0,holes:0,hw:0,q:0,best:null,worst:null,bh:null}};let ties=0,maxM=0;
+  const margins=f.map((g,i)=>{const t=totals(g),w=winner(g);if(w==='tie')ties++;else s[w].w++;
+    P.forEach(p=>{const x=s[p];x.pts+=t[p];x.best=x.best==null?t[p]:Math.min(x.best,t[p]);x.worst=x.worst==null?t[p]:Math.max(x.worst,t[p])});
+    (g.holes||[]).forEach(h=>{const va=ht(h,'a'),vb=ht(h,'b');P.forEach(p=>{const v=ht(h,p);s[p].holes++;s[p].q+=h['q'+p]||0;s[p].bh=s[p].bh==null?v:Math.min(s[p].bh,v)});if(va<vb)s.a.hw++;else if(vb<va)s.b.hw++});
+    const d=t.b-t.a;maxM=Math.max(maxM,Math.abs(d));return {num:i+1,d}});
+  let streak=0,sw=null;for(let i=f.length-1;i>=0;i--){const w=winner(f[i]);if(sw==null)sw=w;if(w!==sw)break;streak++}
+  const lead=s.a.pts<s.b.pts?'a':s.b.pts<s.a.pts?'b':null;
+  const rows=[['Games won',s.a.w,s.b.w],['Total points (all games)',s.a.pts,s.b.pts],['Average per game',(s.a.pts/f.length).toFixed(1),(s.b.pts/f.length).toFixed(1)],['Average per hole',(s.a.pts/s.a.holes).toFixed(1),(s.b.pts/s.b.holes).toFixed(1)],['Holes won',s.a.hw,s.b.hw],['Best game',s.a.best,s.b.best],['Worst game',s.a.worst,s.b.worst],['Best single hole',sgn(s.a.bh),sgn(s.b.bh)],['4 of a kinds (−10)',s.a.q,s.b.q]];
+  const bars=margins.map(m=>{const w=maxM?Math.round(Math.abs(m.d)/maxM*100):0;
+    return `<div class="bar"><span class="num">G${m.num}</span><span class="l">${m.d>0?`<b class="num">${m.d}</b><i style="width:${w}%"></i>`:''}</span><span class="r">${m.d<0?`<i style="width:${w}%"></i><b class="num">${-m.d}</b>`:''}${m.d===0?'<b>tie</b>':''}</span></div>`}).join('');
+  return `<div class="rec"><div class="side"><div>${nm('a')}</div><div class="big num">${s.a.w}</div></div><div class="dash">–</div><div class="side"><div class="red">${nm('b')}</div><div class="big num red">${s.b.w}</div></div></div>
+  <p class="note">${f.length} games${ties?', '+ties+' tied':''}. ${sw&&sw!=='tie'?(sw==='a'?nm('a'):nm('b'))+(streak>1?' has won '+streak+' straight.':' won the last game.'):'Last game was a tie.'} ${lead?(lead==='a'?nm('a'):nm('b'))+' leads all-time points by '+Math.abs(s.a.pts-s.b.pts)+' (lower is better).':''}</p>
+  <h2>Head to head</h2><table><thead><tr><th></th><th>${nm('a')}</th><th>${nm('b')}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td></tr>`).join('')}</tbody></table>
+  <h2>Winning margin by game</h2><div class="bars"><div class="blegend"><span>${nm('a')} won by</span><span>${nm('b')} won by</span></div>${bars}</div>${settings}`}
+
+/* ===== card game engine ===== */
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'};
+const rk=c=>c[0]==='X'?'X':c.slice(0,-1);
+const su=c=>c[0]==='X'?'':c.slice(-1);
+const cv=c=>{const r=rk(c);return r==='X'?-5:r==='A'?1:r==='K'?0:(r==='J'||r==='Q')?10:+r};
+const lbl=c=>c[0]==='X'?'Joker':rk(c)+SYM[su(c)];
+const other=p=>p==='a'?'b':'a';
+const starterOf=h=>h%2?'b':'a';
+const today=()=>new Date().toLocaleDateString('en-CA');
+function shuffle(d){for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+function newDeck(){const d=['X1','X2'];RANKS.forEach(r=>SUITS.forEach(s=>d.push(r+s)));return shuffle(d)}
+/* unk: undefined = score every card; a number = value given to face-down cards */
+function scoreHand(h,unk){let raw=0;const pairs={};
+  for(let c=0;c<4;c++){const t=h[c],b=h[c+4],tk=unk===undefined||t.u,bk=unk===undefined||b.u;
+    if(tk&&bk&&rk(t.c)===rk(b.c)&&rk(t.c)!=='X'){pairs[rk(t.c)]=(pairs[rk(t.c)]||0)+1;continue}
+    raw+=(tk?cv(t.c):unk)+(bk?cv(b.c):unk)}
+  let q=0;for(const k in pairs)q+=Math.floor(pairs[k]/2);return {raw,q,total:raw-10*q}}
+const pairCols=h=>[0,1,2,3].filter(c=>h[c].u&&h[c+4].u&&rk(h[c].c)===rk(h[c+4].c)&&rk(h[c].c)!=='X');
+function deal(m){const d=newDeck();m.hand={a:[],b:[]};for(let i=0;i<8;i++){m.hand.a.push({c:d.pop(),u:false});m.hand.b.push({c:d.pop(),u:false})}
+  m.disc=[d.pop()];m.deck=d;m.phase='flip';m.turn=starterOf(m.hole);m.flips={a:0,b:0};m.out=null;m.last='';return m}
+function newMatch(holes,names){return deal({id:'m'+Date.now().toString(36),hole:0,holes,results:[],names,date:today()})}
+function endHole(m){P.forEach(p=>m.hand[p].forEach(x=>x.u=true));const r={};P.forEach(p=>{const s=scoreHand(m.hand[p]);r[p]=s.raw;r['q'+p]=s.q});
+  m.results.push(r);m.phase=m.results.length>=m.holes?'done':'holeover';m.turn=null}
+function endTurn(m,p){if(!m.deck.length){const top=m.disc.pop();m.deck=shuffle(m.disc);m.disc=[top]}
+  if(m.out==null&&m.hand[p].every(x=>x.u)){m.out=p;m.last+=', and went out'}
+  const n=other(p);if(m.out!=null&&n===m.out)endHole(m);else m.turn=n}
+function doFlip(m,p,i){const x=m.hand[p][i];if(m.phase!=='flip'||m.turn!==p||x.u)return;x.u=true;m.flips[p]++;
+  if(m.flips[p]>=2){const o=other(p);if(m.flips[o]<2)m.turn=o;else{m.phase='play';m.turn=starterOf(m.hole)}}}
+function doSwap(m,p,from,i){const card=from==='deck'?m.deck.pop():m.disc.pop(),old=m.hand[p][i];m.disc.push(old.c);m.hand[p][i]={c:card,u:true};
+  m.last=`${m.names[p]} ${from==='deck'?'drew':'took'} ${lbl(card)} and tossed ${lbl(old.c)}`;endTurn(m,p)}
+function doToss(m,p,i){const card=m.deck.pop();m.disc.push(card);m.hand[p][i].u=true;
+  m.last=`${m.names[p]} tossed ${lbl(card)} and flipped ${lbl(m.hand[p][i].c)}`;endTurn(m,p)}
+function doPass(m,p){const card=m.deck.pop();m.disc.push(card);m.last=`${m.names[p]} tossed ${lbl(card)} and kept their last card hidden`;endTurn(m,p)}
+const downCount=(m,p)=>m.hand[p].filter(x=>!x.u).length;
+function nextHole(m){m.hole++;deal(m)}
+const matchTot=(m,p)=>m.results.reduce((s,r)=>s+r[p]-10*(r['q'+p]||0),0);
+function botTurn(m){const p='b',H=m.hand.b,down=H.map((x,i)=>x.u?-1:i).filter(i=>i>=0),pick=a=>a[Math.floor(Math.random()*a.length)];
+  if(m.phase==='flip'){doFlip(m,p,pick(down));return}
+  const base=scoreHand(H,5).total;
+  const best=card=>{let bi=0,bg=-99;H.forEach((x,i)=>{const t=clone(H);t[i]={c:card,u:true};const g=base-scoreHand(t,5).total;if(g>bg){bg=g;bi=i}});return {i:bi,g:bg}};
+  const bt=best(m.disc[m.disc.length-1]);if(bt.g>=3){doSwap(m,p,'disc',bt.i);return}
+  const bd=best(m.deck[m.deck.length-1]);if(bd.g>=1||!down.length){doSwap(m,p,'deck',bd.i);return}
+  if(down.length===1){doPass(m,p);return}
+  doToss(m,p,pick(down))}
+
+/* ===== card game state & UI ===== */
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let OM=null, PM=lsGet('golf.practice',null), me=lsGet('golf.me',null), cmode=lsGet('golf.cmode','online');
+let PR=lsGet('golf.precord',{w:0,l:0,t:0}), held=null, cardHoles=9, pendingEnd=false, botTimer=null;
+const curM=()=>cmode==='online'?OM:PM;
+const seat=()=>cmode==='online'?me:'a';
+function commit(m){held=null;
+  if(cmode==='online'){m.seq=(m.seq||0)+1;if(m.phase==='done'&&!m.recorded){m.recorded=true;recordMatch(m)}
+    OM=m;render();const body=clone(m);queue('live',()=>db.doc('live/match').set(body))}
+  else{if(m.phase==='done'&&!m.counted){m.counted=true;const d=matchTot(m,'a')-matchTot(m,'b');PR[d<0?'w':d>0?'l':'t']++;lsSet('golf.precord',PR)}
+    PM=m;lsSet('golf.practice',PM);render();maybeBot()}}
+function recordMatch(m){const f=all();persist({id:m.id,date:m.date,order:(f.length?Math.max(...f.map(g=>g.order||0)):0)+1,status:'final',n:m.results.length,source:'online',
+  holes:m.results.map(r=>({a:r.a,b:r.b,qa:r.qa||0,qb:r.qb||0}))})}
+function maybeBot(){if(botTimer||!PM||PM.turn!=='b'||!['flip','play'].includes(PM.phase))return;
+  botTimer=setTimeout(()=>{botTimer=null;if(cmode!=='practice'||!PM||PM.turn!=='b')return;const m=clone(PM);botTurn(m);commit(m)},PM.phase==='flip'?500:1100)}
+function cardEl(x,o={}){const up=x.u,c=x.c,cls=['cd',up?'':'down',up&&(su(c)==='H'||su(c)==='D')?'red':'',up&&c[0]==='X'?'jk':'',o.cls||''].join(' ');
+  const inner=up?(c[0]==='X'?'<span>Jkr</span><span class="s">★</span>':`<span>${rk(c)}</span><span class="s">${SYM[su(c)]}</span>`):'';
+  return o.act?`<button class="${cls}" data-act="${o.act}" data-i="${o.i??''}" aria-label="${up?lbl(c):'Face-down card'}">${inner}</button>`:`<div class="${cls}">${inner}</div>`}
+function handEl(m,p,mine){const h=m.hand[p],pc=pairCols(h),myTurn=m.turn===p&&mine;
+  return `<div class="hand">${h.map((x,i)=>{const col=i%4;let pick=false;
+    if(myTurn&&m.phase==='flip'&&!x.u)pick=true;
+    if(myTurn&&m.phase==='play'&&held)pick=held.toss?!x.u:true;
+    return cardEl(x,{act:mine&&(pick)?'mycard':'',i,cls:(pc.includes(col)?'pair ':'')+(pick?'pick':'')})}).join('')}</div>`}
+function renderCards(){
+  const seg=`<div class="seg"><button class="${cmode==='online'?'on':''}" data-act="cmode" data-m="online">Online 1v1</button><button class="${cmode==='practice'?'on':''}" data-act="cmode" data-m="practice">Practice vs computer</button></div>`;
+  const rules=`<details class="rules"><summary>House rules</summary><ul><li>8 cards each in 2 rows of 4. Flip 2 to start.</li><li>On your turn, take the discard or draw from the deck. Swap it for any of your cards, or toss a drawn card and flip one of yours. With one face-down card left, you can toss a drawn card without flipping.</li><li>When someone has all 8 face up, the other player gets one last turn.</li><li>A=1, 2–10 face value, J/Q=10, K=0, Joker −5.</li><li>A matching pair in a column counts 0, except jokers: two jokers keep their −10. Two matching pairs of the same rank (four of a kind) is −10.</li><li>9 holes, lowest total wins.</li></ul></details>`;
+  let body='';
+  if(cmode==='online'){
+    if(!db)body='<div class="empty">Online play needs you signed in. Open Golf from Play in the app.</div>';
+    else if(!me)body=`<div class="empty"><h2 style="margin-top:0">Who’s on this phone?</h2><div class="acts">${P.map(p=>`<button class="go" style="padding:0 22px" data-act="seat" data-p="${p}">${nm(p)}</button>`).join('')}</div></div>`;
+    else if(!OM||!OM.hand)body=lobby('Start an online match','Starts a 9-hole game on both phones.');
+    else body=table(OM,me,true);
+    if(db&&me)body+=`<button class="ghost" style="width:100%;margin-top:14px;font-weight:600" data-act="refresh">↻ Refresh</button>`;
+    if(db&&me)body+=`<p class="note">This phone is ${nm(me)}. <button class="ghost" style="min-height:36px" data-act="seat" data-p="">Switch</button></p>`;
+  }else body=PM&&PM.hand?table(PM,'a',false):lobby('Start practice game',`Your record vs the computer: ${PR.w}–${PR.l}${PR.t?'–'+PR.t:''}`);
+  return seg+body+rules}
+function lobby(btn,sub){return `<div class="empty"><div>Holes</div><div class="stepper" style="justify-content:center"><button data-act="ch" data-d="-1" aria-label="Fewer holes">−</button><span class="num">${cardHoles}</span><button data-act="ch" data-d="1" aria-label="More holes">+</button></div>
+  <button class="go" style="width:100%" data-act="newmatch">${btn}</button><p class="note">${esc(sub)}</p></div>`}
+function table(m,my,online){const op=other(my),N=m.names,myTurn=m.turn===my,top=m.disc[m.disc.length-1];
+  const vis=p=>scoreHand(m.hand[p],0).total;
+  let msg='',acts='';
+  if(m.phase==='flip')msg=myTurn?`Flip ${2-m.flips[my]} card${m.flips[my]===1?'':'s'} to start`:`${esc(N[op])} is flipping 2 cards…`;
+  else if(m.phase==='play'){
+    if(!myTurn)msg=`${esc(N[op])}’s turn…`;
+    else if(!held)msg='Your turn: draw from the deck or take the discard';
+    else if(held.toss){msg='Tap a face-down card to flip it';acts='<button class="ghost" data-act="untoss">Undo</button>'}
+    else if(held.from==='deck'){msg=`You drew ${lbl(held.card)}. Tap a card to swap it in`;acts=downCount(m,my)===1?'<button class="ghost" data-act="pass">Toss it, keep last card hidden</button><button class="ghost" data-act="toss">Toss it and flip my last card</button>':'<button class="ghost" data-act="toss">Toss it and flip one instead</button>'}
+    else{msg=`Tap a card to swap with ${lbl(held.card)}`;acts='<button class="ghost" data-act="putback">Put it back</button>'}
+    if(m.out!=null&&myTurn)msg+=`<small>${esc(N[m.out])} is out. This is your last turn!</small>`;
+  }
+  const last=m.last&&m.phase!=='flip'?`<small>${esc(m.last)}</small>`:'';
+  let over='';
+  if(m.phase==='holeover'||m.phase==='done'){const r=m.results[m.results.length-1];
+    const rows=P.map(p=>`<tr><td>${esc(N[p])}</td><td class="num">${r[p]}</td><td class="num">${r['q'+p]?-10*r['q'+p]:'–'}</td><td class="num win">${r[p]-10*(r['q'+p]||0)}</td><td class="num">${matchTot(m,p)}</td></tr>`).join('');
+    over=`<table><thead><tr><th>Hole ${m.results.length}</th><th>Cards</th><th>4 kind</th><th>Hole</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+    if(m.phase==='holeover'){const ns=starterOf(m.hole+1);
+      over+=(!online||ns===my)?`<button class="go" style="width:100%;margin-top:10px" data-act="dealnext">Deal hole ${m.hole+2}</button>`:`<p class="note" style="text-align:center">Waiting for ${esc(N[ns])} to deal hole ${m.hole+2}</p>`}
+    else{const d=matchTot(m,'a')-matchTot(m,'b'),w=d<0?'a':d>0?'b':null;
+      over=`<div class="msg">${w?esc(N[w])+' wins by '+Math.abs(d)+'!':'It’s a tie!'}${online?'<small>Saved to History</small>':''}</div>`+over+`<button class="go" style="width:100%;margin-top:10px" data-act="newmatch">New match</button>`}
+  }
+  const deckBtn=myTurn&&m.phase==='play'&&!held;
+  return `<div class="tbl"><div class="chips"><span>Hole ${m.hole+1} of ${m.holes}</span><span>${esc(N.a)} ${matchTot(m,'a')} · ${esc(N.b)} ${matchTot(m,'b')}</span></div>
+  <div class="opp"><div class="who"><span>${esc(N[op])}</span><span class="rt">showing ${vis(op)}</span></div>${handEl(m,op,false)}</div>
+  <div class="mid"><div class="slot">${cardEl({c:'',u:false},{act:deckBtn?'deck':'',cls:deckBtn?'pick':''})}Deck</div>
+  <div class="slot">${held&&held.from==='disc'?cardEl({c:'',u:false},{cls:'empty'}):top?cardEl({c:top,u:true},{act:deckBtn?'disc':'',cls:deckBtn?'pick':''}):''}Discard</div>
+  ${held?`<div class="slot held">${cardEl({c:held.card,u:true})}In hand</div>`:''}</div>
+  ${m.phase==='play'||m.phase==='flip'?`<div class="msg">${msg}${last}</div>${acts?`<div class="acts">${acts}</div>`:''}`:over}
+  <div><div class="who"><span>${esc(N[my])} (you)</span><span class="rt">showing ${vis(my)}</span></div>${handEl(m,my,true)}</div>
+  <div class="acts"><button class="ghost" data-act="endmatch">${pendingEnd?'Tap again to end match':'End match'}</button></div></div>`}
+function cardClick(a,b){const m=curM(),my=seat();
+  if(a==='cmode'){cmode=b.dataset.m;lsSet('golf.cmode',cmode);held=null;render();maybeBot();return}
+  if(a==='refresh'){if(!db)return;b.disabled=true;b.textContent='Refreshing…';
+    Promise.all([db.doc('live/match').get(),db.collection('games').get()]).then(([d,gs])=>{
+      OM=d.exists?clone(d.data()):null;if(!OM||OM.turn!==me)held=null;
+      const g={};gs.docs.forEach(x=>{const v=x.data();if(v&&Array.isArray(v.holes))g[x.id]=Object.assign(clone(v),{id:x.id})});S.games=g;
+      render();toast('Up to date')}).catch(e=>{render();toast('Could not refresh ('+((e&&e.code)||'error')+')')});return}
+  if(a==='seat'){me=b.dataset.p||null;lsSet('golf.me',me);held=null;render();return}
+  if(a==='ch'){cardHoles=Math.max(1,Math.min(18,cardHoles+ +b.dataset.d));render();return}
+  if(a==='endmatch'){if(!pendingEnd){pendingEnd=true;render();return}pendingEnd=false;held=null;
+    if(cmode==='online'){OM=null;render();queue('live',()=>db.doc('live/match').delete())}else{PM=null;lsSet('golf.practice',null);render()}return}
+  if(a==='newmatch'){const names=cmode==='online'?{a:S.cfg.a,b:S.cfg.b}:{a:S.cfg.a||'You',b:'Computer'};commit(newMatch(m&&m.phase==='done'?m.holes:cardHoles,names));return}
+  if(!m)return;
+  if(a==='dealnext'){if(m.phase!=='holeover')return;const n=clone(m);nextHole(n);commit(n);return}
+  if(m.turn!==my)return;
+  if(a==='deck'&&!held){held={from:'deck',card:m.deck[m.deck.length-1]};render()}
+  else if(a==='disc'&&!held){held={from:'disc',card:m.disc[m.disc.length-1]};render()}
+  else if(a==='putback'){held=null;render()}
+  else if(a==='pass'&&held&&held.from==='deck'&&m.phase==='play'&&downCount(m,my)===1){const n=clone(m);doPass(n,my);commit(n)}
+  else if(a==='toss'&&held){held.toss=true;render()}
+  else if(a==='untoss'&&held){held.toss=false;render()}
+  else if(a==='mycard'){const i=+b.dataset.i,n=clone(m);
+    if(m.phase==='flip'){doFlip(n,my,i);commit(n)}
+    else if(m.phase==='play'&&held){if(held.toss){if(m.hand[my][i].u)return;doToss(n,my,i)}else doSwap(n,my,held.from,i);commit(n)}}
+}
+
+function render(){view.innerHTML=tab==='play'?renderPlay():tab==='cards'?renderCards():tab==='history'?renderHistory():renderStats();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab))}
+
+/* ---- events ---- */
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;pendingDel=null;pendingDiscard=false;try{history.replaceState(null,'','#'+tab)}catch(_){}render();scrollTo(0,0)});
+view.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.g')){if(d.open)openId=d.dataset.id;else if(openId===d.dataset.id)openId=null}},true);
+const CARD_ACTS=['pass','refresh','cmode','seat','ch','endmatch','newmatch','dealnext','deck','disc','putback','toss','untoss','mycard'];
+view.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(CARD_ACTS.includes(a)){if(a!=='endmatch')pendingEnd=false;cardClick(a,b);return}
+  if(a!=='del')pendingDel=null;if(a!=='discard')pendingDiscard=false;
+  if(a==='nh'){newHoles=Math.max(1,Math.min(18,newHoles+ +b.dataset.d));render()}
+  else if(a==='deal'){const f=all();const id='g'+Date.now().toString(36);resetEntry();
+    persist({id,date:new Date().toLocaleDateString('en-CA'),order:(f.length?Math.max(...f.map(g=>g.order||0)):0)+1,status:'active',n:newHoles,holes:[]})}
+  else if(a==='who'){E.who=b.dataset.p;render()}
+  else if(a==='key'){const k=b.dataset.k;let v=E.buf[E.who];
+    if(k==='⌫')v=v.slice(0,-1);else if(k==='±')v=v.startsWith('-')?v.slice(1):'-'+v;else if(v.replace('-','').length<3)v=(v==='0'?'':v==='-0'?'-':v)+k;
+    E.buf[E.who]=v;render()}
+  else if(a==='quad'){E.q[E.who]=(E.q[E.who]+1)%3;render()}
+  else if(a==='next'){const o=E.who==='a'?'b':'a';if(valid(E.buf.a)&&valid(E.buf.b))saveHole();else if(valid(E.buf[E.who])){E.who=o;render()}}
+  else if(a==='edit'){const g=active(),i=+b.dataset.i,h=g.holes[i];E={who:'a',buf:{a:String(h.a),b:String(h.b)},q:{a:h.qa||0,b:h.qb||0},edit:i};render();view.querySelector('.panel').scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(a==='cancel'){resetEntry();render()}
+  else if(a==='addhole'){const g=clone(active());g.n++;persist(g)}
+  else if(a==='finish'){const g=clone(active());if(!(g.holes||[]).length){toast('Enter at least one hole');return}g.n=g.holes.length;g.status='final';resetEntry();persist(g);const w=winner(g);toast(w==='tie'?'A tie!':(w==='a'?S.cfg.a:S.cfg.b)+' wins!')}
+  else if(a==='discard'){if(!pendingDiscard){pendingDiscard=true;render();return}pendingDiscard=false;resetEntry();removeGame(active().id)}
+  else if(a==='del'){const id=b.dataset.id;if(pendingDel!==id){pendingDel=id;render();return}pendingDel=null;removeGame(id);toast('Game deleted')}
+  else if(a==='reopen'){if(active()){toast('Finish or discard the current game first');return}const g=clone(S.games[b.dataset.id]);g.status='active';resetEntry();tab='play';persist(g)}
+  else if(a==='names'){const va=document.getElementById('na').value.trim(),vb=document.getElementById('nb').value.trim();if(!va||!vb){toast('Both names are needed');return}S.cfg={a:va.slice(0,20),b:vb.slice(0,20)};saveCfg();toast('Names saved')}
+});
+
+/* ---- start ---- */
+loadLocal();render();maybeBot();setSync('This device only');
+(async()=>{try{db=typeof claude!=='undefined'&&claude.use?await claude.use('db'):null}catch(e){db=null}
+  if(!db){setSync('Saved on this device only');return}
+  setSync('Syncing…');
+  const timer=setTimeout(()=>setSync('Can’t reach saved games yet'),10000);
+  db.collection('games').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);setSync('Synced')}
+    const g={};s.docs.forEach(d=>{const v=d.data();if(v&&Array.isArray(v.holes))g[d.id]=Object.assign(clone(v),{id:d.id})});S.games=g;render()},
+    e=>{clearTimeout(timer);setSync('Sync stopped ('+e.code+')')});
+  db.doc('live/match').onSnapshot(d=>{OM=d.exists?clone(d.data()):null;if(!OM||OM.turn!==me)held=null;render()},()=>{});
+  /* While waiting on the other player, check for their move every 2.5s so the table never lags. */
+  let polling=false;
+  setInterval(()=>{if(polling||document.hidden||tab!=='cards'||cmode!=='online'||!me||(OM&&OM.turn===me))return;polling=true;
+    db.doc('live/match').get().then(d=>{const v=d.exists?d.data():null;
+      if(OM&&OM.turn===me)return;
+      if(v&&OM&&v.id===OM.id&&(v.seq||0)<(OM.seq||0))return;
+      if(JSON.stringify(v)===JSON.stringify(OM))return;
+      const wasDone=OM&&OM.phase!=='done'&&v&&v.phase==='done';
+      OM=v?clone(v):null;held=null;render();
+      if(wasDone)db.collection('games').get().then(gs=>{const g={};gs.docs.forEach(x=>{const y=x.data();if(y&&Array.isArray(y.holes))g[x.id]=Object.assign(clone(y),{id:x.id})});S.games=g;render()}).catch(()=>{});
+    }).catch(()=>{}).finally(()=>{polling=false})},2500);
+  db.doc('config/main').onSnapshot(d=>{if(d.exists){const v=d.data();S.cfg={a:String(v.a||'Player 1'),b:String(v.b||'Player 2')};render()}},()=>{});
+})();
+}
+</script>
+</body>
+</html>

@@ -473,11 +473,12 @@ export const HELP: HelpTopic[] = [
     title: "Play",
     emoji: "🎮",
     paths: ["/play"],
-    what: "Daily puzzle games with streaks, and a video game backlog.",
+    what: "Daily puzzle games with streaks, a video game backlog, and card games.",
     steps: [
       "Pick your daily games. Tap one to open it.",
       "Paste a result: copy the share text from the game and paste it here to log it.",
       "Copy my results makes one message for the group chat.",
+      "Card games: Swoop and Golf Card Scores open right here. Golf scores and online 1v1 matches sync with your person; everything else saves on this device.",
     ],
   },
   {

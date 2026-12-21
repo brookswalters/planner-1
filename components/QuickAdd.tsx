@@ -20,7 +20,7 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "topic", label: "1 on 1" },
 ];
 // Screens with their own big add box, or where a floating button would sit on top of the work.
-const HIDE = ["/search", "/pencil"];
+const HIDE = ["/search", "/pencil", "/play/cards"];
 
 /** The floating + (and the N key): add a task, event, grocery, Someday item or 1 on 1 topic from any screen. */
 export function QuickAdd() {

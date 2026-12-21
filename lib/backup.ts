@@ -17,7 +17,7 @@ export const BACKUP_TABLES = [
   "work_settings", "work_wins", "oncall_incidents", "ba_projects", "ba_items", "skills", "skill_steps", "resume_bullets",
   "daily_games", "daily_results", "video_games", "game_sessions", "realm_builds", "pencil_pages",
   "meeting_action_items", "money_merchants",
-  "sports_settings", "fantasy_leagues", "fantasy_weeks", "sports_picks", "sports_contests",
+  "sports_settings", "fantasy_leagues", "fantasy_weeks", "sports_picks", "sports_contests", "golf_cards",
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];
@@ -46,7 +46,7 @@ export const SELF_REFS: Partial<Record<BackupTable, string[]>> = { tasks: ["pare
 export const GENERATED: Partial<Record<BackupTable, string[]>> = { oncall_incidents: ["search"], memories: ["month_day"], journal: ["month_day"] };
 
 /** Shared with your person, so they're kept on their side too; a restore leaves them alone. */
-export const RESTORE_SKIP: BackupTable[] = ["us_items", "us_dates"];
+export const RESTORE_SKIP: BackupTable[] = ["us_items", "us_dates", "golf_cards"];
 
 /** Backup tables in an order where every table comes after the ones it points at. */
 export function restoreOrder(): BackupTable[] {

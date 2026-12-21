@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-card-games",
+    date: "2026-12-21",
+    title: "Card games",
+    items: [
+      "Play → Card games: Swoop (play the bots or pass the phone around, and run bot-vs-bot simulations) and Golf Card Scores.",
+      "Golf scores, names and online 1v1 matches sync with your person; practice games against the computer stay on your phone.",
+    ],
+    href: "/play?tab=cards",
+  },
+  {
     id: "2026-12-21-card-statements",
     date: "2026-12-21",
     title: "Import a card statement",

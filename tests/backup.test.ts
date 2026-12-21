@@ -25,7 +25,8 @@ describe("restore", () => {
     for (const [t, deps] of Object.entries(RESTORE_DEPS)) for (const d of deps!) expect(order.indexOf(d)).toBeLessThan(order.indexOf(t as never));
     expect(order).not.toContain("us_items");
     expect(new Set(order).size).toBe(order.length);
-    expect(order.length).toBe(BACKUP_TABLES.length - 2);
+    expect(order).not.toContain("golf_cards");
+    expect(order.length).toBe(BACKUP_TABLES.length - 3);
   });
   it("puts parents before steps and waits", () => {
     const rows = [
