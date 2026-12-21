@@ -10,6 +10,13 @@ import { RepeatingMeetings } from "@/components/settings/RepeatingMeetings";
 import { EventInfoSheet } from "@/components/calendar/EventInfoSheet";
 import { WeekView, loadBadge } from "@/components/calendar/WeekView";
 import { seriesOfEvent } from "@/lib/event-series";
+import { dueRows } from "@/lib/calendar-due";
+import type { Car } from "@/lib/car";
+import type { Checkup } from "@/lib/checkups";
+import type { Doc } from "@/lib/documents";
+import type { Provider, Visit } from "@/lib/health";
+import type { Pet } from "@/lib/hank";
+import type { PetShot } from "@/lib/pet-shots";
 import { AREA_META } from "@/lib/areas";
 import {
   KINDS,
@@ -32,7 +39,7 @@ import { AREAS, type Area, type Task } from "@/lib/types";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const EMPTY: Sources = { tasks: [], events: [], trips: [], dates: [], money: [], sports: [] };
 // Kinds added after people saved their filter: shown unless they've turned them off since.
-const LATER_KINDS: CalKind[] = ["sports"];
+const LATER_KINDS: CalKind[] = ["sports", "renew"];
 const FILTER_KEY = "lifehub:calendar-show";
 const VIEW_KEY = "lifehub:calendar-view";
 const weekOf = (d: string) => addDays(d, -weekdayIndex(d));
@@ -44,6 +51,7 @@ const KIND_STYLE: Record<Exclude<CalKind, "task" | "due">, string> = {
   date: "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200",
   money: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
   sports: "bg-lime-100 text-lime-900 dark:bg-lime-950 dark:text-lime-200",
+  renew: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
 };
 const chipClass = (it: CalItem) =>
   it.kind === "task" || it.kind === "due"
@@ -58,7 +66,9 @@ const dotClass = (it: CalItem) =>
         ? "bg-sky-500"
         : it.kind === "date"
           ? "bg-pink-500"
-          : "bg-teal-500";
+          : it.kind === "renew"
+            ? "bg-amber-500"
+            : "bg-teal-500";
 
 export function CalendarView() {
   const [supabase] = useState(supabaseBrowser);
@@ -113,7 +123,7 @@ export function CalendarView() {
     const startISO = ctToISO(from, 0);
     const endISO = ctToISO(addDays(to, 1), 0);
     const cols = "id, title, area, status, plan_date, start_at, due_at, duration_min";
-    const [planned, due, ev, tr, dt, mo, dr, co] = await Promise.all([
+    const [planned, due, ev, tr, dt, mo, dr, co, docs, cars, provs, visits, checks, shots, pets] = await Promise.all([
       supabase.from("tasks").select(cols).gte("plan_date", from).lte("plan_date", to).neq("status", "dropped").limit(2000),
       supabase.from("tasks").select(cols).gte("due_at", startISO).lt("due_at", endISO).neq("status", "dropped").limit(500),
       supabase
@@ -132,6 +142,14 @@ export function CalendarView() {
       supabase.from("money_entries").select("id, name, on_date, amount, kind, done").gte("on_date", from).lte("on_date", to).limit(1000),
       supabase.from("fantasy_leagues").select("id, name, draft_at").gte("draft_at", startISO).lt("draft_at", endISO).limit(50),
       supabase.from("sports_contests").select("id, name, deadline").neq("status", "done").gte("deadline", startISO).lt("deadline", endISO).limit(100),
+      // Renewals & check-ups: each on its next due date. Tables that don't exist yet just mean nothing to show.
+      supabase.from("documents").select("id, kind, title, expires_on").gte("expires_on", from).lte("expires_on", to).limit(500),
+      supabase.from("cars").select("id, name, active, registration_due, inspection_due, insurance_renews").eq("active", true),
+      supabase.from("health_providers").select("*").not("checkup_every_months", "is", null),
+      supabase.from("health_visits").select("id, provider_id, visit_on, visit_time, reason, notes, task_id").not("provider_id", "is", null).order("visit_on", { ascending: false }).limit(500),
+      supabase.from("health_checkups").select("id, name, every_months, last_on, notes"),
+      supabase.from("pet_shots").select("*"),
+      supabase.from("pets").select("id, name, species"),
     ]);
     const byId = new Map<string, Sources["tasks"][number]>();
     for (const t of [...(planned.data ?? []), ...(due.data ?? [])] as Sources["tasks"]) byId.set(t.id, t);
@@ -157,12 +175,26 @@ export function CalendarView() {
       })),
       money: ((mo.data ?? []) as Sources["money"]).map((m) => ({ ...m, amount: Number(m.amount) })),
       // Before the Sports update is run these tables don't exist: the errors just mean nothing to show.
+      renew: dueRows(
+        {
+          docs: (docs.data ?? []) as Doc[],
+          cars: (cars.data ?? []) as Car[],
+          providers: (provs.data ?? []) as Provider[],
+          visits: (visits.data ?? []) as Visit[],
+          checkups: (checks.data ?? []) as Checkup[],
+          petShots: (shots.data ?? []) as PetShot[],
+          pets: (pets.data ?? []) as Pet[],
+        },
+        from,
+        to,
+        today,
+      ),
       sports: [
         ...((dr.data ?? []) as { id: string; name: string; draft_at: string }[]).map((l) => ({ id: `d${l.id}`, title: `🏈 Draft: ${l.name}`, at: l.draft_at })),
         ...((co.data ?? []) as { id: string; name: string; deadline: string }[]).map((c) => ({ id: `c${c.id}`, title: `🏆 Picks due: ${c.name}`, at: c.deadline })),
       ],
     });
-  }, [supabase, userId, from, to]);
+  }, [supabase, userId, from, to, today]);
 
   // Load the month, and again when tasks change anywhere (Today, other device).
   useEffect(() => {

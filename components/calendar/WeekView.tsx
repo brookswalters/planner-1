@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AREA_META } from "@/lib/areas";
 import { dayLoad, hoursLabel, loadLevel, type CalItem } from "@/lib/calendar";
@@ -224,12 +225,7 @@ export function WeekView({
                         {it.title}
                       </button>
                     ) : (
-                      <div
-                        className={`truncate rounded px-1 py-1 text-xs ${it.kind === "trip" ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200" : it.kind === "date" ? "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200" : it.kind === "money" ? "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200" : "bg-stone-200 text-stone-800 dark:bg-stone-700 dark:text-stone-100"}`}
-                        title={it.title}
-                      >
-                        {it.title}
-                      </div>
+                      <AllDayChip href={it.href} title={it.title} className={`block truncate rounded px-1 py-1 text-xs ${it.kind === "trip" ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200" : it.kind === "date" ? "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200" : it.kind === "money" ? "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200" : it.kind === "renew" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-stone-200 text-stone-800 dark:bg-stone-700 dark:text-stone-100"}`} />
                     )}
                   </li>
                 ))}
@@ -327,6 +323,19 @@ export function WeekView({
       <p className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500 dark:border-stone-800">
         Drag a task to another day or time; drop it in the top row to make it untimed. Tap anything to open it.
       </p>
+    </div>
+  );
+}
+
+/** An all-day trip, date, bill or due date: a link to where it came from when there is one. */
+function AllDayChip({ href, title, className }: { href?: string; title: string; className: string }) {
+  return href ? (
+    <Link href={href} className={`block ${className}`} title={title}>
+      {title}
+    </Link>
+  ) : (
+    <div className={className} title={title}>
+      {title}
     </div>
   );
 }

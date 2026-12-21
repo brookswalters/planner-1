@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-calendar-due",
+    date: "2026-12-21",
+    title: "Due dates on the Calendar",
+    items: [
+      "Calendar has a new Renewals & check-ups filter: documents running out, car registration, inspection and insurance, check-ups and pet vaccines, each on the day it's next due.",
+      "See when several land in the same week, and tap one to open its page. Turn them off with the chip at the top.",
+      "In Week view, trips, birthdays and bills open their page when tapped too.",
+    ],
+    href: "/calendar",
+  },
+  {
     id: "2026-12-21-pet-vaccines",
     date: "2026-12-21",
     title: "Pet vaccines & checkups",

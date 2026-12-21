@@ -1,9 +1,10 @@
 // Month calendar: which days to show and what lands on each (pure; the page loads the rows).
+import type { DueRow } from "@/lib/calendar-due";
 import { isDayDeadline } from "@/lib/due";
 import { addDays, ctDateOf, ctMinutesOf, weekdayIndex } from "@/lib/time";
 import type { Area } from "@/lib/types";
 
-export type CalKind = "task" | "due" | "event" | "trip" | "date" | "money" | "sports";
+export type CalKind = "task" | "due" | "event" | "trip" | "date" | "money" | "renew" | "sports";
 export const KINDS: { id: CalKind; label: string }[] = [
   { id: "task", label: "Tasks" },
   { id: "due", label: "Deadlines" },
@@ -11,6 +12,7 @@ export const KINDS: { id: CalKind; label: string }[] = [
   { id: "trip", label: "Trips" },
   { id: "date", label: "Birthdays & dates" },
   { id: "money", label: "Bills & pay" },
+  { id: "renew", label: "Renewals & check-ups" },
   { id: "sports", label: "Sports" },
 ];
 
@@ -86,7 +88,7 @@ type MoneyRow = { id: string; name: string; on_date: string; amount: number; kin
 /** Fantasy drafts and contest deadlines (picks never show here). */
 type SportsRow = { id: string; title: string; at: string };
 
-export type Sources = { tasks: TaskRow[]; events: EventRow[]; trips: TripRow[]; dates: DateRow[]; money: MoneyRow[]; sports?: SportsRow[] };
+export type Sources = { tasks: TaskRow[]; events: EventRow[]; trips: TripRow[]; dates: DateRow[]; money: MoneyRow[]; sports?: SportsRow[]; renew?: DueRow[] };
 
 const OCCASION: Record<string, string> = { birthday: "🎂", anniversary: "💞", christmas: "🎄", valentines: "💌" };
 
@@ -178,9 +180,10 @@ export function buildDays(src: Sources, from: string, to: string, show: Set<CalK
       href: "/money",
     });
   }
+  for (const r of src.renew ?? []) put({ key: `r:${r.id}`, day: r.day, kind: "renew", title: r.title, min: null, href: r.href });
   for (const s of src.sports ?? [])
     put({ key: `s:${s.id}`, day: ctDateOf(s.at), kind: "sports", title: s.title, min: ctMinutesOf(s.at), href: "/sports", dur: 30 });
-  const rank: Record<CalKind, number> = { trip: 0, date: 1, money: 2, event: 3, sports: 4, due: 5, task: 6 };
+  const rank: Record<CalKind, number> = { trip: 0, date: 1, money: 2, renew: 3, event: 4, sports: 5, due: 6, task: 7 };
   for (const list of out.values())
     list.sort(
       (a, b) =>

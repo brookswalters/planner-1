@@ -88,7 +88,7 @@ export const HELP: HelpTopic[] = [
     title: "Calendar",
     emoji: "🗓️",
     paths: ["/calendar"],
-    what: "Your month or week: tasks, deadlines, calendar events, your own events, trips, birthdays and bills.",
+    what: "Your month or week: tasks, deadlines, calendar events, your own events, trips, birthdays, bills, and renewals and check-ups coming due.",
     steps: [
       "Month / Week at the top switches the view (remembered on each device). ‹ › move by a month or a week.",
       "Tap a day to see everything on it. Check tasks off, open one, or add a task on that day.",
@@ -96,6 +96,7 @@ export const HELP: HelpTopic[] = [
       "Week view: every day side by side with the hours. Drag a task to another day or time; drop it in the top row to make it untimed. Tap a meeting or event to open it.",
       "+ Event adds your own event: a name, a day, a time or all day, and whether it repeats (every day, weekdays, weekly, every other week, monthly or yearly). Tap it later to change it, skip one, or delete it.",
       "Busy and Packed marks show days with 5+ or 8+ hours of meetings and tasks still to do (a task with no length counts as 30 minutes). Today warns you the day before a packed one.",
+      "Renewals & check-ups: documents running out, car registration, inspection and insurance, doctor and other check-ups, and pet vaccines, each on the day it's next due. Tap one to open where it came from. Booked check-ups show as the visit instead.",
       "The chips at the top choose what shows (remembered on each device).",
       "To see your Outlook, Google or Apple calendar here, add it in Settings → Calendars.",
     ],
