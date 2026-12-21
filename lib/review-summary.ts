@@ -4,7 +4,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { getClient, ParseError, modelFor } from "./claude";
+import { getClient, ParseError, modelFor, rateLimitText } from "./claude";
 import { metricsForPrompt, type ReviewMetrics } from "./review";
 
 const Out = z.object({ summary: z.string(), try_next: z.string() });
@@ -28,7 +28,7 @@ export async function writeWeeklySummary(m: ReviewMetrics, name: string) {
     });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new ParseError("Claude API key is missing or invalid.", 500);
-    if (err instanceof Anthropic.RateLimitError) throw new ParseError("Claude is rate limited. Try again in a minute.", 429);
+    if (err instanceof Anthropic.RateLimitError) throw new ParseError(rateLimitText(err), 429);
     if (err instanceof Anthropic.APIError) throw new ParseError(`Claude API error (${err.status ?? "network"}).`);
     throw err;
   }

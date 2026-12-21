@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-claude-limit",
+    date: "2026-12-21",
+    title: "A monthly limit for Claude",
+    items: [
+      "Settings → Claude usage: set a monthly limit and see a bar for how much of it this month's estimate has used.",
+      "Today gives you a heads-up at 80%, and again if you go over.",
+      "Optional: tick Pause Claude features when I hit it, and brain dumps, screenshots and the other Claude features stop until the 1st (or until you raise the limit).",
+    ],
+    href: "/settings",
+  },
+  {
     id: "2026-12-21-money-wrapup",
     date: "2026-12-21",
     title: "Money wrap-up",

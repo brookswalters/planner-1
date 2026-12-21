@@ -4,7 +4,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { getClient, modelFor, ParseError } from "./claude";
+import { getClient, modelFor, ParseError, rateLimitText } from "./claude";
 import { validateFantasyShot, validateSlips } from "./sports";
 
 const n = z.number().nullable();
@@ -82,7 +82,7 @@ export async function readSportsShot(mode: "fantasy" | "slips", files: ShotFile[
     );
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new ParseError("Claude API key is missing or invalid.", 500);
-    if (err instanceof Anthropic.RateLimitError) throw new ParseError("Claude is rate limited. Try again in a minute.", 429);
+    if (err instanceof Anthropic.RateLimitError) throw new ParseError(rateLimitText(err), 429);
     if (err instanceof Anthropic.BadRequestError) throw new ParseError("Claude couldn't read that screenshot. Try a clearer one.", 400);
     if (err instanceof Anthropic.APIConnectionTimeoutError) throw new ParseError("Claude took too long. Try one screenshot at a time.", 504);
     if (err instanceof Anthropic.APIError) throw new ParseError(`Claude API error (${err.status ?? "network"}).`);

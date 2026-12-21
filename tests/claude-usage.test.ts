@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costOf, dollars, featureLabel, priceOf, summarize, tokens, type UsageRow } from "@/lib/claude-usage";
+import { costOf, dollars, featureLabel, limitState, priceOf, summarize, tokens, totalCost, type UsageRow } from "@/lib/claude-usage";
 
 const row = (p: Partial<UsageRow>): UsageRow => ({
   at: "2026-12-21T15:00:00Z",
@@ -54,5 +54,22 @@ describe("claude usage", () => {
     expect(dollars(12.4)).toBe("$12");
     expect(featureLabel("work")).toBe("Work");
     expect(featureLabel("new_thing")).toBe("new_thing");
+  });
+});
+
+describe("limitState", () => {
+  it("is null without a limit", () => {
+    expect(limitState(5, null)).toBeNull();
+    expect(limitState(5, "0")).toBeNull();
+  });
+  it("says ok, near at 80%, and over at 100%", () => {
+    expect(limitState(7.9, 10)?.level).toBe("ok");
+    expect(limitState(8, "10.00")).toMatchObject({ level: "near", pct: 80, limit: 10 });
+    expect(limitState(10, 10)?.level).toBe("over");
+    expect(limitState(12.5, 10)).toMatchObject({ level: "over", pct: 125 });
+  });
+  it("adds up the estimated cost of rows", () => {
+    const r = { model: "claude-sonnet-5-5", input_tokens: 1_000_000, output_tokens: 100_000, cache_read_tokens: 0, cache_write_tokens: 0 };
+    expect(totalCost([r, r, { ...r, model: "unknown" }])).toBeCloseTo(6);
   });
 });

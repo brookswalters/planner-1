@@ -6,8 +6,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MEMORY_KINDS, validateMemoryDrafts, type MemoryDraft } from "./memories";
 import { AREAS, type DraftTask } from "./types";
-import { TZ } from "./time";
-import type { Feature } from "./claude-usage";
+import { ctToISO, todayCT, TZ } from "./time";
+import { LIMIT_MARK, LIMIT_TEXT, limitState, totalCost, type Feature } from "./claude-usage";
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 // Which Claude model to use, set in Vercel (no code change): CLAUDE_MODEL_TYPED for typed text
@@ -150,9 +150,16 @@ export function getClient(feature: Feature) {
 /** Wraps fetch: after a successful Messages call, saves its token counts (only the counts) for Settings → Claude usage. */
 function usageFetch(feature: Feature): typeof fetch {
   return async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (/\/v1\/messages(\?|$)/.test(url) && (await pausedForLimit())) {
+      // Looks like a rate limit to the SDK (so every feature already handles it), and tells it not to retry.
+      return new Response(JSON.stringify({ type: "error", error: { type: "rate_limit_error", message: `${LIMIT_MARK}: paused at your monthly limit` } }), {
+        status: 429,
+        headers: { "content-type": "application/json", "x-should-retry": "false" },
+      });
+    }
     const res = await fetch(input, init);
     try {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (res.ok && /\/v1\/messages(\?|$)/.test(url) && (res.headers.get("content-type") ?? "").includes("application/json")) {
         const j = (await res.clone().json()) as { model?: string; usage?: Record<string, number | null | undefined> };
         if (j.usage) await saveUsage(feature, String(j.model ?? "unknown"), j.usage);
@@ -162,6 +169,29 @@ function usageFetch(feature: Feature): typeof fetch {
     }
     return res;
   };
+}
+
+/** True when you've asked Claude features to pause at your monthly limit and this month's estimate has reached it. */
+async function pausedForLimit(): Promise<boolean> {
+  try {
+    const { supabaseServer } = await import("./supabase/server");
+    const sb = await supabaseServer();
+    const { data: set } = await sb.from("claude_settings").select("monthly_limit, pause_at_limit").maybeSingle();
+    if (!set?.pause_at_limit || !set.monthly_limit) return false;
+    const { data: rows } = await sb
+      .from("claude_usage")
+      .select("model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens")
+      .gte("at", ctToISO(todayCT().slice(0, 7) + "-01", 0))
+      .limit(20000);
+    return limitState(totalCost(rows ?? []), set.monthly_limit)?.level === "over";
+  } catch {
+    return false; // No table yet, or no sign-in: never block on bookkeeping.
+  }
+}
+
+/** What to tell you when Claude says "slow down": your own monthly pause, or a real rate limit. */
+export function rateLimitText(err: unknown) {
+  return err instanceof Error && err.message.includes(LIMIT_MARK) ? LIMIT_TEXT : "Claude is rate limited. Try again in a minute.";
 }
 
 async function saveUsage(feature: Feature, model: string, u: Record<string, number | null | undefined>) {
@@ -223,7 +253,7 @@ export async function parseBrainDump(ctx: ParseContext): Promise<{ tasks: DraftT
     });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new ParseError("Claude API key is missing or invalid.", 500);
-    if (err instanceof Anthropic.RateLimitError) throw new ParseError("Claude is rate limited. Try again in a minute.", 429);
+    if (err instanceof Anthropic.RateLimitError) throw new ParseError(rateLimitText(err), 429);
     if (err instanceof Anthropic.BadRequestError && ctx.image) throw new ParseError("Claude couldn't read that page. Try again.", 400);
     if (err instanceof Anthropic.APIError) throw new ParseError(`Claude API error (${err.status ?? "network"}).`);
     throw err;

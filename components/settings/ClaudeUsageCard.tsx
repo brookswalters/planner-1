@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { dollars, summarize, tokens, type UsageRow } from "@/lib/claude-usage";
+import { dollars, limitState, summarize, tokens, type ClaudeLimit, type UsageRow } from "@/lib/claude-usage";
 import { TZ, todayCT } from "@/lib/time";
 
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ });
@@ -60,6 +60,8 @@ export function ClaudeUsageCard() {
             ))}
           </div>
 
+          <LimitBox cost={s.month.cost} />
+
           {s.features.length > 0 ? (
             <table className="w-full text-sm" aria-label="This month by feature">
               <thead>
@@ -108,5 +110,100 @@ export function ClaudeUsageCard() {
         </>
       )}
     </section>
+  );
+}
+
+/** Your monthly limit: a bar for this month's estimate, and an optional pause when it's reached. */
+function LimitBox({ cost }: { cost: number }) {
+  const [set, setSet] = useState<ClaudeLimit | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [pause, setPause] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const { data, error } = await supabaseBrowser().from("claude_settings").select("monthly_limit, pause_at_limit").maybeSingle();
+      if (error) return setMissing(true);
+      const v = (data ?? { monthly_limit: null, pause_at_limit: false }) as ClaudeLimit;
+      setSet(v);
+      setDraft(v.monthly_limit ? String(Number(v.monthly_limit)) : "");
+      setPause(v.pause_at_limit);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  if (missing)
+    return (
+      <p className="text-sm text-stone-500">
+        Run <code>supabase/migrations/20270204000000_claude_limit.sql</code> in Supabase to set a monthly limit.
+      </p>
+    );
+  if (!set) return null;
+  const st = limitState(cost, set.monthly_limit);
+  const n = Number(draft);
+  const bad = draft.trim() !== "" && (!Number.isFinite(n) || n <= 0 || n > 100000);
+  const changed = (draft.trim() === "" ? null : n) !== (set.monthly_limit == null ? null : Number(set.monthly_limit)) || pause !== set.pause_at_limit;
+  const save = async () => {
+    const v = { monthly_limit: draft.trim() === "" ? null : Math.round(n * 100) / 100, pause_at_limit: draft.trim() === "" ? false : pause };
+    const { error } = await supabaseBrowser().from("claude_settings").upsert({ ...v, updated_at: new Date().toISOString() });
+    setMsg(error ? "Couldn't save. Try again." : "Saved.");
+    if (!error) {
+      setSet(v);
+      setPause(v.pause_at_limit);
+    }
+  };
+  return (
+    <div className="space-y-2 rounded-xl border border-stone-200 p-3 dark:border-stone-800" role="group" aria-label="Monthly limit">
+      {st && (
+        <div>
+          <div className="mb-1 flex justify-between text-sm">
+            <span>
+              {dollars(cost)} of {dollars(st.limit)} this month
+            </span>
+            <span className={`tnum ${st.level === "over" ? "text-red-700 dark:text-red-400" : st.level === "near" ? "text-amber-700 dark:text-amber-400" : "text-stone-500"}`}>{st.pct}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" role="progressbar" aria-label="Share of monthly limit used" aria-valuenow={Math.min(st.pct, 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className={`h-full ${st.level === "over" ? "bg-red-600" : st.level === "near" ? "bg-amber-500" : "bg-emerald-600"}`} style={{ width: `${Math.min(100, st.used * 100)}%` }} />
+          </div>
+          {st.level === "over" && set.pause_at_limit && <p className="mt-1 text-sm text-red-700 dark:text-red-400">Claude features are paused until the 1st.</p>}
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">
+          <span className="block text-xs text-stone-500">Monthly limit ($)</span>
+          <input
+            className="input w-28!"
+            inputMode="decimal"
+            placeholder="None"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setMsg(null);
+            }}
+          />
+        </label>
+        <button className="btn-outline" disabled={bad || !changed} onClick={save}>
+          Save limit
+        </button>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={pause}
+          disabled={draft.trim() === ""}
+          onChange={(e) => {
+            setPause(e.target.checked);
+            setMsg(null);
+          }}
+        />
+        <span>Pause Claude features when I hit it (until the 1st)</span>
+      </label>
+      <p className="text-xs text-stone-500">Today gives you a heads-up at 80%.{bad ? " Enter a dollar amount above 0." : ""}</p>
+      {msg && (
+        <p className="text-sm" role="status">
+          {msg}
+        </p>
+      )}
+    </div>
   );
 }

@@ -110,3 +110,21 @@ export function dollars(n: number) {
   if (n < 0.01) return "<$0.01";
   return n >= 10 ? `$${n.toFixed(0)}` : `$${n.toFixed(2)}`;
 }
+
+export type ClaudeLimit = { monthly_limit: number | string | null; pause_at_limit: boolean };
+export const NEAR_LIMIT = 0.8;
+
+/** How this month's estimate compares with your limit: share used (0.85 = 85%) and ok / near (80%+) / over. */
+export function limitState(cost: number, limit: number | string | null | undefined) {
+  const l = Number(limit);
+  if (!limit || !Number.isFinite(l) || l <= 0) return null;
+  const used = cost / l;
+  return { limit: l, used, pct: Math.floor(used * 100), level: used >= 1 ? ("over" as const) : used >= NEAR_LIMIT ? ("near" as const) : ("ok" as const) };
+}
+
+/** Estimated dollars across usage rows. */
+export const totalCost = (rows: Parameters<typeof costOf>[0][]) => rows.reduce((s, r) => s + (costOf(r) ?? 0), 0);
+
+/** Marker in the error a paused call returns, so each feature can say why. */
+export const LIMIT_MARK = "monthly-claude-limit";
+export const LIMIT_TEXT = "You've hit your monthly Claude limit, so Claude features are paused until next month. Raise the limit or turn off the pause in Settings → Claude usage.";
