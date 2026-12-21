@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-21-statement-check",
+    date: "2026-12-21",
+    title: "Check a statement against Money",
+    items: [
+      "After you import a card statement, Check against Life Hub lines it up with what Rocket Money already brought in for that card, even when the dates or names differ a little.",
+      "See what's on the statement but missing here, what's here but not on the statement (a duplicate, still pending, or the wrong card?), and whether purchases add up.",
+      "Ones you already have are unticked in the review, so nothing gets added twice. Pick a different account if Rocket Money calls the card something else.",
+    ],
+    href: "/money?tab=spending",
+  },
+  {
     id: "2026-12-21-claude-usage",
     date: "2026-12-21",
     title: "See your Claude usage",

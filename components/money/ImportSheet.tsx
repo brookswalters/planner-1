@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { money, num, parseTransactionsCsv, shortDay, type Txn } from "@/lib/money";
 import { applyRules } from "@/lib/money-merchants";
-import type { Statement } from "@/lib/statement";
+import { reconcile, statementAccount, type Statement } from "@/lib/statement";
 import { StatementButton, StatementSummary } from "./StatementImport";
 import type { MoneyApi } from "./useMoney";
 
@@ -30,6 +30,8 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
   const [result, setResult] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [stmt, setStmt] = useState<Statement | null>(null);
+  // Which of your accounts the statement is checked against (Rocket Money may name the card differently).
+  const [cmp, setCmp] = useState("");
 
   // Your category rules apply before you see the rows.
   const parsed = useMemo(() => {
@@ -42,12 +44,22 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
     if (!parsed) return null;
     const keys = new Set(api.txns.map((t) => t.import_key).filter(Boolean));
     const loose = new Set(api.txns.map((t) => `${t.posted_on}|${num(t.amount).toFixed(2)}|${(t.account ?? "").toLowerCase()}`));
-    return parsed.rows.map((t) => ({
+    // From a statement: also catch ones you have with a slightly different date or name (same card, same amount).
+    const fuzzy =
+      stmt && cmp
+        ? new Set(
+            reconcile(
+              parsed.rows,
+              api.txns.filter((t) => (t.account ?? "") === cmp).map((t) => ({ ...t, amount: num(t.amount) })),
+            ).pairs.map((p) => p[0]),
+          )
+        : new Set<number>();
+    return parsed.rows.map((t, i) => ({
       t,
       have: keys.has(t.import_key),
-      maybe: !keys.has(t.import_key) && loose.has(`${t.posted_on}|${num(t.amount).toFixed(2)}|${(t.account ?? "").toLowerCase()}`),
+      maybe: !keys.has(t.import_key) && (loose.has(`${t.posted_on}|${num(t.amount).toFixed(2)}|${(t.account ?? "").toLowerCase()}`) || fuzzy.has(i)),
     }));
-  }, [parsed, api.txns]);
+  }, [parsed, api.txns, stmt, cmp]);
 
   const fresh = review?.filter((r) => !r.have) ?? [];
   const chosen = review ? review.map((r, i) => ({ ...r, i })).filter((r) => !r.have && !(r.maybe ? !off.has(-r.i - 1) : off.has(r.i))) : [];
@@ -142,6 +154,7 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
           api={api}
           onRead={(csv, st, label) => {
             setStmt(st);
+            setCmp(statementAccount(st, api.txns.map((x) => x.account)));
             setFileName(label);
             setResult(null);
             setOff(new Set());
@@ -161,7 +174,7 @@ export function ImportForm({ api, onClose, onDone, compact }: { api: MoneyApi; o
         </p>
       )}
 
-      {stmt && text && <StatementSummary api={api} s={stmt} />}
+      {stmt && text && <StatementSummary api={api} s={stmt} cmp={cmp} setCmp={setCmp} />}
 
       {parsed && review && (
         <div className="space-y-2">

@@ -92,3 +92,84 @@ export function statementCsv(s: Statement, account: string) {
 export function statementSpending(s: Statement) {
   return Math.round(s.lines.filter((l) => !NOT_SPENDING.has(l.category)).reduce((t, l) => t - signed(l), 0) * 100) / 100;
 }
+
+// ---- Statement check: what's on the statement vs what's already in Life Hub ----------------------
+
+export type Comparable = { posted_on: string; description: string; amount: number; account?: string | null };
+
+const words = (s: string) => new Set(s.toLowerCase().match(/[a-z]{3,}/g) ?? []);
+const daysApart = (a: string, b: string) => Math.abs(Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / 864e5;
+
+/**
+ * Pairs statement lines with transactions you already have: same amount to the cent, dated within
+ * `days` of each other (Rocket Money and the bank often show different dates and names). Each
+ * transaction pairs once; the closest date wins, then the closer name.
+ */
+export function reconcile(stmt: Comparable[], here: Comparable[], days = 4) {
+  const used = new Set<number>();
+  const pairs: [number, number][] = [];
+  const order = stmt.map((_, i) => i).sort((a, b) => stmt[a].posted_on.localeCompare(stmt[b].posted_on));
+  for (const i of order) {
+    const s = stmt[i];
+    const sw = words(s.description);
+    let best = -1;
+    let bestScore = Infinity;
+    here.forEach((h, j) => {
+      if (used.has(j) || Math.abs(Math.abs(h.amount) - Math.abs(s.amount)) > 0.005) return;
+      const d = daysApart(s.posted_on, h.posted_on);
+      if (d > days) return;
+      const hw = words(h.description);
+      const shared = [...sw].filter((w) => hw.has(w)).length;
+      const score = d - Math.min(shared, 3) * 0.3;
+      if (score < bestScore) {
+        bestScore = score;
+        best = j;
+      }
+    });
+    if (best >= 0) {
+      used.add(best);
+      pairs.push([i, best]);
+    }
+  }
+  const pairedStmt = new Set(pairs.map((p) => p[0]));
+  return {
+    pairs,
+    missing: stmt.map((_, i) => i).filter((i) => !pairedStmt.has(i)),
+    extra: here.map((_, j) => j).filter((j) => !used.has(j)),
+  };
+}
+
+/** The dates a statement covers: its first transaction through the closing date. */
+export function statementPeriod(s: Pick<Statement, "lines" | "period_end">) {
+  const ds = s.lines.map((l) => l.date).sort();
+  if (!ds.length) return null;
+  const end = s.period_end && s.period_end > ds[ds.length - 1] ? s.period_end : ds[ds.length - 1];
+  return { start: ds[0], end };
+}
+
+/** The full check for one card account: matched, missing from Life Hub, in Life Hub but not on the statement, and purchase totals. */
+export function statementCheck<T extends Comparable & { category?: string }>(s: Statement, txns: T[], account: string) {
+  const period = statementPeriod(s);
+  if (!period) return null;
+  const lines = s.lines.map((l) => ({ posted_on: l.date, description: l.description, amount: signed(l), category: l.category }));
+  // A few days' slack on both ends for date differences.
+  const lo = new Date(Date.parse(period.start + "T12:00:00Z") - 4 * 864e5).toISOString().slice(0, 10);
+  const hi = new Date(Date.parse(period.end + "T12:00:00Z") + 4 * 864e5).toISOString().slice(0, 10);
+  const pool = txns.filter((t) => (t.account ?? "") === account && t.posted_on >= lo && t.posted_on <= hi);
+  const r = reconcile(lines, pool);
+  // Extras only count inside the statement's own dates; the slack is for matching.
+  const extra = r.extra.map((j) => pool[j]).filter((t) => t.posted_on >= period.start && t.posted_on <= period.end);
+  const spend = (xs: { amount: number; category?: string }[]) => Math.round(xs.filter((x) => !NOT_SPENDING.has(x.category ?? "")).reduce((t, x) => t - x.amount, 0) * 100) / 100;
+  const inPeriod = pool.filter((t) => t.posted_on >= period.start && t.posted_on <= period.end);
+  return {
+    period,
+    matched: r.pairs.length,
+    total: lines.length,
+    missing: r.missing.map((i) => lines[i]),
+    extra,
+    statementSpend: statementSpending(s),
+    hereSpend: spend(inPeriod),
+    /** Existing transactions that pair with statement line i (for the import review). */
+    pairedLines: new Set(r.pairs.map((p) => p[0])),
+  };
+}
