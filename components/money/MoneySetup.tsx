@@ -14,7 +14,7 @@ const amt = (v: string) => Math.abs(parseFloat(v.replace(/[$,\s]/g, ""))) || 0;
 const dayOf = (v: string) => Math.min(31, Math.max(1, parseInt(v) || 1));
 
 /**
- * First-time setup, for anyone (Brooks starts from his imported data; Ken starts here). Everything is
+ * First-time setup, for anyone (the owner starts from their imported data; your person starts here). Everything is
  * private to the person setting it up. Builds checking, the paycheck, monthly bills and cards, then
  * fills this month and next into the forecast. Rocket Money import is the optional last step.
  */

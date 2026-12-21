@@ -1,4 +1,4 @@
-// People (Ken first): types and pure helpers. Private by default: nothing here is sent to Claude.
+// People (your person first): types and pure helpers. Private by default: nothing here is sent to Claude.
 import { addDays, daysBetween } from "./time";
 
 export type Person = {

@@ -57,14 +57,14 @@ describe("calendar", () => {
           },
         ],
         trips: [{ id: "t1", destination: "Denver", start_on: "2026-12-30", end_on: "2027-01-02" }],
-        dates: [{ id: "p1", title: "Birthday", occasion: "birthday", happens_on: "1995-12-16", person: "Ken" }],
+        dates: [{ id: "p1", title: "Birthday", occasion: "birthday", happens_on: "1995-12-16", person: "Sam" }],
         money: [{ id: "m1", name: "Rent", on_date: "2026-12-16", amount: -1200, kind: "bill", done: false }],
       },
       "2026-11-30",
       "2027-01-03",
       all,
     );
-    expect(days.get("2026-12-16")!.map((i) => i.title)).toEqual(["🎂 Ken: Birthday", "$1,200 Rent", "Groceries", "Standup", "Write BRD"]);
+    expect(days.get("2026-12-16")!.map((i) => i.title)).toEqual(["🎂 Sam: Birthday", "$1,200 Rent", "Groceries", "Standup", "Write BRD"]);
     expect(days.get("2026-12-18")![0]).toMatchObject({ kind: "due", title: "Due: Write BRD" });
     expect(days.get("2026-12-24")?.[0].title).toBe("Holiday");
     expect(days.get("2026-12-25")?.[0].title).toBe("Holiday");

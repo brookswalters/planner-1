@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { guessColor, parseNote } from "@/lib/lists";
 
-// Ken's actual weekly note, as pasted from Apple Notes.
-const KEN_NOTE = `To do this week
+// A real weekly note, as pasted from Apple Notes.
+const WEEKLY_NOTE = `To do this week
 
 * Withdraw $150 ( 100 for mom/dad, 50 for Kim?
 * Pick up poppy med
@@ -45,8 +45,8 @@ Groceries
 * Q tips`;
 
 describe("parseNote", () => {
-  it("splits Ken's note into her six sections", () => {
-    const s = parseNote(KEN_NOTE);
+  it("splits the weekly note into its six sections", () => {
+    const s = parseNote(WEEKLY_NOTE);
     expect(s.map((x) => x.title)).toEqual([
       "To do this week",
       "To do Soon",
@@ -85,7 +85,7 @@ describe("parseNote", () => {
 describe("exportNote", () => {
   it("round-trips through parseNote", async () => {
     const { exportNote } = await import("@/lib/lists");
-    const parsed = parseNote(KEN_NOTE);
+    const parsed = parseNote(WEEKLY_NOTE);
     const sections = parsed.map((p, i) => ({ id: String(i), title: p.title }));
     const items = parsed.flatMap((p, i) => p.items.map((text) => ({ section_id: String(i), text })));
     const text = exportNote(sections, items);

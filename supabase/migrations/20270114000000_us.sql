@@ -48,7 +48,7 @@ begin
   return c.id;
 end $$;
 
--- The other person's first name, for the page ("You & Ken"). Nothing else of theirs.
+-- The other person's first name, for the page ("You & Sam"). Nothing else of theirs.
 create or replace function us_partner_name() returns text
 language sql stable security definer set search_path = public as $$
   select coalesce(nullif(split_part(btrim(p.display_name), ' ', 1), ''), 'Your person')

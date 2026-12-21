@@ -1,4 +1,4 @@
--- Phase 3: People (Ken first). Private by default, like Goals: only the owner can read it,
+-- Phase 3: People (your person first). Private by default, like Goals: only the owner can read it,
 -- and none of it is sent to Claude. Safe to run more than once.
 
 create table if not exists people (

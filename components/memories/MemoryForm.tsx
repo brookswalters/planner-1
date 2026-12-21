@@ -113,7 +113,7 @@ function Form({ memory, today, urls, want, onSave, onDelete, onClose }: Omit<Pro
         <input type="date" className="input" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="Date" />
         <input className="input" placeholder={placeLabel} value={place} onChange={(e) => setPlace(e.target.value)} aria-label={placeLabel} />
       </div>
-      <input className="input w-full" placeholder="Who with? (Austin, Ken)" value={people} onChange={(e) => setPeople(e.target.value)} aria-label="People" />
+      <input className="input w-full" placeholder="Who with? (Sam, Alex)" value={people} onChange={(e) => setPeople(e.target.value)} aria-label="People" />
 
       {kind === "game" && (
         <fieldset className="grid grid-cols-2 gap-2 rounded-xl bg-stone-50 p-3 dark:bg-stone-950">

@@ -138,7 +138,7 @@ export function yearInReview(memories: Memory[], year: number) {
 export const yearsOf = (memories: Memory[], thisYear: number) =>
   [...new Set([thisYear, ...memories.map((m) => +m.happened_on.slice(0, 4))])].sort((a, b) => b - a);
 
-/** "Austin, Ken" → ["Austin", "Ken"] */
+/** "Sam, Alex" → ["Sam", "Alex"] */
 export const splitPeople = (s: string) =>
   [...new Set(s.split(/[,;\n]|\band\b|&/i).map((x) => x.trim()).filter(Boolean))].slice(0, 30);
 

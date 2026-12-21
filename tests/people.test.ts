@@ -21,13 +21,13 @@ describe("upcomingDates", () => {
     const list = upcomingDates(
       [
         note({ title: "Anniversary", happens_on: "2024-03-02", occasion: "anniversary" }),
-        note({ title: "Ken's birthday", happens_on: "1999-12-28", occasion: "birthday" }),
+        note({ title: "Sam's birthday", happens_on: "1999-12-28", occasion: "birthday" }),
         note({ kind: "gift_idea", title: "Candle" }),
       ],
       "2026-12-14",
     );
     expect(list.map((d) => [d.note.title, d.days, d.turning])).toEqual([
-      ["Ken's birthday", 14, 27],
+      ["Sam's birthday", 14, 27],
       ["Anniversary", 78, null],
     ]);
   });
@@ -45,7 +45,7 @@ describe("gifts and memories", () => {
     expect(s).toEqual({ ideas: 1, bought: 1, given: 2, spent: 65.5 });
   });
   it("matches memories by name or nickname", () => {
-    const ms = [{ people: ["Kenzie"] }, { people: ["ken "] }, { people: ["Austin"] }];
-    expect(memoriesWith({ name: "Kenzie Smith", nickname: "Ken" }, ms)).toHaveLength(2);
+    const ms = [{ people: ["Samantha"] }, { people: ["sam "] }, { people: ["Alex"] }];
+    expect(memoriesWith({ name: "Samantha Smith", nickname: "Sam" }, ms)).toHaveLength(2);
   });
 });

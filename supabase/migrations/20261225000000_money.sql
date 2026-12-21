@@ -1,7 +1,7 @@
 -- Phase 3 (6A): Money. The Money Forecast app (checking balance, cushion, dated entries you check off,
 -- recurring bills and paychecks) and the Finance Dashboard (accounts, bills and subscriptions, spending
 -- vs budget, income vs spending, savings goals) in one place. Everything is owner-only: each person
--- (Brooks, Ken) sets up and sees only their own. Never sent to Claude. Safe to run more than once.
+-- (the owner, your person) sets up and sees only their own. Never sent to Claude. Safe to run more than once.
 
 -- One row per person: set up yet, the cushion to keep in checking, which account is checking.
 create table if not exists money_settings (

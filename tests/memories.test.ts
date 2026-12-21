@@ -49,7 +49,7 @@ describe("onThisDay and year in review", () => {
     mem({ happened_on: "2024-12-14", title: "A", people: ["Austin"], place: "Fiserv Forum" }),
     mem({ happened_on: "2026-12-14", title: "today" }),
     mem({ happened_on: "2025-12-14", title: "B", kind: "golf_round", details: { score: 88 }, people: ["Austin", "Dad"] }),
-    mem({ happened_on: "2025-07-04", kind: "trip", place: "Door County", people: ["Ken"] }),
+    mem({ happened_on: "2025-07-04", kind: "trip", place: "Door County", people: ["Sam"] }),
     mem({ happened_on: "2025-08-01", kind: "golf_round", details: { score: 84 }, people: ["austin"] }),
   ];
   it("finds this date in earlier years", () => {
@@ -82,6 +82,6 @@ describe("brain dump memories", () => {
     expect(out[1].notes).toBeNull();
   });
   it("splits people", () => {
-    expect(splitPeople("Austin, Ken and Dad & Austin")).toEqual(["Austin", "Ken", "Dad"]);
+    expect(splitPeople("Alex, Sam and Dad & Alex")).toEqual(["Alex", "Sam", "Dad"]);
   });
 });

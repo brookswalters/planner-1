@@ -1,6 +1,6 @@
 // The bridge to Card Vault (the separate card app on its own Supabase project). Server-only: it holds Card
 // Vault's secret key, so it only ever reads and writes rows of the Card Vault account whose sign-in email
-// matches the Life Hub user's. Anyone without a matching Card Vault account (Ken) gets nothing.
+// matches the Life Hub user's. Anyone without a matching Card Vault account (like your person) gets nothing.
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildQueue, shipTask, summarize, type CardsResponse, type CvCard, type CvLot, type CvSale, type QueueItem } from "./cards";

@@ -136,7 +136,7 @@ describe("trips", () => {
     end_on: "2027-06-13",
     budget: 800,
     money_category: "Travel",
-    people: ["Ken"],
+    people: ["Sam"],
     notes: "Cabin by the lake",
     memory_id: null,
     created_at: "2027-01-01T00:00:00Z",
@@ -171,7 +171,7 @@ describe("trips", () => {
       title: "Trip to Door County",
       happened_on: "2027-06-10",
       place: "Door County",
-      people: ["Ken"],
+      people: ["Sam"],
       notes: "Jun 10–13, 2027 · 3 nights · Cabin by the lake",
     });
     expect(PACK_STARTER.length).toBeGreaterThan(15);

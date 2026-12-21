@@ -59,12 +59,12 @@ const page = (
 
 describe("notion mapping", () => {
   it("maps a task out", () => {
-    expect(taskToFields(task({ priority: 1, status: "doing", notes: " ask Ken " }))).toEqual({
+    expect(taskToFields(task({ priority: 1, status: "doing", notes: " ask Sam " }))).toEqual({
       title: "Write BRD",
       status: "Doing",
       priority: "High",
       due: "2026-12-15",
-      notes: "ask Ken",
+      notes: "ask Sam",
       someday: false,
       project: null,
       parent: null,
@@ -118,8 +118,8 @@ describe("notion mapping", () => {
   });
 
   it("reads a page back to the same fields (no echo)", () => {
-    const t = task({ priority: 1, notes: "ask Ken" });
-    expect(sameFields(taskToFields(t), pageToFields(page({ priority: "High", notes: "ask Ken" })))).toBe(true);
+    const t = task({ priority: 1, notes: "ask Sam" });
+    expect(sameFields(taskToFields(t), pageToFields(page({ priority: "High", notes: "ask Sam" })))).toBe(true);
     const timed = task({ due_at: "2026-12-18T23:00:00.000Z" });
     expect(sameFields(taskToFields(timed), pageToFields(page({ due: "2026-12-18T17:00:00.000-06:00" })))).toBe(true);
   });

@@ -1,4 +1,4 @@
-// Seeds Brooks's two starter goals ("why" left blank on purpose: fill it in the app).
+// Seeds the owner's two starter goals ("why" left blank on purpose: fill it in the app).
 //
 //   npx tsx --env-file=.env.local scripts/seed.ts you@example.com
 //
