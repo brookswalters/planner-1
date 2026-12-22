@@ -14,8 +14,10 @@ import {
   monthLabel,
   monthlyCost,
   netWorth,
+  accountPayoff,
+  billFinished,
   ordinal,
-  payoff,
+  planGroup,
   shortDay,
   signed,
   type Account,
@@ -29,7 +31,7 @@ import { ForecastChart } from "./ForecastChart";
 import { ImportSheet } from "./ImportSheet";
 import { ChargeAlerts, UpToDate, YearlyBills } from "./Upkeep";
 import { MoneySetup } from "./MoneySetup";
-import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet } from "./MoneySheets";
+import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet, stopBill } from "./MoneySheets";
 import { SpendingCharts } from "./SpendingCharts";
 import { MerchantRules, Subscriptions } from "./Subscriptions";
 import { useMoney, type MoneyApi } from "./useMoney";
@@ -303,21 +305,38 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
   const sorted = [...api.recurring].sort(
     (a, b) => Number(a.freq === "biweekly") - Number(b.freq === "biweekly") || (a.day ?? 0) - (b.day ?? 0),
   );
-  const bills = sorted.filter((r) => r.kind !== "income" && r.kind !== "savings" && r.freq !== "yearly");
-  const pay = sorted.filter((r) => r.kind === "income" || r.kind === "savings");
+  const finished = sorted.filter((r) => billFinished(r, api.accounts, today));
+  const going = sorted.filter((r) => !finished.includes(r));
+  const bills = going.filter((r) => r.kind !== "income" && r.kind !== "savings" && r.freq !== "yearly");
+  const pay = going.filter((r) => r.kind === "income" || r.kind === "savings");
   // yearly bills count as a twelfth a month
-  const monthly = sorted.filter((r) => r.kind !== "income" && r.kind !== "savings").reduce((s, r) => s + monthlyCost(r), 0);
+  const monthly = going.filter((r) => r.kind !== "income" && r.kind !== "savings").reduce((s, r) => s + monthlyCost(r), 0);
+  const [busy, setBusy] = useState(false);
+  const [stopErr, setStopErr] = useState<string | null>(null);
+  const stop = async (list: Recurring[]) => {
+    setBusy(true);
+    setStopErr(null);
+    for (const r of list) {
+      const err = await stopBill(api, r, today);
+      if (err) {
+        setStopErr(err);
+        break;
+      }
+    }
+    setBusy(false);
+  };
   const fill = async () => {
     const add = fillMonth(api.recurring, api.entries, ym, asOf);
     if (add.length) await api.run((sb) => sb.from("money_entries").insert(add));
-    setMsg(add.length ? `Added ${add.length} to ${monthLabel(ym)}.` : `${monthLabel(ym)} is already filled in.`);
+    setMsg(
+      add.length
+        ? `Added ${add.length} bill${add.length === 1 ? "" : "s"} and paycheck${add.length === 1 ? "" : "s"} to ${monthLabel(ym)}'s forecast.`
+        : `${monthLabel(ym)} is already filled in.`,
+    );
   };
-  const Row = ({ r }: { r: Recurring }) => (
-    <li>
-      <button
-        className="flex w-full items-center gap-3 border-b border-stone-200 py-2.5 text-left dark:border-stone-800"
-        onClick={() => setItem(r)}
-      >
+  const Row = ({ r, finishedRow }: { r: Recurring; finishedRow?: boolean }) => (
+    <li className="flex items-center gap-2 border-b border-stone-200 dark:border-stone-800">
+      <button className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left" onClick={() => setItem(r)}>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
             {r.name}
@@ -338,19 +357,29 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
               : r.freq === "yearly"
                 ? `Yearly on ${shortDay(r.anchor!)}`
                 : `Monthly on the ${ordinal(r.day ?? 1)}`}
-            {r.end_on ? `, until ${shortDay(r.end_on)}` : ""}
+            {r.end_on ? `, ${r.end_on < today ? "ended" : "until"} ${shortDay(r.end_on)}` : ""}
             {r.category ? ` · ${r.category}` : ""}
             {r.share != null && r.share !== Math.abs(r.amount) ? ` · your share ${money(r.share)}` : ""}
           </span>
           {(() => {
             const a = api.accounts.find((x) => x.id === r.account_id && (x.kind === "plan" || x.kind === "loan"));
+            if (finishedRow) return billFinished(r, api.accounts, today) === "paid" ? <span className="block text-sm text-emerald-700 dark:text-emerald-400">Paid off 🎉</span> : null;
             if (!a) return null;
-            const p = payoff(r, a.balance, today);
+            const shared = planGroup(api.recurring, a.id).bills.length > 1;
+            const p = accountPayoff(api.recurring, a, today);
+            const yr = (d: string) => `${shortDay(d)}${d.slice(0, 4) !== today.slice(0, 4) ? ` ${d.slice(0, 4)}` : ""}`;
             return (
-              <span className="block text-sm text-stone-600 dark:text-stone-400">
-                {a.balance > 0 ? `${money(a.balance)} left` : "Paid off 🎉"}
-                {p ? ` · about ${p.payments} payment${p.payments === 1 ? "" : "s"}, done ${shortDay(p.last)}${p.last.slice(0, 4) !== today.slice(0, 4) ? ` ${p.last.slice(0, 4)}` : ""}` : ""}
-              </span>
+              <>
+                <span className="block text-sm text-stone-600 dark:text-stone-400">
+                  {a.balance > 0 ? `${money(a.balance)} left${shared ? ` on ${a.name} (shared)` : ""}` : "Paid off 🎉"}
+                  {p ? ` · about ${p.payments} payment${p.payments === 1 ? "" : "s"}, done ${yr(p.last)}` : ""}
+                </span>
+                {p?.endsBefore && !shared && (
+                  <span className="block text-sm text-amber-700 dark:text-amber-400">
+                    Ends {yr(r.end_on!)}, before it&apos;s paid off. Check the balance or the end date.
+                  </span>
+                )}
+              </>
             );
           })()}
         </span>
@@ -360,6 +389,11 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
           {r.amount === 0 ? "Varies" : signed(r.amount)}
         </span>
       </button>
+      {finishedRow && (
+        <button className="btn-outline shrink-0 px-3! py-1.5! text-sm" disabled={busy} onClick={() => void stop([r])} aria-label={`Remove ${r.name}`}>
+          Remove
+        </button>
+      )}
     </li>
   );
   return (
@@ -371,7 +405,15 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
           Pick a month to drop all your regular bills and paychecks into the forecast. Anything already there is skipped.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <select className="input w-auto!" value={ym} onChange={(e) => setYm(e.target.value)} aria-label="Month to fill in">
+          <select
+            className="input w-auto!"
+            value={ym}
+            onChange={(e) => {
+              setYm(e.target.value);
+              setMsg(null);
+            }}
+            aria-label="Month to fill in"
+          >
             {opts.map((o) => (
               <option key={o} value={o}>
                 {monthLabel(o)}
@@ -407,6 +449,28 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
           ))}
         </ul>
       </div>
+      {finished.length > 0 && (
+        <div aria-label="Finished bills" role="region">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Finished</h2>
+            {finished.length > 1 && (
+              <button className="text-sm font-medium underline" disabled={busy} onClick={() => void stop(finished)}>
+                Remove all {finished.length}
+              </button>
+            )}
+          </div>
+          <p className="text-sm text-stone-500">
+            Past their end date or paid off. Remove takes them off this list and out of future months. What you&apos;ve paid stays in your
+            history.
+          </p>
+          {stopErr && <p className="text-sm text-red-700 dark:text-red-400">{stopErr}</p>}
+          <ul>
+            {finished.map((r) => (
+              <Row key={r.id} r={r} finishedRow />
+            ))}
+          </ul>
+        </div>
+      )}
       <button className="btn-primary" onClick={() => setItem({})}>
         Add bill or paycheck
       </button>

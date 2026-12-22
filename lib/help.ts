@@ -500,6 +500,7 @@ export const HELP: HelpTopic[] = [
       "Bills → Subscriptions found: charges that repeat about monthly (or yearly) at about the same price and aren't a bill yet. New ones and price increases are tagged. + Bill opens a new bill filled in (charged to a card means it stays out of the checking forecast); Not one stops offering it. When a bill's latest charge doesn't match the bill, Update bill fixes the amount.",
       "Bills without autopay become a “Pay …” task 3 days before they're due.",
       "Bills with a balance (a payment plan or loan): open the bill and type Balance left. It shows how many payments are left and the payoff date (Set Ends fills it in), and the bill list shows what's left. Marking a payment paid, in Money or by checking off its Pay task, lowers the balance; un-marking puts it back. Credit card balances still come from statements.",
+      "Done with a bill: open it and tap Stop this bill. It leaves Bills and its unpaid future payments leave the forecast; ones you've paid stay. Bills past their end date or paid off move to Finished at the bottom of Bills, with Remove (or Remove all). When two bills pay the same plan, the balance is shared and the payoff counts both.",
     ],
   },
   {

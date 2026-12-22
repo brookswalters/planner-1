@@ -8,6 +8,7 @@ import {
   NOT_SPENDING,
   isLiability,
   money,
+  monthlyCost,
   num,
   payoff,
   type Account,
@@ -54,14 +55,61 @@ function Dir({ inflow, onChange }: { inflow: boolean; onChange: (v: boolean) => 
   );
 }
 
-function Actions({ onDelete, onCancel, saveLabel, busy, error }: { onDelete?: () => void; onCancel: () => void; saveLabel: string; busy?: boolean; error?: string | null }) {
+/**
+ * Stop a bill or paycheck: it leaves Bills, its unpaid payments after today leave the forecast (with their
+ * open Pay tasks), and a paid-off plan that nothing else pays goes from Accounts. Paid ones stay.
+ */
+export async function stopBill(api: MoneyApi, r: Pick<Recurring, "id" | "account_id">, today: string): Promise<string | null> {
+  const sb = api.supabase;
+  const { data: future, error: e1 } = await sb
+    .from("money_entries")
+    .select("id")
+    .eq("recurring_id", r.id)
+    .eq("done", false)
+    .eq("settled", false)
+    .gt("on_date", today);
+  if (e1) return e1.message;
+  const ids = (future ?? []).map((e: { id: string }) => e.id);
+  if (ids.length) {
+    const { error: e2 } = await sb.from("tasks").delete().in("money_entry_id", ids).neq("status", "done");
+    if (e2) return e2.message;
+    const { error: e3 } = await sb.from("money_entries").delete().in("id", ids);
+    if (e3) return e3.message;
+  }
+  const { error: e4 } = await sb.from("money_recurring").update({ active: false }).eq("id", r.id);
+  if (e4) return e4.message;
+  const a = r.account_id ? api.accounts.find((x) => x.id === r.account_id) : null;
+  const others = api.recurring.some((x) => x.id !== r.id && x.active && x.account_id === a?.id);
+  if (a && (a.kind === "plan" || a.kind === "loan") && num(a.balance) <= 0 && !others) {
+    const { error: e5 } = await sb.from("accounts").update({ archived: true }).eq("id", a.id);
+    if (e5) return e5.message;
+  }
+  await api.reload();
+  return null;
+}
+
+function Actions({
+  onDelete,
+  onCancel,
+  saveLabel,
+  busy,
+  error,
+  deleteLabel = "Delete",
+}: {
+  onDelete?: () => void;
+  onCancel: () => void;
+  saveLabel: string;
+  busy?: boolean;
+  error?: string | null;
+  deleteLabel?: string;
+}) {
   return (
     <>
       {error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
       <div className="flex items-center gap-2 pt-1">
         {onDelete && (
           <button type="button" className="btn-ghost text-red-600" onClick={onDelete}>
-            Delete
+            {deleteLabel}
           </button>
         )}
         <button type="button" className="btn-outline ml-auto" onClick={onCancel}>
@@ -190,9 +238,24 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
   const [error, setError] = useState<string | null>(null);
   const today = todayCT();
   const balNum = balance.trim() === "" ? null : parseAmt(balance);
+  // Other bills paying the same plan: the balance is for all of them, so the estimate uses every payment.
+  const sharers = owes ? api.recurring.filter((x) => x.id !== item.id && x.active && x.account_id === owes.id && x.kind !== "income" && x.kind !== "savings") : [];
+  const myDay = Math.min(31, Math.max(1, parseInt(day) || 1));
   const plan =
     !inflow && balNum
-      ? payoff({ freq, day: freq === "monthly" ? Math.min(31, Math.max(1, parseInt(day) || 1)) : null, anchor: freq !== "monthly" ? anchor : item.anchor ?? null, amount: parseAmt(amount), end_on: end || null }, balNum, today)
+      ? sharers.length
+        ? payoff(
+            {
+              freq: "monthly",
+              day: Math.min(myDay, ...sharers.map((x) => x.day ?? 1)),
+              anchor: null,
+              amount: -(Math.abs(parseAmt(amount)) + sharers.reduce((t, x) => t + monthlyCost(x), 0)),
+              end_on: end || null,
+            },
+            balNum,
+            today,
+          )
+        : payoff({ freq, day: freq === "monthly" ? myDay : null, anchor: freq !== "monthly" ? anchor : item.anchor ?? null, amount: parseAmt(amount), end_on: end || null }, balNum, today)
       : null;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -229,7 +292,7 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
     else onClose();
   };
   const del = async () => {
-    const err = await api.run((sb) => sb.from("money_recurring").update({ active: false }).eq("id", item.id!));
+    const err = await stopBill(api, item as Recurring, today);
     if (err) setError(err);
     else onClose();
   };
@@ -276,9 +339,9 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
           </Field>
           {plan ? (
             <p className="text-sm text-stone-600 dark:text-stone-400" role="status">
-              About {plan.payments} payment{plan.payments === 1 ? "" : "s"} left; {plan.payments === 1 ? "due" : "the last one"} {prettyDateYear(plan.last, today)}
-              {plan.lastAmount !== parseAmt(amount) ? ` (${money(plan.lastAmount)})` : ""}.{" "}
-              {end !== plan.last && (
+              {sharers.length ? "Paying them all, about" : "About"} {plan.payments} payment{plan.payments === 1 ? "" : "s"} left; {plan.payments === 1 ? "due" : "the last one"} {prettyDateYear(plan.last, today)}
+              {!sharers.length && plan.lastAmount !== Math.abs(parseAmt(amount)) ? ` (${money(plan.lastAmount)})` : ""}.{" "}
+              {end !== plan.last && !sharers.length && (
                 <button type="button" className="font-medium text-stone-900 underline dark:text-stone-100" onClick={() => setEnd(plan.last)}>
                   Set Ends to {prettyDateYear(plan.last, today)}
                 </button>
@@ -287,7 +350,14 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
           ) : (
             !owes && balNum == null && <p className="text-xs text-stone-500">For a payment plan or loan: it goes down each time you mark a payment paid.</p>
           )}
-          {owes && <p className="text-xs text-stone-500">Goes down when you mark a payment paid. Kept on {owes.name} under Accounts.</p>}
+          {owes && (
+            <p className="text-xs text-stone-500">
+              {sharers.length
+                ? `This is the total left on ${owes.name}, which ${sharers.map((x) => x.name).join(" and ")} also ${sharers.length === 1 ? "pays" : "pay"}. The estimate counts all of them. `
+                : `Kept on ${owes.name} under Accounts. `}
+              It goes down when you mark a payment paid.
+            </p>
+          )}
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
@@ -344,7 +414,19 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
         <input type="checkbox" className="h-5 w-5" checked={inForecast} onChange={(e) => setInForecast(e.target.checked)} />
         <span>Comes out of checking (uncheck if it&apos;s charged to a card)</span>
       </label>
-      <Actions onDelete={item.id ? del : undefined} onCancel={onClose} saveLabel={item.id ? "Save" : "Add"} error={error} />
+      {item.id && (
+        <p className="text-xs text-stone-500">
+          Done with it? {inflow ? "Stop this paycheck" : "Stop this bill"} takes it off this list and its unpaid payments out of the forecast. Ones you&apos;ve
+          paid stay in your history.
+        </p>
+      )}
+      <Actions
+        onDelete={item.id ? del : undefined}
+        deleteLabel={inflow ? "Stop this paycheck" : "Stop this bill"}
+        onCancel={onClose}
+        saveLabel={item.id ? "Save" : "Add"}
+        error={error}
+      />
     </form>
   );
 }

@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-22-bills-tidy",
+    date: "2026-12-22",
+    title: "Finished bills",
+    items: [
+      "Money → Bills: bills past their end date or paid off move to a Finished list with a Remove button (or Remove all).",
+      "In a bill, Delete is now Stop this bill. It also takes that bill's unpaid future payments out of the forecast; ones you've paid stay.",
+      "Two or more bills paying one plan show its balance once and a payoff date that counts every payment.",
+    ],
+    href: "/money?tab=bills",
+  },
+  {
     id: "2026-12-22-bill-balance",
     date: "2026-12-22",
     title: "Bills with a balance",

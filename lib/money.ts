@@ -522,3 +522,34 @@ export function payoff(r: Pick<Recurring, "freq" | "day" | "anchor" | "amount" |
   const last = dates[payments - 1];
   return { payments, last, lastAmount: Math.round((bal - pay * (payments - 1)) * 100) / 100, endsBefore: r.end_on ? r.end_on < last : false };
 }
+
+/** Bills that pay down the same plan or loan account, and their combined payment for one payoff estimate. */
+export function planGroup(recurring: Recurring[], accountId: string) {
+  const bills = recurring.filter((r) => r.active && r.account_id === accountId && r.kind !== "income" && r.kind !== "savings");
+  return { bills, perMonth: r2(bills.reduce((s, r) => s + monthlyCost(r), 0)) };
+}
+
+/**
+ * Payoff for a plan or loan account across every bill that pays it. One bill pays it: that bill's schedule.
+ * Several: their combined monthly payment, landing on the earliest bill's day.
+ */
+export function accountPayoff(recurring: Recurring[], account: Pick<Account, "id" | "balance">, from: string) {
+  const { bills, perMonth } = planGroup(recurring, account.id);
+  if (!bills.length) return null;
+  if (bills.length === 1) return payoff(bills[0], account.balance, from);
+  const first = [...bills].sort((a, b) => (a.day ?? 1) - (b.day ?? 1))[0];
+  const end = bills.every((b) => b.end_on) ? bills.map((b) => b.end_on!).sort().at(-1)! : null;
+  return payoff({ freq: "monthly", day: first.freq === "monthly" ? first.day : 1, anchor: null, amount: -perMonth, end_on: end }, account.balance, from);
+}
+
+/**
+ * Why a bill looks finished: its end date has passed, or the plan or loan it pays is at zero.
+ * Null while it's still going.
+ */
+export function billFinished(r: Recurring, accounts: Pick<Account, "id" | "kind" | "balance">[], today: string): "ended" | "paid" | null {
+  if (r.kind === "income" || r.kind === "savings") return r.end_on && r.end_on < today ? "ended" : null;
+  if (r.end_on && r.end_on < today) return "ended";
+  const a = r.account_id ? accounts.find((x) => x.id === r.account_id) : null;
+  if (a && (a.kind === "plan" || a.kind === "loan") && num(a.balance) <= 0) return "paid";
+  return null;
+}
