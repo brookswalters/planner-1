@@ -43,5 +43,9 @@ export const sleeper = {
   rosters: (leagueId: string) => get<Parameters<typeof import("./sports").sleeperTeam>[1]>(`/league/${leagueId}/rosters`),
   users: (leagueId: string) => get<Parameters<typeof import("./sports").sleeperTeam>[2]>(`/league/${leagueId}/users`),
   matchups: (leagueId: string, week: number) => get<NonNullable<Parameters<typeof import("./sports").sleeperTeam>[3]>>(`/league/${leagueId}/matchups/${week}`),
+  transactions: (leagueId: string, week: number) => get<import("./fantasy-wrap").STx[] | null>(`/league/${leagueId}/transactions/${week}`),
+  rawMatchups: (leagueId: string, week: number) => get<import("./fantasy-wrap").SMatchup[] | null>(`/league/${leagueId}/matchups/${week}`),
+  /** Every NFL player (a few MB): Sleeper asks that this be fetched at most once a day, so only a wrap-up uses it. */
+  players: () => get<Record<string, import("./fantasy-wrap").SPlayer>>("/players/nfl"),
   draft: (draftId: string) => get<{ start_time?: number | null; status?: string } | null>(`/draft/${draftId}`),
 };

@@ -335,6 +335,7 @@ export const HELP: HelpTopic[] = [
       "Sleeper: enter your Sleeper username and tap Connect. This season's leagues come in with your record, place in the standings, points and every week's score. Sync now brings it up to date.",
       "ESPN, Yahoo and other leagues: tap 📷 From a screenshot and pick a screenshot of the standings or your matchup. Claude reads only that screenshot; check what it filled in, then Save. 📷 Update on a league does the same later in the season. Or + Add a league and type it in.",
       "Add a league's buy-in and what you won to see how the season came out.",
+      "🏆 Season wrap-up (on a league once it has weekly scores): your record and finish, money in and out, last season compared, best and worst weeks, closest games, streaks and head-to-head. For Sleeper leagues, Get players & trades adds your top scorers, the pickups that paid off, how each trade worked out (points after the trade on both sides) and points left on your bench. It's saved, so past seasons keep theirs.",
       "Contests: office pick'em, brackets, survivor pools. Add the buy-in, when picks are due and where you stand. Deadlines and draft times show on your Calendar under Sports.",
       "Season: a year's buy-ins and winnings added up.",
     ],

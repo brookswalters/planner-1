@@ -1,5 +1,6 @@
 "use client";
 // Fantasy leagues: Sleeper syncs on its own; ESPN, Yahoo and others by screenshot or by hand.
+import Link from "next/link";
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { PLATFORMS, record, type FantasyShot, type League, type Platform } from "@/lib/sports";
@@ -212,6 +213,11 @@ function LeagueCard({ api, l, onEdit, onShot }: { api: SportsApi; l: League; onE
         <button type="button" className="btn-ghost text-sm" onClick={onEdit} aria-label={`Edit ${l.name}`}>
           Edit
         </button>
+        {weeks.length > 0 && (
+          <Link href={`/sports/wrap?league=${l.id}`} className="btn-ghost text-sm">
+            🏆 Season wrap-up
+          </Link>
+        )}
         {onShot && l.platform !== "sleeper" && <ShotButton<{ fantasy: FantasyShot }> mode="fantasy" label="📷 Update" className="btn-ghost text-sm" onRead={onShot} />}
       </div>
     </article>
