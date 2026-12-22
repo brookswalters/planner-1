@@ -18,6 +18,12 @@ import {
   billFinished,
   ordinal,
   planGroup,
+  planEntries,
+  rangeLabel,
+  hasRange,
+  variesSpread,
+  VARIES_PLAN_LABEL,
+  type VariesPlan,
   shortDay,
   signed,
   type Account,
@@ -68,7 +74,9 @@ function MoneyPage({ api, today }: { api: MoneyApi; today: string }) {
   const start = api.checking?.balance ?? 0;
   const asOf = api.checking?.as_of ?? today;
   const cushion = api.settings?.cushion ?? 0;
-  const rows = useMemo(() => forecastRows(start, api.entries), [start, api.entries]);
+  const plan: VariesPlan = (api.settings?.varies_plan as VariesPlan | undefined) ?? "high";
+  const rows = useMemo(() => forecastRows(start, planEntries(api.entries, plan)), [start, api.entries, plan]);
+  const spread = variesSpread(api.entries, plan);
   const low = lowPoint(start, asOf, rows);
   const gap = Math.round((low.bal - cushion) * 100) / 100;
   const stats = forecastStats(rows);
@@ -104,6 +112,30 @@ function MoneyPage({ api, today }: { api: MoneyApi; today: string }) {
           "Add your bills, paychecks and card payments to see where your balance is headed."
         )}
       </p>
+      {spread.count > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600 dark:text-stone-400" role="group" aria-label="Bills that vary">
+          <span>
+            {spread.count} bill{spread.count === 1 ? "" : "s"} that var{spread.count === 1 ? "ies" : "y"}, planned at the
+          </span>
+          <select
+            className="input w-auto! py-1! text-sm"
+            value={plan}
+            aria-label="Plan bills that vary at"
+            onChange={(e) => void api.run((sb) => sb.from("money_settings").update({ varies_plan: e.target.value }).eq("user_id", api.settings!.user_id))}
+          >
+            {(Object.keys(VARIES_PLAN_LABEL) as VariesPlan[]).map((k) => (
+              <option key={k} value={k}>
+                {VARIES_PLAN_LABEL[k].toLowerCase()}
+              </option>
+            ))}
+          </select>
+          <span className="basis-full sm:basis-auto">
+            {plan !== "low" && spread.better > 0 ? `If they come in low you'd have ${money(spread.better)} more` : ""}
+            {plan !== "low" && spread.better > 0 && plan !== "high" && spread.worse > 0 ? "; if high, " : ""}
+            {plan !== "high" && spread.worse > 0 ? `${plan === "low" ? "If they come in high you'd have " : ""}${money(spread.worse)} less` : ""}.
+          </span>
+        </div>
+      )}
       <dl className="grid grid-cols-3 gap-2 border-y border-stone-200 py-3 text-sm text-stone-500 dark:border-stone-800">
         <div>
           <dd className="tnum text-lg font-semibold text-stone-900 dark:text-stone-100">{stats.end ? money(stats.end.bal) : "—"}</dd>
@@ -188,7 +220,7 @@ function ForecastTab({
                   className="-my-2 -ml-2 grid h-11 w-11 place-items-center"
                   aria-pressed={r.done}
                   aria-label={`Mark ${r.name} cleared`}
-                  onClick={() => toggle(r)}
+                  onClick={() => (r.estimated && r.amount_high != null && !r.done ? setEdit(r) : toggle(r))}
                 >
                   <span
                     className={`grid h-6 w-6 place-items-center rounded-md border-[1.5px] ${r.done ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900" : "border-stone-400"}`}
@@ -201,13 +233,18 @@ function ForecastTab({
                   <div className="text-sm text-stone-500">
                     {dayLabel(r.on_date)}
                     {r.note ? `, ${r.note}` : ""}
-                    {r.kind === "card" && r.amount === 0 && <span className="text-red-700 dark:text-red-400"> Enter amount</span>}
+                    {r.estimated && r.amount_high != null ? (
+                      <span className="text-amber-700 dark:text-amber-400"> · Estimate {rangeLabel(r.amount_low, r.amount_high)}, enter amount</span>
+                    ) : (
+                      r.kind === "card" && r.amount === 0 && <span className="text-red-700 dark:text-red-400"> Enter amount</span>
+                    )}
                   </div>
                 </button>
                 <button className="text-right" onClick={() => setEdit(r)}>
                   <div
                     className={`tnum font-semibold ${r.done ? "text-stone-400" : r.amount > 0 ? "text-emerald-700 dark:text-emerald-400" : r.kind === "savings" ? "text-blue-700 dark:text-blue-400" : ""}`}
                   >
+                    {r.estimated && r.amount_high != null && !r.done ? "≈ " : ""}
                     {signed(r.amount)}
                   </div>
                   <div className={`tnum text-sm ${r.bal < cushion ? "font-semibold text-red-700 dark:text-red-400" : "text-stone-500"}`}>
@@ -222,7 +259,7 @@ function ForecastTab({
       <button className="btn-primary mt-4" onClick={() => setEdit({})}>
         Add entry
       </button>
-      <EntrySheet api={api} entry={edit} defaultDate={today > asOf ? today : asOf} onClose={() => setEdit(null)} />
+      <EntrySheet api={api} entry={edit?.id ? (api.entries.find((x) => x.id === edit.id) ?? edit) : edit} defaultDate={today > asOf ? today : asOf} onClose={() => setEdit(null)} />
     </section>
   );
 }
@@ -327,7 +364,8 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
   };
   const fill = async () => {
     const add = fillMonth(api.recurring, api.entries, ym, asOf);
-    if (add.length) await api.run((sb) => sb.from("money_entries").insert(add));
+    const err = add.length ? await api.run((sb) => sb.from("money_entries").insert(add)) : null;
+    if (err) return setMsg(`Couldn't fill in ${monthLabel(ym)}: ${err}`);
     setMsg(
       add.length
         ? `Added ${add.length} bill${add.length === 1 ? "" : "s"} and paycheck${add.length === 1 ? "" : "s"} to ${monthLabel(ym)}'s forecast.`
@@ -387,6 +425,7 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
           className={`tnum shrink-0 font-semibold ${r.amount > 0 ? "text-emerald-700 dark:text-emerald-400" : r.kind === "savings" ? "text-blue-700 dark:text-blue-400" : ""}`}
         >
           {r.amount === 0 ? "Varies" : signed(r.amount)}
+          {hasRange(r) && <span className="block text-xs font-normal text-stone-500">{rangeLabel(r.amount_low, r.amount_high)}</span>}
         </span>
       </button>
       {finishedRow && (

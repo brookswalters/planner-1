@@ -11,6 +11,7 @@ import {
   monthlyCost,
   num,
   payoff,
+  rangeLabel,
   type Account,
   type AccountKind,
   type Budget,
@@ -137,16 +138,24 @@ export function EntrySheet({ api, entry, defaultDate, onClose }: { api: MoneyApi
 function EntryForm({ api, entry, defaultDate, onClose }: { api: MoneyApi; entry: Partial<Entry>; defaultDate: string; onClose: () => void }) {
   const [name, setName] = useState(entry.name ?? "");
   const [date, setDate] = useState(entry.on_date ?? defaultDate);
-  const [amount, setAmount] = useState(entry.amount ? String(Math.abs(entry.amount)) : "");
+  const est = !!entry.estimated && entry.amount_high != null;
+  const [amount, setAmount] = useState(entry.amount && !est ? String(Math.abs(entry.amount)) : "");
   const [inflow, setInflow] = useState(num(entry.amount) > 0);
   const [kind, setKind] = useState<EntryKind>(entry.kind ?? "bill");
   const [note, setNote] = useState(entry.note ?? "");
   const [accountId, setAccountId] = useState(entry.account_id ?? "");
   const [error, setError] = useState<string | null>(null);
   const debts = api.accounts.filter((a) => a.kind !== "checking");
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const row = { name: name.trim(), on_date: date, amount: (inflow ? 1 : -1) * parseAmt(amount), kind, note: orNull(note), account_id: accountId || null };
+    void commit(false);
+  };
+  const commit = async (paid: boolean) => {
+    const base = { name: name.trim(), on_date: date, kind, note: orNull(note), account_id: accountId || null };
+    // An estimate keeps its range until you type what it came to.
+    const row: Record<string, unknown> = { ...base };
+    if (!(est && amount.trim() === "")) Object.assign(row, { amount: (inflow ? 1 : -1) * parseAmt(amount), estimated: false });
+    if (paid) Object.assign(row, { done: true, cleared_on: todayCT() });
     const err = await api.run((sb) => (entry.id ? sb.from("money_entries").update(row).eq("id", entry.id) : sb.from("money_entries").insert(row)));
     if (err) setError(err);
     else onClose();
@@ -165,10 +174,22 @@ function EntryForm({ api, entry, defaultDate, onClose }: { api: MoneyApi; entry:
         <Field label="Date">
           <input type="date" className="input" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field label="Amount">
-          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+        <Field label={est ? "What it came to" : "Amount"}>
+          <input
+            className="input"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={est ? rangeLabel(entry.amount_low, entry.amount_high) : "0.00"}
+          />
         </Field>
       </div>
+      {est && (
+        <p className="text-sm text-amber-800 dark:text-amber-300">
+          An estimate: usually {rangeLabel(entry.amount_low, entry.amount_high)}. Type the real amount from the statement, or leave it blank to keep
+          the estimate.
+        </p>
+      )}
       <Dir inflow={inflow} onChange={setInflow} />
       <div className="grid grid-cols-2 gap-2">
         <Field label="Type">
@@ -202,6 +223,11 @@ function EntryForm({ api, entry, defaultDate, onClose }: { api: MoneyApi; entry:
       <Field label="Note (optional)">
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Estimate, includes new charges…" />
       </Field>
+      {est && !entry.done && (
+        <button type="button" className="btn-outline w-full" disabled={amount.trim() === "" || !name.trim()} onClick={() => void commit(true)}>
+          Save and mark paid
+        </button>
+      )}
       <Actions onDelete={entry.id ? del : undefined} onCancel={onClose} saveLabel={entry.id ? "Save" : "Add"} error={error} />
     </form>
   );
@@ -222,6 +248,10 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
   const [inflow, setInflow] = useState(num(item.amount) > 0);
   const [kind, setKind] = useState<EntryKind>(item.kind ?? "bill");
   const [freq, setFreq] = useState(item.freq ?? "monthly");
+  // A bill that changes each month: no set amount, a low and a high instead.
+  const [varies, setVaries] = useState(!!item.id && num(item.amount) === 0);
+  const [low, setLow] = useState(item.amount_low != null ? String(item.amount_low) : "");
+  const [high, setHigh] = useState(item.amount_high != null ? String(item.amount_high) : "");
   const [day, setDay] = useState(String(item.day ?? 1));
   const [anchor, setAnchor] = useState(item.anchor ?? asOf);
   const [end, setEnd] = useState(item.end_on ?? "");
@@ -259,6 +289,10 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
       : null;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    const lo = varies && low.trim() ? parseAmt(low) : null;
+    const hi = varies && high.trim() ? parseAmt(high) : null;
+    if (varies && lo != null && hi == null) return setError("Add the high end too, or leave both blank.");
+    if (lo != null && hi != null && lo > hi) return setError("The low end is more than the high end.");
     let acct = accountId || null;
     if (!inflow && balNum != null) {
       if (owes) {
@@ -274,7 +308,9 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
     }
     const row = {
       name: name.trim(),
-      amount: (inflow ? 1 : -1) * parseAmt(amount) || 0,
+      amount: varies ? 0 : (inflow ? 1 : -1) * parseAmt(amount) || 0,
+      amount_low: hi != null ? (lo ?? 0) : null,
+      amount_high: hi,
       kind,
       freq,
       day: freq === "monthly" ? Math.min(31, Math.max(1, parseInt(day) || 1)) : null,
@@ -288,8 +324,20 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
       account_id: acct,
     };
     const err = await api.run((sb) => (item.id ? sb.from("money_recurring").update(row).eq("id", item.id) : sb.from("money_recurring").insert(row)));
-    if (err) setError(err);
-    else onClose();
+    if (err) return setError(err);
+    if (item.id) {
+      // Payments already in the forecast that aren't paid yet follow the new range (or the new set amount).
+      const open = api.entries.filter((x) => x.recurring_id === item.id && !x.done && !x.settled && (x.estimated || num(x.amount) === 0));
+      if (open.length) {
+        const upd =
+          hi != null
+            ? { amount_low: lo ?? 0, amount_high: hi, estimated: true, amount: -hi }
+            : { amount_low: null, amount_high: null, estimated: false, amount: row.amount };
+        const e2 = await api.run((sb) => sb.from("money_entries").update(upd).in("id", open.map((x) => x.id)));
+        if (e2) return setError(e2);
+      }
+    }
+    onClose();
   };
   const del = async () => {
     const err = await stopBill(api, item as Recurring, today);
@@ -298,13 +346,23 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
   };
   return (
     <form className="space-y-3" onSubmit={save}>
-      <p className="text-sm text-stone-500">Leave the amount at 0 for card payments that change each month. They show up flagged so you fill them in.</p>
+      <p className="text-sm text-stone-500">
+        For a card payment or a bill that changes each month, tick Changes each month and give a low and a high. The forecast plans with it
+        until you enter the real amount.
+      </p>
       <Field label="Name">
         <input className="input" required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Amount">
-          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+          <input
+            className="input disabled:bg-stone-100 dark:disabled:bg-stone-800"
+            inputMode="decimal"
+            value={varies ? "" : amount}
+            disabled={varies}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={varies ? "Varies" : "0"}
+          />
         </Field>
         <Field label="Type">
           <select
@@ -325,6 +383,31 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
         </Field>
       </div>
       <Dir inflow={inflow} onChange={setInflow} />
+      {!inflow && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={varies} onChange={(e) => setVaries(e.target.checked)} />
+            Changes each month
+          </label>
+          {varies && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Usually at least">
+                  <input className="input" inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} placeholder="Low" />
+                </Field>
+                <Field label="At most">
+                  <input className="input" inputMode="decimal" value={high} onChange={(e) => setHigh(e.target.value)} placeholder="High" />
+                </Field>
+              </div>
+              <p className="text-xs text-stone-500">
+                {high.trim()
+                  ? "Each month it lands in the forecast as an estimate. Pick which end to plan for on the Forecast tab, and enter the real amount when the statement comes."
+                  : "Leave these blank and it lands at $0, flagged so you fill it in."}
+              </p>
+            </>
+          )}
+        </div>
+      )}
       {!inflow && (
         <div className="space-y-1">
           <Field label={linked && !owes && isLiability(linked.kind) ? `Balance left (on ${linked.name})` : "Balance left (optional)"}>

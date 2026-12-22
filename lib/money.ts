@@ -9,6 +9,8 @@ export type MoneySettings = {
   cushion: number;
   checking_account_id: string | null;
   set_up_at: string | null;
+  /** Which end of a bill's range the forecast plans with. */
+  varies_plan?: "low" | "mid" | "high";
   import_remind?: boolean;
   import_nudged_on?: string | null;
   last_import_at?: string | null;
@@ -45,6 +47,9 @@ export type Recurring = {
   in_forecast: boolean;
   account_id: string | null;
   active: boolean;
+  /** A bill that changes each month (amount 0): about how low and how high it runs. */
+  amount_low?: number | null;
+  amount_high?: number | null;
 };
 export type Entry = {
   id: string;
@@ -59,6 +64,10 @@ export type Entry = {
   cleared_on: string | null;
   settled: boolean;
   created_at?: string;
+  /** Copied from a bill that varies; while `estimated`, the forecast plans with this range. */
+  amount_low?: number | null;
+  amount_high?: number | null;
+  estimated?: boolean;
 };
 export type Txn = {
   id?: string;
@@ -214,7 +223,21 @@ export function fillMonth(recurring: Recurring[], entries: Entry[], ym: string, 
     for (const d of datesInMonth(r, ym, asOf)) {
       const dup = [...entries, ...added].some((e) => e.on_date === d && (e.recurring_id === r.id || e.name.toLowerCase() === r.name.toLowerCase()));
       if (dup) continue;
-      added.push({ recurring_id: r.id, account_id: r.account_id, on_date: d, name: r.name, amount: num(r.amount), kind: r.kind, note: null });
+      const range = hasRange(r);
+      added.push({
+        recurring_id: r.id,
+        account_id: r.account_id,
+        on_date: d,
+        name: r.name,
+        // A bill that varies starts at the high end; the forecast re-plans it from the range.
+        amount: range ? -num(r.amount_high) : num(r.amount),
+        kind: r.kind,
+        note: null,
+        // Every row has the same keys: a multi-row insert needs that.
+        amount_low: range ? (r.amount_low ?? 0) : null,
+        amount_high: range ? num(r.amount_high) : null,
+        estimated: range,
+      });
     }
   }
   return added;
@@ -276,7 +299,8 @@ export function grossSpent(txns: Txn[], category: string, ym: string) {
 
 /** What a recurring item costs you per month (your share if it's split; every-2-weeks ≈ 26/12; yearly ÷ 12). */
 export function monthlyCost(r: Recurring) {
-  const amt = Math.abs(r.share ?? num(r.amount));
+  // A bill that varies counts at the middle of its range.
+  const amt = Math.abs(r.share ?? (hasRange(r) ? (num(r.amount_low) + num(r.amount_high)) / 2 : num(r.amount)));
   return r2(r.freq === "biweekly" ? (amt * 26) / 12 : r.freq === "yearly" ? amt / 12 : amt);
 }
 
@@ -553,3 +577,43 @@ export function billFinished(r: Recurring, accounts: Pick<Account, "id" | "kind"
   if (a && (a.kind === "plan" || a.kind === "loan") && num(a.balance) <= 0) return "paid";
   return null;
 }
+
+// ---- bills that vary (a low and a high) ----------------------------------------------------------
+
+export type VariesPlan = "low" | "mid" | "high";
+export const VARIES_PLAN_LABEL: Record<VariesPlan, string> = { low: "Low end", mid: "Middle", high: "High end" };
+
+/** A bill with no set amount but a range to plan with. */
+export const hasRange = (r: Pick<Recurring, "amount" | "amount_high">) => num(r.amount) === 0 && r.amount_high != null && num(r.amount_high) > 0;
+
+const pick = (low: number, high: number, plan: VariesPlan) => r2(plan === "low" ? low : plan === "mid" ? (low + high) / 2 : high);
+
+/** What the forecast plans for an entry: its amount, or for an estimate, the chosen end of its range. */
+export function plannedAmount(e: Pick<Entry, "amount" | "amount_low" | "amount_high" | "estimated">, plan: VariesPlan) {
+  if (!e.estimated || e.amount_high == null) return num(e.amount);
+  return -pick(num(e.amount_low), num(e.amount_high), plan);
+}
+
+/** Entries with estimates re-planned, for the forecast. */
+export const planEntries = (entries: Entry[], plan: VariesPlan) =>
+  entries.map((e) => (e.estimated && e.amount_high != null ? { ...e, amount: plannedAmount(e, plan) } : e));
+
+/**
+ * How much the estimates still open could swing the forecast: how many, and how much more you'd have if
+ * they all came in low, or less if they all came in high, against the plan.
+ */
+export function variesSpread(entries: Entry[], plan: VariesPlan) {
+  const open = entries.filter((e) => e.estimated && e.amount_high != null && !e.done && !e.settled);
+  let better = 0;
+  let worse = 0;
+  for (const e of open) {
+    const planned = -plannedAmount(e, plan);
+    better += planned - num(e.amount_low);
+    worse += num(e.amount_high) - planned;
+  }
+  return { count: open.length, better: r2(better), worse: r2(worse) };
+}
+
+/** "$200–$450" */
+export const rangeLabel = (low: number | null | undefined, high: number | null | undefined) =>
+  `${money(num(low)).replace(/\.00$/, "")}–${money(num(high)).replace(/\.00$/, "")}`;

@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-23-bill-ranges",
+    date: "2026-12-23",
+    title: "Bills that vary",
+    items: [
+      "Money → Bills → a bill → Changes each month: give a low and a high (a card payment, utilities). Instead of $0, each month lands in the forecast as an estimate.",
+      "Forecast: pick whether to plan for the high end, the middle or the low end, and see how much more or less you'd have if they come in the other way.",
+      "Tap an estimate to type what it came to (or Save and mark paid). Its Pay task shows the range.",
+    ],
+    href: "/money?tab=bills",
+  },
+  {
     id: "2026-12-23-apartments",
     date: "2026-12-23",
     title: "Apartment search",
