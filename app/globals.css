@@ -51,6 +51,22 @@ html {
   @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base text-stone-900 outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:focus:ring-stone-700;
 }
 
+/* iOS Safari gives date inputs a native minimum width, so in a two-column form they spill into the next
+   field. Let them shrink to their column like any other input. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 2.875rem;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 @utility pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 0px);
 }

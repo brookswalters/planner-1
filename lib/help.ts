@@ -499,6 +499,7 @@ export const HELP: HelpTopic[] = [
       "Yearly bills (Bills): add things you pay once a year with their next due date. It shows the monthly (and per-paycheck) amount to set aside; Track it in Goals keeps a Yearly bills goal in step. The bill itself lands in the forecast in its month.",
       "Bills → Subscriptions found: charges that repeat about monthly (or yearly) at about the same price and aren't a bill yet. New ones and price increases are tagged. + Bill opens a new bill filled in (charged to a card means it stays out of the checking forecast); Not one stops offering it. When a bill's latest charge doesn't match the bill, Update bill fixes the amount.",
       "Bills without autopay become a “Pay …” task 3 days before they're due.",
+      "Bills with a balance (a payment plan or loan): open the bill and type Balance left. It shows how many payments are left and the payoff date (Set Ends fills it in), and the bill list shows what's left. Marking a payment paid, in Money or by checking off its Pay task, lowers the balance; un-marking puts it back. Credit card balances still come from statements.",
     ],
   },
   {

@@ -15,6 +15,7 @@ import {
   monthlyCost,
   netWorth,
   ordinal,
+  payoff,
   shortDay,
   signed,
   type Account,
@@ -341,6 +342,17 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
             {r.category ? ` · ${r.category}` : ""}
             {r.share != null && r.share !== Math.abs(r.amount) ? ` · your share ${money(r.share)}` : ""}
           </span>
+          {(() => {
+            const a = api.accounts.find((x) => x.id === r.account_id && (x.kind === "plan" || x.kind === "loan"));
+            if (!a) return null;
+            const p = payoff(r, a.balance, today);
+            return (
+              <span className="block text-sm text-stone-600 dark:text-stone-400">
+                {a.balance > 0 ? `${money(a.balance)} left` : "Paid off 🎉"}
+                {p ? ` · about ${p.payments} payment${p.payments === 1 ? "" : "s"}, done ${shortDay(p.last)}${p.last.slice(0, 4) !== today.slice(0, 4) ? ` ${p.last.slice(0, 4)}` : ""}` : ""}
+              </span>
+            );
+          })()}
         </span>
         <span
           className={`tnum shrink-0 font-semibold ${r.amount > 0 ? "text-emerald-700 dark:text-emerald-400" : r.kind === "savings" ? "text-blue-700 dark:text-blue-400" : ""}`}

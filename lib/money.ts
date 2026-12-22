@@ -499,3 +499,26 @@ export function nearMatches(rows: Txn[], have: Txn[], skip: Set<number> = new Se
   }
   return out;
 }
+
+// ---- bills with a balance (payment plans, loans) -------------------------------------------------
+
+/**
+ * How a balance pays off at a bill's amount: how many payments are left, when the last one lands and how
+ * much it is. Payments due from `from` on (the next one counts). Null without a balance or an amount.
+ */
+export function payoff(r: Pick<Recurring, "freq" | "day" | "anchor" | "amount" | "end_on">, balance: number, from: string) {
+  const pay = Math.abs(num(r.amount));
+  const bal = Math.max(0, num(balance));
+  if (!pay || !bal) return null;
+  const payments = Math.ceil(Math.round((bal / pay) * 1e6) / 1e6);
+  if (payments > 600) return null;
+  const dates: string[] = [];
+  let ym = monthOf(from);
+  for (let guard = 0; dates.length < payments && guard < 1200; guard++) {
+    for (const d of datesInMonth({ ...r, end_on: null } as Recurring, ym, from)) if (dates.length < payments) dates.push(d);
+    ym = addMonths(ym, 1);
+  }
+  if (dates.length < payments) return null;
+  const last = dates[payments - 1];
+  return { payments, last, lastAmount: Math.round((bal - pay * (payments - 1)) * 100) / 100, endsBefore: r.end_on ? r.end_on < last : false };
+}

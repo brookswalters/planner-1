@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-22-bill-balance",
+    date: "2026-12-22",
+    title: "Bills with a balance",
+    items: [
+      "Money → Bills → a bill → Balance left: type what you still owe on a payment plan or loan. It shows how many payments are left and when it's paid off, and “Set Ends” fills in the end date.",
+      "Marking a payment paid (in Money or by checking off its Pay task) lowers the balance; un-marking puts it back.",
+      "The bill list shows what's left on each one. Date boxes no longer spill into the next field on iPhone.",
+    ],
+    href: "/money?tab=bills",
+  },
+  {
     id: "2026-12-22-edit-today",
     date: "2026-12-22",
     title: "Customize Today",

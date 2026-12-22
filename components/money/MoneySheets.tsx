@@ -1,12 +1,15 @@
 "use client";
-import { todayCT } from "@/lib/time";
+import { prettyDateYear, todayCT } from "@/lib/time";
 import { useState, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import {
   ACCOUNT_KIND_LABEL,
   KIND_LABEL,
   NOT_SPENDING,
+  isLiability,
+  money,
   num,
+  payoff,
   type Account,
   type AccountKind,
   type Budget,
@@ -180,9 +183,32 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
   const [share, setShare] = useState(item.share != null ? String(item.share) : "");
   const [splitWith, setSplitWith] = useState(item.split_with ?? "");
   const [accountId, setAccountId] = useState(item.account_id ?? "");
+  const linked = api.accounts.find((a) => a.id === accountId);
+  // A balance lives on a payment plan or loan; a bill with none gets one made for it on save.
+  const owes = linked && (linked.kind === "plan" || linked.kind === "loan") ? linked : null;
+  const [balance, setBalance] = useState(owes ? String(owes.balance) : "");
   const [error, setError] = useState<string | null>(null);
+  const today = todayCT();
+  const balNum = balance.trim() === "" ? null : parseAmt(balance);
+  const plan =
+    !inflow && balNum
+      ? payoff({ freq, day: freq === "monthly" ? Math.min(31, Math.max(1, parseInt(day) || 1)) : null, anchor: freq !== "monthly" ? anchor : item.anchor ?? null, amount: parseAmt(amount), end_on: end || null }, balNum, today)
+      : null;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    let acct = accountId || null;
+    if (!inflow && balNum != null) {
+      if (owes) {
+        if (balNum !== Math.abs(num(owes.balance))) {
+          const err = await api.run((sb) => sb.from("accounts").update({ balance: balNum, as_of: today }).eq("id", owes.id));
+          if (err) return setError(err);
+        }
+      } else if (!linked || !isLiability(linked.kind)) {
+        const { data, error: err } = await api.supabase.from("accounts").insert({ name: name.trim() || "Payment plan", kind: "plan", balance: balNum, as_of: today }).select("id").single();
+        if (err) return setError(err.message);
+        acct = data.id;
+      }
+    }
     const row = {
       name: name.trim(),
       amount: (inflow ? 1 : -1) * parseAmt(amount) || 0,
@@ -196,7 +222,7 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
       in_forecast: inForecast,
       share: orNum(share),
       split_with: orNull(splitWith),
-      account_id: accountId || null,
+      account_id: acct,
     };
     const err = await api.run((sb) => (item.id ? sb.from("money_recurring").update(row).eq("id", item.id) : sb.from("money_recurring").insert(row)));
     if (err) setError(err);
@@ -236,6 +262,34 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
         </Field>
       </div>
       <Dir inflow={inflow} onChange={setInflow} />
+      {!inflow && (
+        <div className="space-y-1">
+          <Field label={linked && !owes && isLiability(linked.kind) ? `Balance left (on ${linked.name})` : "Balance left (optional)"}>
+            <input
+              className="input"
+              inputMode="decimal"
+              value={linked && !owes && isLiability(linked.kind) ? String(linked.balance) : balance}
+              disabled={!!linked && !owes && isLiability(linked.kind)}
+              onChange={(e) => setBalance(e.target.value)}
+              placeholder="What you still owe on it"
+            />
+          </Field>
+          {plan ? (
+            <p className="text-sm text-stone-600 dark:text-stone-400" role="status">
+              About {plan.payments} payment{plan.payments === 1 ? "" : "s"} left; {plan.payments === 1 ? "due" : "the last one"} {prettyDateYear(plan.last, today)}
+              {plan.lastAmount !== parseAmt(amount) ? ` (${money(plan.lastAmount)})` : ""}.{" "}
+              {end !== plan.last && (
+                <button type="button" className="font-medium text-stone-900 underline dark:text-stone-100" onClick={() => setEnd(plan.last)}>
+                  Set Ends to {prettyDateYear(plan.last, today)}
+                </button>
+              )}
+            </p>
+          ) : (
+            !owes && balNum == null && <p className="text-xs text-stone-500">For a payment plan or loan: it goes down each time you mark a payment paid.</p>
+          )}
+          {owes && <p className="text-xs text-stone-500">Goes down when you mark a payment paid. Kept on {owes.name} under Accounts.</p>}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Field label="How often">
           <select className="input" value={freq} onChange={(e) => setFreq(e.target.value as Recurring["freq"])}>
