@@ -35,6 +35,7 @@ import {
 } from "@/lib/money";
 import { ForecastChart } from "./ForecastChart";
 import { ImportSheet } from "./ImportSheet";
+import { PaychecksTab } from "./Paychecks";
 import { ChargeAlerts, UpToDate, YearlyBills } from "./Upkeep";
 import { MoneySetup } from "./MoneySetup";
 import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet, stopBill } from "./MoneySheets";
@@ -43,9 +44,10 @@ import { MerchantRules, Subscriptions } from "./Subscriptions";
 import { useMoney, type MoneyApi } from "./useMoney";
 import { WrapUpTab } from "./WrapUp";
 
-type Tab = "forecast" | "spending" | "wrapup" | "bills" | "accounts" | "goals";
+type Tab = "forecast" | "paychecks" | "spending" | "wrapup" | "bills" | "accounts" | "goals";
 const TABS: { id: Tab; label: string }[] = [
   { id: "forecast", label: "Forecast" },
+  { id: "paychecks", label: "Paychecks" },
   { id: "spending", label: "Spending" },
   { id: "wrapup", label: "Wrap-up" },
   { id: "bills", label: "Bills" },
@@ -168,6 +170,7 @@ function MoneyPage({ api, today }: { api: MoneyApi; today: string }) {
       </nav>
 
       {tab === "forecast" && <ForecastTab api={api} rows={rows} asOf={asOf} cushion={cushion} today={today} />}
+      {tab === "paychecks" && <PaychecksTab rows={rows} start={start} asOf={asOf} cushion={cushion} />}
       {tab === "spending" && <SpendingTab api={api} today={today} />}
       {tab === "wrapup" && <WrapUpTab api={api} today={today} />}
       {tab === "bills" && <BillsTab api={api} asOf={asOf} today={today} />}

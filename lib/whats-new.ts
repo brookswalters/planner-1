@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-23-paycheck-plan",
+    date: "2026-12-23",
+    title: "Paycheck plan",
+    items: [
+      "Money → Paychecks: each upcoming paycheck with the bills and card payments due before the next one, what goes to savings, and what's left over.",
+      "A paycheck that doesn't cover its bills shows how much comes out of what's already in checking, and each stretch shows its lowest balance (red if it dips below your cushion).",
+    ],
+    href: "/money?tab=paychecks",
+  },
+  {
     id: "2026-12-23-bill-ranges",
     date: "2026-12-23",
     title: "Bills that vary",

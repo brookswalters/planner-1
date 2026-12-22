@@ -617,3 +617,67 @@ export function variesSpread(entries: Entry[], plan: VariesPlan) {
 /** "$200–$450" */
 export const rangeLabel = (low: number | null | undefined, high: number | null | undefined) =>
   `${money(num(low)).replace(/\.00$/, "")}–${money(num(high)).replace(/\.00$/, "")}`;
+
+// ---- paycheck plan -------------------------------------------------------------------------------
+
+export type PayPeriod = {
+  /** The paycheck that starts it; null for what's due before your next one (covered by checking). */
+  pay: Row | null;
+  start: string;
+  /** Last day before the next paycheck (null for the last period: through the end of the forecast). */
+  end: string | null;
+  incoming: number;
+  bills: Row[];
+  out: number;
+  savings: number;
+  /** In minus out and savings: what this paycheck leaves after its bills. */
+  left: number;
+  /** Balance before the period, at its lowest point, and when it ends. */
+  startBal: number;
+  low: { bal: number; date: string };
+  endBal: number;
+};
+
+/**
+ * The forecast split at each paycheck: what each one has to cover before the next lands, and what's left.
+ * Rows are the forecast's (with running balances, estimates already planned). Paid rows are skipped.
+ */
+export function payPeriods(start: number, asOf: string, rows: Row[], limit = 8): PayPeriod[] {
+  const open = rows.filter((r) => !r.done);
+  const isPay = (r: Row) => r.kind === "income" && num(r.amount) > 0;
+  const periods: PayPeriod[] = [];
+  let cur: PayPeriod | null = null;
+  let bal = start;
+  const begin = (pay: Row | null, date: string) => {
+    cur = { pay, start: date, end: null, incoming: 0, bills: [], out: 0, savings: 0, left: 0, startBal: bal, low: { bal: Infinity, date }, endBal: bal };
+    periods.push(cur);
+  };
+  for (const r of open) {
+    if (isPay(r)) {
+      // Two paychecks the same day (or a bonus) fold into one period.
+      const c = cur as PayPeriod | null;
+      if (!(c?.pay && c.pay.on_date === r.on_date)) {
+        if (c) c.end = addDaysISO(r.on_date, -1);
+        if (periods.length >= limit) break;
+        begin(r, r.on_date);
+      }
+    } else if (!cur) begin(null, asOf);
+    const p = cur as unknown as PayPeriod;
+    const amt = num(r.amount);
+    if (amt > 0) p.incoming = r2(p.incoming + amt);
+    else if (r.kind === "savings") p.savings = r2(p.savings - amt);
+    else {
+      p.out = r2(p.out - amt);
+      p.bills.push(r);
+    }
+    bal = r.bal;
+    p.endBal = bal;
+    if (bal < p.low.bal) p.low = { bal, date: r.on_date };
+  }
+  for (const p of periods) {
+    p.left = r2(p.incoming - p.out - p.savings);
+    if (p.low.bal === Infinity) p.low = { bal: p.startBal, date: p.start };
+  }
+  // Drop an empty lead-in.
+  return periods.filter((p) => p.pay || p.bills.length || p.savings);
+}
