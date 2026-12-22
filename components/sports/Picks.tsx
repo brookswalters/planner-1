@@ -21,6 +21,7 @@ import {
 } from "@/lib/sports";
 import { shortDay } from "@/lib/money";
 import { Err, H2, NetBars, ShotButton, fromLocalInput, moneyOrNull, plusMinus, toLocalInput, tone, usd } from "./parts";
+import { PicksYear } from "./PicksYear";
 import type { SportsApi } from "./useSports";
 
 const oddsText = (o: number | null) => (o == null ? "" : o > 0 ? `+${o}` : String(o));
@@ -152,6 +153,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
               ))}
             </p>
           )}
+          <PicksYear api={api} />
           <H2>Settled</H2>
           <ul className="card divide-y divide-stone-100 dark:divide-stone-800">
             {settled.slice(0, more ? 200 : 15).map((p) => {
