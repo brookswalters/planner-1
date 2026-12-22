@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-22-edit-today",
+    date: "2026-12-22",
+    title: "Customize Today",
+    items: [
+      "✏️ Edit Today (bottom of Today): untick any tile to hide it, and use the arrows to put the ones you care about first.",
+      "Top 3, the brain dump, the timeline and your tasks always stay. Hidden tiles stay on their own pages.",
+      "Your layout is saved to your account, so your phone and computer match. Reset to default puts it back.",
+    ],
+    href: "/",
+  },
+  {
     id: "2026-12-21-import-near",
     date: "2026-12-21",
     title: "Imports catch charges that posted late",

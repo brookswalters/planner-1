@@ -26,10 +26,12 @@ import { OnThisDayTile } from "@/components/memories/OnThisDayTile";
 import { PeopleTile } from "@/components/people/PeopleTile";
 import { PlayTile } from "@/components/play/PlayTile";
 import { WeatherStrip } from "@/components/weather/WeatherStrip";
+import { placed, type TileId } from "@/lib/today-layout";
 import { ctMinutesOf, longDate } from "@/lib/time";
 import type { Task } from "@/lib/types";
 import { BrainDump } from "./BrainDump";
 import { DueSoon } from "./DueSoon";
+import { EditToday } from "./EditToday";
 import { FocusMode } from "./FocusMode";
 import { Shutdown } from "./Shutdown";
 import { TaskList } from "./TaskList";
@@ -37,6 +39,7 @@ import { TaskSheet } from "./TaskSheet";
 import { Timeline } from "./Timeline";
 import { Top3 } from "./Top3";
 import { WeekPriorities } from "./WeekPriorities";
+import { useTodayLayout } from "./useTodayLayout";
 
 /** null until known (server render and hydration), so a tile placed by screen width mounts once, in its real spot. */
 function useMediaQuery(query: string): boolean | null {
@@ -58,14 +61,44 @@ export function TodayView() {
   const [shutdown, setShutdown] = useState(false);
   const [evening, setEvening] = useState(false);
   const wide = useMediaQuery("(min-width: 1024px)");
-  const reflect = (
-    <>
-      <OnThisDayTile />
-      <GoalsTile />
-      <WeekTile />
-      <SlippingTile onOpen={(t) => setOpenId(t.id)} />
-    </>
-  );
+  const { layout, save, synced } = useTodayLayout();
+  const [editing, setEditing] = useState(false);
+  const tile = (id: TileId) => {
+    switch (id) {
+      case "due": return <DueSoon key={id} />;
+      case "habits": return <HabitsTile key={id} />;
+      case "checkin": return <CheckinTile key={id} />;
+      case "plan": return <PlanNudgeTile key={id} />;
+      case "dinner": return <DinnerRateTile key={id} />;
+      case "money-nudge": return <MoneyNudgeTile key={id} />;
+      case "money-wrap": return <MoneyWrapTile key={id} />;
+      case "claude-limit": return <ClaudeLimitTile key={id} />;
+      case "reset": return <ResetTile key={id} />;
+      case "renewals": return <RenewalsTile key={id} />;
+      case "checkups": return <CheckupsTile key={id} />;
+      case "pet-shots": return <PetShotsTile key={id} />;
+      case "tomorrow": return <TomorrowTile key={id} />;
+      case "radar": return <RadarTile key={id} />;
+      case "weather": return <WeatherStrip key={id} />;
+      case "people": return <PeopleTile key={id} />;
+      case "us": return <UsTile key={id} />;
+      case "trip": return <TripTile key={id} />;
+      case "pets": return <HankTile key={id} />;
+      case "gym": return <GymTile key={id} />;
+      case "play": return <PlayTile key={id} />;
+      case "cards": return <CardsTile key={id} />;
+      case "backup": return <BackupNudge key={id} />;
+      case "on-this-day": return <OnThisDayTile key={id} />;
+      case "goals": return <GoalsTile key={id} />;
+      case "week": return <WeekTile key={id} />;
+      case "slipping": return <SlippingTile key={id} onOpen={(t) => setOpenId(t.id)} />;
+    }
+  };
+  // Until the layout is known nothing mounts, so a hidden tile never flashes (or loads its data).
+  const where = layout ? placed(layout) : null;
+  // Wide screens keep the reflective tiles under the timeline so the columns stay even; phones get one list.
+  const right = where ? (wide === true ? where.main : where.all) : [];
+  const reflect = where && wide === true ? where.reflect.map(tile) : null;
 
   useEffect(() => {
     const check = () => setEvening(ctMinutesOf(new Date()) >= 16 * 60 + 30);
@@ -118,41 +151,24 @@ export function TodayView() {
           {wide === false && <BrainDump />}
           <Timeline onOpen={open} />
           {/* Wide screens: the reflective tiles sit under the timeline so the columns stay even. */}
-          {wide === true && reflect}
+          {reflect}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           {wide === true && <BrainDump />}
           <TaskList onOpen={open} />
-          <DueSoon />
-          <HabitsTile />
-          <CheckinTile />
-          <PlanNudgeTile />
-          <DinnerRateTile />
-          <MoneyNudgeTile />
-          <MoneyWrapTile />
-          <ClaudeLimitTile />
-          <ResetTile />
-          <RenewalsTile />
-          <CheckupsTile />
-          <PetShotsTile />
-          <TomorrowTile />
-          <RadarTile />
-          <WeatherStrip />
-          <PeopleTile />
-          <UsTile />
-          <TripTile />
-          <HankTile />
-          <GymTile />
-          <PlayTile />
-          <CardsTile />
-          <BackupNudge />
-          {wide === false && reflect}
+          {wide !== null && right.map(tile)}
+          {layout && (
+            <button type="button" className="btn-ghost self-center text-sm text-stone-500" onClick={() => setEditing(true)}>
+              ✏️ Edit Today
+            </button>
+          )}
         </div>
       </div>
 
       <TaskSheet task={openTask} onClose={() => setOpenId(null)} />
       <Shutdown open={shutdown} onClose={() => setShutdown(false)} />
       {focus && <FocusMode onExit={() => setFocus(false)} />}
+      {editing && layout && <EditToday layout={layout} save={(l) => void save(l)} synced={synced} onClose={() => setEditing(false)} />}
     </div>
   );
 }

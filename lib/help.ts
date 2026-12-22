@@ -44,6 +44,7 @@ export const HELP: HelpTopic[] = [
       "Tap the circle to finish a task. Long-press a task to open it and change anything.",
       "Phone swipes: right = done, a little left = Tomorrow / Delete, all the way left = move to tomorrow. An Undo shows for 5 seconds.",
       "End of day: Shutdown walks you through what's done, what moves, and one line for your journal.",
+      "✏️ Edit Today (at the bottom): untick a tile to hide it, use ↑ ↓ to move it. Top 3, the brain dump, the timeline and your tasks always stay. Most tiles only appear when they have something for you. Saved to your account, so every device matches; Reset to default puts it back.",
     ],
     tips: [
       "The + button in the corner (or N on a keyboard) adds a task, event, grocery, Someday item or 1 on 1 topic from anywhere.",
