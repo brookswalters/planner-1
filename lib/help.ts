@@ -354,6 +354,21 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "apartments",
+    title: "Apartment search",
+    emoji: "🏢",
+    paths: ["/apartments"],
+    what: "Places you're looking at to rent, each person's rating and pros and cons, and a side-by-side compare. Shared with your person when you're paired in Us; otherwise just yours.",
+    steps: [
+      "+ Add a place: paste the listing text and tap Fill in from listing. Claude reads only what you paste and fills in rent, fees, deposit, beds, baths, pets, laundry and parking. Check it, add your commute, then Add.",
+      "What you need: set a budget (rent plus fees), bedrooms, a move-by date, must-haves and the longest commute. Each place shows where it falls short in amber, and what to ask about when the listing doesn't say.",
+      "Open a place to rate it (tap a star again to clear it) and add pros and cons. You each have your own rating and can remove only your own pros and cons; both of you see everything.",
+      "Where it stands: Saved, Tour booked (with a time), Toured, Applied, Approved, Signed, Passed or Gone. Passed and gone places sink to the bottom and hide until you show them.",
+      "Compare: tick two to four places, then Compare. Green marks the best on each line: cost a month, cost to move in, space, price per square foot, commute and ratings.",
+      "Pairing later: anything you saved on your own joins the shared search the first time you open it after pairing.",
+    ],
+  },
+  {
     id: "pets",
     title: "Pets",
     emoji: "🐾",

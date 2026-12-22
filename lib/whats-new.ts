@@ -13,6 +13,18 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-23-apartments",
+    date: "2026-12-23",
+    title: "Apartment search",
+    items: [
+      "Home → Apartment search (or More): save the places you like. Paste a listing and Claude fills in rent, fees, beds, pets, laundry and parking. It reads only what you paste.",
+      "Shared with your person when you're paired in Us. You each rate a place and add your own pros and cons, and see each other's.",
+      "Set what you need (budget, bedrooms, move-by date, pets, laundry, parking, commute) and each place shows where it falls short.",
+      "Tick two to four places and Compare puts them side by side: cost a month, cost to move in, space, price per square foot, ratings, pros and cons.",
+    ],
+    href: "/apartments",
+  },
+  {
     id: "2026-12-22-bills-tidy",
     date: "2026-12-22",
     title: "Finished bills",

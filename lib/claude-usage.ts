@@ -20,6 +20,7 @@ export const FEATURES = {
   sports_shot: "Sports screenshot",
   meals: "Meals",
   house: "House",
+  apartments: "Apartments",
   play: "Play",
   work: "Work",
   review: "Weekly review",

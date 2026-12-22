@@ -229,6 +229,9 @@ function HomePage({ h }: { h: HomeApi }) {
           <Link href="/house" className="btn-ghost">
             🏡 House hunting
           </Link>
+          <Link href="/apartments" className="btn-ghost">
+            🏢 Apartments
+          </Link>
           <button className="btn-ghost" onClick={() => setSettings(true)}>
             Settings
           </button>
