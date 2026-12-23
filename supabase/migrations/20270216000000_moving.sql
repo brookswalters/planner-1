@@ -2,6 +2,14 @@
 -- change-of-address list, packing by room and a budget). Shared with your person when you're paired in Us
 -- (scope = the couple, like Apartment search), otherwise yours alone. Never sent to Claude. Safe to run twice.
 
+-- Builds on Apartment search (its sharing and listings): run 20270214000000_apartments.sql first.
+do $$
+begin
+  if to_regprocedure('public.apt_scope()') is null or to_regclass('public.apt_listings') is null then
+    raise exception 'Run the Apartment search SQL (20270214000000_apartments.sql) first, then this file.';
+  end if;
+end $$;
+
 create table if not exists moves (
   id uuid primary key default gen_random_uuid(),
   scope uuid not null default apt_scope(),
