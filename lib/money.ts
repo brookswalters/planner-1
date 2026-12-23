@@ -215,6 +215,95 @@ export function datesInMonth(r: Pick<Recurring, "freq" | "day" | "anchor" | "end
 
 export type EntryDraft = Omit<Entry, "id" | "done" | "cleared_on" | "settled" | "created_at">;
 
+export type Drift = {
+  entry: Entry;
+  /** Set when the payment should come off the forecast. */
+  remove: string | null;
+  patch: Partial<Entry>;
+  /** Plain-language differences, e.g. "name: Old → New". */
+  changes: string[];
+};
+
+const daysApart = (a: string, b: string) => (Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 86_400_000;
+const usd = (v: number) => `$${Math.abs(v).toFixed(2)}`;
+
+/**
+ * Forecast payments (not paid, today or later) that no longer match the bill they came from: renamed, a new
+ * amount or range, kind, account or day, or a bill that was stopped, ended or taken out of the forecast.
+ * With `prev` (the bill before an edit), an amount only follows when the payment still had the old amount,
+ * so a month you changed by hand keeps its amount.
+ */
+export function billDrift(recurring: Recurring[], entries: Entry[], today: string, prev?: Recurring): Drift[] {
+  const byId = new Map(recurring.map((r) => [r.id, r]));
+  const taken = new Set(entries.map((e) => `${e.recurring_id}|${e.on_date}`));
+  const out: Drift[] = [];
+  const drop = (entry: Entry, why: string) => out.push({ entry, remove: why, patch: {}, changes: [] });
+  for (const e of entries) {
+    if (e.done || e.settled || e.on_date < today || !e.recurring_id) continue;
+    const r = byId.get(e.recurring_id);
+    // Money loads active bills only, so a payment whose bill isn't in the list belongs to one you stopped.
+    if (!r || !r.active) {
+      drop(e, "the bill was stopped");
+      continue;
+    }
+    if (!r.in_forecast) {
+      drop(e, "the bill isn't in the forecast anymore");
+      continue;
+    }
+    if (r.end_on && e.on_date > r.end_on) {
+      drop(e, "the bill ends before then");
+      continue;
+    }
+    const patch: Partial<Entry> = {};
+    const changes: string[] = [];
+    if (e.name !== r.name) {
+      patch.name = r.name;
+      changes.push(`name: ${e.name} → ${r.name}`);
+    }
+    if (e.kind !== r.kind) {
+      patch.kind = r.kind;
+      changes.push("type");
+    }
+    if ((e.account_id ?? null) !== (r.account_id ?? null)) {
+      patch.account_id = r.account_id ?? null;
+      changes.push("account");
+    }
+    if (hasRange(r)) {
+      // A month you already entered the real amount for keeps it.
+      const wasOld = !e.estimated && prev && !hasRange(prev) && num(e.amount) === num(prev.amount);
+      if ((e.estimated && (num(e.amount_low) !== num(r.amount_low) || num(e.amount_high) !== num(r.amount_high))) || wasOld) {
+        Object.assign(patch, { amount_low: r.amount_low ?? 0, amount_high: num(r.amount_high), amount: -num(r.amount_high), estimated: true });
+        changes.push(`amount: ${e.estimated ? rangeLabel(e.amount_low, e.amount_high) : usd(num(e.amount))} → ${rangeLabel(r.amount_low, r.amount_high)}`);
+      }
+    } else if (num(r.amount) !== 0 && (e.estimated || num(e.amount) !== num(r.amount))) {
+      if (e.estimated || !prev || num(e.amount) === num(prev.amount)) {
+        Object.assign(patch, { amount: num(r.amount), amount_low: null, amount_high: null, estimated: false });
+        changes.push(`amount: ${e.estimated ? rangeLabel(e.amount_low, e.amount_high) : usd(num(e.amount))} → ${usd(num(r.amount))}`);
+      }
+    }
+    const ym = e.on_date.slice(0, 7);
+    const dates = datesInMonth(r, ym, `${ym}-01`);
+    if (!dates.includes(e.on_date)) {
+      if (!dates.length) {
+        drop(e, "the bill isn't due that month anymore");
+        continue;
+      }
+      const to = dates.reduce((a, b) => (Math.abs(daysApart(b, e.on_date)) < Math.abs(daysApart(a, e.on_date)) ? b : a));
+      if (taken.has(`${r.id}|${to}`)) {
+        drop(e, "it's already in the forecast on the new day");
+        continue;
+      }
+      if (to >= today) {
+        patch.on_date = to;
+        changes.push(`day: ${dayLabel(e.on_date)} → ${dayLabel(to)}`);
+      }
+    }
+    if (Object.keys(patch).length) out.push({ entry: e, remove: null, patch, changes });
+  }
+  return out;
+}
+
+
 /** "Fill in month": every active recurring item that goes through checking, skipping anything already there. */
 export function fillMonth(recurring: Recurring[], entries: Entry[], ym: string, asOf: string): EntryDraft[] {
   const added: EntryDraft[] = [];

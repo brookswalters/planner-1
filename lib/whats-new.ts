@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-23-forecast-follows-bills",
+    date: "2026-12-23",
+    title: "Forecast follows your bills",
+    items: [
+      "Change a bill (its name, amount, range or day) and the payments already in your forecast change with it. Paid ones and a month you changed by hand stay as they are.",
+      "Payments that were added before a bill changed, or that are left over from a bill you stopped, now show in a card at the top of Forecast. Fix them all at once, one at a time, or keep one as is.",
+    ],
+    href: "/money",
+  },
+  {
     id: "2026-12-23-moving",
     date: "2026-12-23",
     title: "Moving plan",

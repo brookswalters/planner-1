@@ -32,13 +32,15 @@ import {
   type MoneyGoal,
   type Recurring,
   type Txn,
+  billDrift,
+  type Drift,
 } from "@/lib/money";
 import { ForecastChart } from "./ForecastChart";
 import { ImportSheet } from "./ImportSheet";
 import { PaychecksTab } from "./Paychecks";
 import { ChargeAlerts, UpToDate, YearlyBills } from "./Upkeep";
 import { MoneySetup } from "./MoneySetup";
-import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet, stopBill } from "./MoneySheets";
+import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSheet, UpdateBalanceSheet, stopBill, applyDrift } from "./MoneySheets";
 import { SpendingCharts } from "./SpendingCharts";
 import { MerchantRules, Subscriptions } from "./Subscriptions";
 import { useMoney, type MoneyApi } from "./useMoney";
@@ -188,6 +190,64 @@ const Tick = () => (
   </svg>
 );
 
+const KEEP = "money-drift-keep";
+const keyOf = (d: Drift) => `${d.entry.id}|${d.remove ?? JSON.stringify(d.patch)}`;
+
+/** Forecast payments that don't match their bill anymore (renamed, new amount or day, stopped): fix them here. */
+function OutOfStep({ api, today }: { api: MoneyApi; today: string }) {
+  const [kept, setKept] = useState<string[]>(() => {
+    try {
+      return typeof window === "undefined" ? [] : JSON.parse(localStorage.getItem(KEEP) ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const drift = billDrift(api.recurring, api.entries, today).filter((d) => !kept.includes(keyOf(d)));
+  if (!drift.length) return null;
+  const keep = (d: Drift) => {
+    const next = [...kept, keyOf(d)].slice(-200);
+    localStorage.setItem(KEEP, JSON.stringify(next));
+    setKept(next);
+  };
+  const fix = async (list: Drift[]) => {
+    setBusy(true);
+    setErr(await applyDrift(api, list));
+    setBusy(false);
+  };
+  return (
+    <div className="card my-3 space-y-2 border-amber-300 p-4 dark:border-amber-700" role="region" aria-label="Out of step with your bills">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">
+          {drift.length} {drift.length === 1 ? "payment doesn't" : "payments don't"} match your bills
+        </h3>
+        <button className="btn-primary" disabled={busy} onClick={() => void fix(drift)}>
+          {busy ? "Fixing…" : drift.length === 1 ? "Fix it" : `Fix all ${drift.length}`}
+        </button>
+      </div>
+      <p className="text-sm text-stone-500">These were added before the bill changed. Fixing updates them to match, or takes them off if the bill stopped.</p>
+      <ul className="text-sm">
+        {drift.map((d) => (
+          <li key={d.entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-200 py-2 dark:border-stone-800">
+            <span className="min-w-0 flex-1 basis-48">
+              <b className="font-medium">{d.entry.name}</b> · {dayLabel(d.entry.on_date)}
+              <span className="block text-stone-500">{d.remove ? `Take off: ${d.remove}` : d.changes.join(" · ") || "Update to match the bill"}</span>
+            </span>
+            <button className="btn-outline py-1!" disabled={busy} onClick={() => void fix([d])} aria-label={`Fix ${d.entry.name} on ${dayLabel(d.entry.on_date)}`}>
+              {d.remove ? "Take off" : "Update"}
+            </button>
+            <button className="btn-ghost py-1!" onClick={() => keep(d)} aria-label={`Keep ${d.entry.name} on ${dayLabel(d.entry.on_date)} as is`}>
+              Keep as is
+            </button>
+          </li>
+        ))}
+      </ul>
+      {err && <p className="text-sm text-red-700">{err}</p>}
+    </div>
+  );
+}
+
 function ForecastTab({
   api,
   rows,
@@ -211,6 +271,7 @@ function ForecastTab({
     );
   return (
     <section aria-label="Forecast">
+      <OutOfStep api={api} today={today} />
       {rows.length === 0 && <p className="py-6 text-stone-500">Nothing scheduled yet. Add an entry, or fill in a month from Bills.</p>}
       <ul>
         {rows.map((r, i) => {

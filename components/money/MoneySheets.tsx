@@ -20,6 +20,8 @@ import {
   type MoneyGoal,
   type Recurring,
   type Txn,
+  billDrift,
+  type Drift,
 } from "@/lib/money";
 import { billName, merchantKey, sameMerchant } from "@/lib/money-merchants";
 import type { MoneyApi } from "./useMoney";
@@ -60,6 +62,20 @@ function Dir({ inflow, onChange }: { inflow: boolean; onChange: (v: boolean) => 
  * Stop a bill or paycheck: it leaves Bills, its unpaid payments after today leave the forecast (with their
  * open Pay tasks), and a paid-off plan that nothing else pays goes from Accounts. Paid ones stay.
  */
+/** Bring forecast payments in line with their bills: update the ones that changed, remove the ones that shouldn't be there. */
+export async function applyDrift(api: MoneyApi, drift: Drift[]): Promise<string | null> {
+  if (!drift.length) return null;
+  const gone = drift.filter((d) => d.remove).map((d) => d.entry.id);
+  return api.run(async (sb) => {
+    if (gone.length) {
+      const { error } = await sb.from("money_entries").delete().in("id", gone);
+      if (error) return { error };
+    }
+    const res = await Promise.all(drift.filter((d) => !d.remove).map((d) => sb.from("money_entries").update(d.patch).eq("id", d.entry.id)));
+    return { error: res.find((r) => r.error)?.error ?? null };
+  });
+}
+
 export async function stopBill(api: MoneyApi, r: Pick<Recurring, "id" | "account_id">, today: string): Promise<string | null> {
   const sb = api.supabase;
   const { data: future, error: e1 } = await sb
@@ -326,16 +342,11 @@ function RecurringForm({ api, item, asOf, onClose }: { api: MoneyApi; item: Part
     const err = await api.run((sb) => (item.id ? sb.from("money_recurring").update(row).eq("id", item.id) : sb.from("money_recurring").insert(row)));
     if (err) return setError(err);
     if (item.id) {
-      // Payments already in the forecast that aren't paid yet follow the new range (or the new set amount).
-      const open = api.entries.filter((x) => x.recurring_id === item.id && !x.done && !x.settled && (x.estimated || num(x.amount) === 0));
-      if (open.length) {
-        const upd =
-          hi != null
-            ? { amount_low: lo ?? 0, amount_high: hi, estimated: true, amount: -hi }
-            : { amount_low: null, amount_high: null, estimated: false, amount: row.amount };
-        const e2 = await api.run((sb) => sb.from("money_entries").update(upd).in("id", open.map((x) => x.id)));
-        if (e2) return setError(e2);
-      }
+      // Payments already in the forecast that aren't paid yet follow the bill: its name, amount or range, day.
+      const prev = item as Recurring;
+      const now = { ...prev, ...row, active: prev.active ?? true } as Recurring;
+      const e2 = await applyDrift(api, billDrift([now], api.entries.filter((x) => x.recurring_id === prev.id), today, prev));
+      if (e2) return setError(e2);
     }
     onClose();
   };
