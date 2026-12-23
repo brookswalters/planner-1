@@ -71,6 +71,15 @@ export function ApartmentsView() {
         </p>
       </header>
 
+      {(() => {
+        const signed = a.listings.find((l) => l.status === "signed");
+        return signed ? (
+          <Link href={`/moving?from=${signed.id}`} className="card block p-4 hover:bg-stone-50 dark:hover:bg-stone-900">
+            <span className="font-semibold">🎉 Signed: {signed.name}</span>
+            <span className="block text-sm text-stone-600 dark:text-stone-400">Open the moving plan: a countdown checklist, new-address list, packing and budget →</span>
+          </Link>
+        ) : null;
+      })()}
       <NeedsCard a={a} />
 
       <div className="flex flex-wrap items-center gap-2">

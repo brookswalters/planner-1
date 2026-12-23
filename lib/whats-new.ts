@@ -13,6 +13,17 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-23-moving",
+    date: "2026-12-23",
+    title: "Moving plan",
+    items: [
+      "Home → Moving plan (or tap the Signed banner in Apartment search): pick move day and get a checklist that counts back from it, from giving notice to getting the deposit back. Change the date and every step moves with it.",
+      "New address: a list of everywhere to update. Packing: tick each room once it's boxed (your Home inventory's rooms are already there). Budget: movers, deposit, first month and more, with what's paid.",
+      "Shared with your person when you're paired in Us; tap a step's name chip to say who's doing it. Today shows what's due this week in the last 90 days before the move.",
+    ],
+    href: "/moving",
+  },
+  {
     id: "2026-12-23-paycheck-plan",
     date: "2026-12-23",
     title: "Paycheck plan",

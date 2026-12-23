@@ -3,7 +3,7 @@
 
 export type TileId =
   | "due" | "habits" | "checkin" | "plan" | "dinner" | "money-nudge" | "money-wrap" | "claude-limit" | "reset"
-  | "renewals" | "checkups" | "pet-shots" | "tomorrow" | "radar" | "weather" | "people" | "us" | "trip" | "pets"
+  | "renewals" | "checkups" | "pet-shots" | "tomorrow" | "radar" | "weather" | "people" | "us" | "trip" | "move" | "pets"
   | "gym" | "play" | "cards" | "backup" | "on-this-day" | "goals" | "week" | "slipping";
 
 /** "reflect" tiles sit under the timeline on wide screens, as before; the rest go in the right column. */
@@ -29,6 +29,7 @@ export const TILES: TileInfo[] = [
   { id: "people", label: "Your person", emoji: "💞", when: "Their next important date and a date idea" },
   { id: "us", label: "Us", emoji: "🫶", when: "Plans and who's handling what" },
   { id: "trip", label: "Next trip", emoji: "🧳", when: "Before and during a trip" },
+  { id: "move", label: "Moving", emoji: "🚚", when: "The last 90 days before a move" },
   { id: "pets", label: "Pets today", emoji: "🐾", when: "Each pet's checklist and meds" },
   { id: "gym", label: "Gym this week", emoji: "🏋️", when: "Your weekly gym goal" },
   { id: "play", label: "Play", emoji: "🎮", when: "Daily games and streaks" },

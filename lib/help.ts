@@ -369,6 +369,21 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "moving",
+    title: "Moving plan",
+    emoji: "🚚",
+    paths: ["/moving"],
+    what: "Everything around a move: a checklist that counts back from move day, the places that need your new address, packing by room and a moving budget. Shared with your person when you're paired in Us; never sent to Claude.",
+    steps: [
+      "Start a move: pick move day and, if you found it in Apartment search, the place (a Signed place shows a banner there). The budget starts with that place's deposit, first month and pet fee; the packing list starts with your Home inventory's rooms.",
+      "Checklist: steps are grouped Overdue, This week, Before move day and After the move, each with its date. Change move day and they all shift. Add your own step with a date; × removes one.",
+      "Who's doing it: when you're paired, tap the chip on a step (Either, You, your person) to hand it off. Checking a step off shows who did it.",
+      "New address: tick each place once you've changed your address there. Packing: tick a room once it's all boxed. Budget: type amounts, tick a line once it's paid, and see the total and what's left to pay.",
+      "Today shows Moving in the last 90 days before move day (or when a step is overdue): the countdown and steps due this week for you or either of you, with a box to check them off.",
+      "We moved in: wraps up the plan. Delete plan removes it.",
+    ],
+  },
+  {
     id: "pets",
     title: "Pets",
     emoji: "🐾",

@@ -66,6 +66,7 @@ const LIFE: Item[] = [
     subs: [
       { href: "/house", label: "House hunting" },
       { href: "/apartments", label: "Apartment search" },
+      { href: "/moving", label: "Moving plan" },
       { href: "/car", label: "Car" },
       { href: "/documents", label: "Documents" },
     ],

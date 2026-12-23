@@ -1,4 +1,5 @@
 "use client";
+import { MoveTile } from "@/components/moving/MoveTile";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useData } from "@/components/DataProvider";
 import { IconFocus, IconMoon } from "@/components/icons";
@@ -83,6 +84,7 @@ export function TodayView() {
       case "people": return <PeopleTile key={id} />;
       case "us": return <UsTile key={id} />;
       case "trip": return <TripTile key={id} />;
+      case "move": return <MoveTile key={id} />;
       case "pets": return <HankTile key={id} />;
       case "gym": return <GymTile key={id} />;
       case "play": return <PlayTile key={id} />;
