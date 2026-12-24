@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-24-rent-check",
+    date: "2026-12-24",
+    title: "Rent check in Apartment search",
+    items: [
+      "Each place now shows your part of the rent, how much of your pay it takes and what it leaves you each month, worked out from your own bills and paychecks in Money.",
+      "Only you see it: your person sees their own numbers, and nothing from Money is saved to the shared list. Set your share of rent on the Your rent check card.",
+    ],
+    href: "/apartments",
+  },
+  {
     id: "2026-12-24-debt-payoff",
     date: "2026-12-24",
     title: "Debt payoff plan",

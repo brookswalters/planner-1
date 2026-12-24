@@ -360,6 +360,7 @@ export const HELP: HelpTopic[] = [
     paths: ["/apartments"],
     what: "Places you're looking at to rent, each person's rating and pros and cons, and a side-by-side compare. Shared with your person when you're paired in Us; otherwise just yours.",
     steps: [
+      "Your rent check (only you see it): from your own paychecks and bills in Money, each place shows your part of the rent (at your share, half by default when you're paired), how much of your pay that is, and what it leaves you each month. Green is comfortable, amber is tight (over 30% of pay or less than a tenth left), red is short. Rent you pay now is left out, since the new place replaces it, and it says how much more or less that is. If your part of the move-in cost is more than what's in checking, it says so. Your person sees their own numbers, never yours.",
       "+ Add a place: paste the listing text and tap Fill in from listing. Claude reads only what you paste and fills in rent, fees, deposit, beds, baths, pets, laundry and parking. Check it, add your commute, then Add.",
       "What you need: set a budget (rent plus fees), bedrooms, a move-by date, must-haves and the longest commute. Each place shows where it falls short in amber, and what to ask about when the listing doesn't say.",
       "Open a place to rate it (tap a star again to clear it) and add pros and cons. You each have your own rating and can remove only your own pros and cons; both of you see everything.",

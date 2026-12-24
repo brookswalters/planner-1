@@ -1,4 +1,5 @@
 "use client";
+import { AffordLine, RentCheckCard, useRentCheck, type RentCheck } from "./RentCheck";
 import Link from "next/link";
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
@@ -34,6 +35,7 @@ const MAX_COMPARE = 4;
 
 export function ApartmentsView() {
   const a = useApartments();
+  const rc = useRentCheck(a.userId, a.paired);
   const [edit, setEdit] = useState<Partial<AptListing> | null>(null);
   const [sort, setSort] = useState<SortBy>("rating");
   const [showOut, setShowOut] = useState(false);
@@ -81,6 +83,7 @@ export function ApartmentsView() {
         ) : null;
       })()}
       <NeedsCard a={a} />
+      <RentCheckCard rc={rc} paired={a.paired} />
 
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn-primary" onClick={() => setEdit({})}>
@@ -115,6 +118,7 @@ export function ApartmentsView() {
               key={l.id}
               a={a}
               l={l}
+              rc={rc}
               picked={picked.includes(l.id)}
               canPick={picked.includes(l.id) || picked.length < MAX_COMPARE}
               onPick={() => togglePick(l.id)}
@@ -245,6 +249,7 @@ function Stars({ value, label }: { value: number | null; label: string }) {
 function ListingCard({
   a,
   l,
+  rc,
   picked,
   canPick,
   onPick,
@@ -252,6 +257,7 @@ function ListingCard({
 }: {
   a: AptApi;
   l: AptListing;
+  rc: RentCheck;
   picked: boolean;
   canPick: boolean;
   onPick: () => void;
@@ -290,6 +296,7 @@ function ListingCard({
             </span>
           </span>
           {facts.length > 0 && <span className="block text-sm text-stone-600 dark:text-stone-400">{facts.join(" · ")}</span>}
+          {!isOut(l.status) && <AffordLine rc={rc} l={l} />}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="rounded bg-stone-100 px-1.5 py-0.5 text-xs font-medium dark:bg-stone-800">{statusLabel(l.status)}</span>
             {l.status === "tour" && l.tour_at && (
