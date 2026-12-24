@@ -44,6 +44,7 @@ import { AccountSheet, BudgetSheet, EntrySheet, GoalSheet, RecurringSheet, TxnSh
 import { SpendingCharts } from "./SpendingCharts";
 import { MerchantRules, Subscriptions } from "./Subscriptions";
 import { useMoney, type MoneyApi } from "./useMoney";
+import { BillsCheckup } from "./BillsCheckup";
 import { PayoffTab } from "./Payoff";
 import { WrapUpTab } from "./WrapUp";
 
@@ -504,6 +505,7 @@ function BillsTab({ api, asOf, today }: { api: MoneyApi; asOf: string; today: st
   );
   return (
     <section className="space-y-4" aria-label="Bills">
+      <BillsCheckup api={api} />
       <Subscriptions api={api} today={today} onAdd={setItem} />
       <YearlyBills api={api} today={today} onEdit={setItem} />
       <div className="card space-y-2 p-4">

@@ -50,6 +50,8 @@ export type Recurring = {
   /** A bill that changes each month (amount 0): about how low and how high it runs. */
   amount_low?: number | null;
   amount_high?: number | null;
+  /** Bills checkup: the bank's name for it when that differs from the bill's, or "-" to leave it out. */
+  match_key?: string | null;
 };
 export type Entry = {
   id: string;

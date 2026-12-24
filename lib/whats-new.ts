@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-24-bills-checkup",
+    date: "2026-12-24",
+    title: "Bills checkup",
+    items: [
+      "Money → Bills → Bills checkup: each bill and paycheck against what actually came out in your import that month. It flags anything charged twice, higher or lower than the bill, or that didn't show up.",
+      "One tap updates a bill to what you were charged. If the bank names a bill differently, Match a charge once and later months match too.",
+    ],
+    href: "/money?tab=bills",
+  },
+  {
     id: "2026-12-24-rent-check",
     date: "2026-12-24",
     title: "Rent check in Apartment search",
