@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-24-debt-payoff",
+    date: "2026-12-24",
+    title: "Debt payoff plan",
+    items: [
+      "Money → Payoff: your cards, payment plans and loans, with the month you'll be debt-free and the interest along the way.",
+      "Add an extra amount a month and choose highest interest first or smallest balance first. When one is paid off, its payment rolls onto the next. It shows how much sooner and cheaper that is than just the payments.",
+    ],
+    href: "/money?tab=payoff",
+  },
+  {
     id: "2026-12-23-forecast-follows-bills",
     date: "2026-12-23",
     title: "Forecast follows your bills",
