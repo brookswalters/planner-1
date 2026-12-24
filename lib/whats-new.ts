@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-24-plan-my-day",
+    date: "2026-12-24",
+    title: "Plan my day, on-call and patching",
+    items: [
+      "Work → Schedule: your work hours and lunch, your on-call rotation and your patching rotation. On-call weeks and patching days show on the Calendar.",
+      "Today shows when you're on call or patching. Plan my day fits your tasks between meetings: work tasks inside work hours, the rest after work. On an on-call or patching day it leaves room.",
+    ],
+    href: "/work?tab=schedule",
+  },
+  {
     id: "2026-12-24-bills-checkup",
     date: "2026-12-24",
     title: "Bills checkup",

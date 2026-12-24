@@ -1,4 +1,6 @@
 "use client";
+import { useWorkSchedule } from "@/components/work/useWorkSchedule";
+import { workCalendarItems } from "@/lib/workday-calendar";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useData } from "@/components/DataProvider";
@@ -202,7 +204,11 @@ export function CalendarView() {
     return () => clearTimeout(t);
   }, [load, todayTasks]);
 
-  const days = useMemo(() => buildDays(src, from, to, show), [src, from, to, show]);
+  const sched = useWorkSchedule();
+  const days = useMemo(
+    () => buildDays({ ...src, work: sched.ready ? workCalendarItems(sched.s, from, to) : [] }, from, to, show),
+    [src, from, to, show, sched.s, sched.ready],
+  );
   const dayItems = days.get(selected) ?? [];
 
   const go = (n: number) => {

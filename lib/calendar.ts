@@ -88,7 +88,17 @@ type MoneyRow = { id: string; name: string; on_date: string; amount: number; kin
 /** Fantasy drafts and contest deadlines (picks never show here). */
 type SportsRow = { id: string; title: string; at: string };
 
-export type Sources = { tasks: TaskRow[]; events: EventRow[]; trips: TripRow[]; dates: DateRow[]; money: MoneyRow[]; sports?: SportsRow[]; renew?: DueRow[] };
+export type Sources = {
+  tasks: TaskRow[];
+  events: EventRow[];
+  trips: TripRow[];
+  dates: DateRow[];
+  money: MoneyRow[];
+  sports?: SportsRow[];
+  renew?: DueRow[];
+  /** On-call days and patching days from Work → Schedule (all-day, with the calendar). */
+  work?: { id: string; day: string; title: string }[];
+};
 
 const OCCASION: Record<string, string> = { birthday: "🎂", anniversary: "💞", christmas: "🎄", valentines: "💌" };
 
@@ -180,6 +190,7 @@ export function buildDays(src: Sources, from: string, to: string, show: Set<CalK
       href: "/money",
     });
   }
+  for (const w of src.work ?? []) put({ key: `w:${w.id}`, day: w.day, kind: "event", title: w.title, min: null, href: "/work?tab=schedule" });
   for (const r of src.renew ?? []) put({ key: `r:${r.id}`, day: r.day, kind: "renew", title: r.title, min: null, href: r.href });
   for (const s of src.sports ?? [])
     put({ key: `s:${s.id}`, day: ctDateOf(s.at), kind: "sports", title: s.title, min: ctMinutesOf(s.at), href: "/sports", dur: 30 });

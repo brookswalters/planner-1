@@ -1,5 +1,6 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { ScheduleTab } from "./Schedule";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import { Learning } from "./Learning";
 import { Oncall } from "./Oncall";
@@ -8,13 +9,14 @@ import { useWork, type WorkApi } from "./useWork";
 import { WeekRecap } from "./WeekRecap";
 import { Wins } from "./Wins";
 
-type Tab = "wins" | "week" | "oncall" | "project" | "learn";
+type Tab = "wins" | "week" | "oncall" | "project" | "learn" | "schedule";
 const TABS: [Tab, string, string][] = [
   ["wins", "Wins", "Wins"],
   ["week", "Week recap", "Week"],
   ["oncall", "On-call log", "On-call"],
   ["project", "Projects", "Projects"],
   ["learn", "Learning", "Learn"],
+  ["schedule", "Schedule", "Schedule"],
 ];
 
 export const H2 = ({ children }: { children: ReactNode }) => (
@@ -79,6 +81,14 @@ export function CopyButton({ text, label, className = "btn-outline" }: { text: (
 export function WorkView() {
   const w = useWork();
   const [tab, setTab] = useState<Tab>("wins");
+  // /work?tab=schedule (from Today's Plan my day) opens that tab.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    const id = setTimeout(() => {
+      if (TABS.some(([x]) => x === t)) setTab(t as Tab);
+    }, 0);
+    return () => clearTimeout(id);
+  }, []);
   const [links, setLinks] = useState(false);
   const s = w.settings;
   return (
@@ -127,6 +137,8 @@ export function WorkView() {
         <WeekRecap w={w} />
       ) : tab === "oncall" ? (
         <Oncall w={w} />
+      ) : tab === "schedule" ? (
+        <ScheduleTab />
       ) : tab === "project" ? (
         <ProjectNotebook w={w} />
       ) : (

@@ -38,6 +38,7 @@ import { Shutdown } from "./Shutdown";
 import { TaskList } from "./TaskList";
 import { TaskSheet } from "./TaskSheet";
 import { Timeline } from "./Timeline";
+import { WorkDay } from "./WorkDay";
 import { Top3 } from "./Top3";
 import { WeekPriorities } from "./WeekPriorities";
 import { useTodayLayout } from "./useTodayLayout";
@@ -151,6 +152,7 @@ export function TodayView() {
           <Top3 onOpen={open} />
           <WeekPriorities />
           {wide === false && <BrainDump />}
+          <WorkDay />
           <Timeline onOpen={open} />
           {/* Wide screens: the reflective tiles sit under the timeline so the columns stay even. */}
           {reflect}
