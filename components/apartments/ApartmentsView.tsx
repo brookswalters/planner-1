@@ -1,4 +1,5 @@
 "use client";
+import { foundLabels, readListingText, type ListingFields } from "@/lib/listing-read";
 import { AffordLine, RentCheckCard, useRentCheck, type RentCheck } from "./RentCheck";
 import Link from "next/link";
 import { useState } from "react";
@@ -373,12 +374,48 @@ function ListingSheet({ a, listing, onClose }: { a: AptApi; listing: Partial<Apt
 function ListingForm({ a, listing, onClose }: { a: AptApi; listing: Partial<AptListing>; onClose: () => void }) {
   const [d, setD] = useState<Draft>(draftOf(listing));
   const [paste, setPaste] = useState("");
+  const [link, setLink] = useState("");
+  const [opening, setOpening] = useState(false);
   const [reading, setReading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value });
   const live = listing.id ? a.listings.find((l) => l.id === listing.id) ?? null : null;
+
+  // Put what a read found into the form; keeps your status, commute, notes and tour time, and anything it didn't find.
+  const fill = (f: ListingFields) => {
+    const next = { ...d };
+    const got = draftOf(f as Partial<AptListing>);
+    for (const k of Object.keys(got) as (keyof Draft)[]) {
+      if (k === "status" || k === "commute_min" || k === "notes" || k === "tour_at") continue;
+      if (got[k] !== "") (next as Record<string, string>)[k] = got[k];
+    }
+    setD(next);
+  };
+  const said = (found: string[]) => (found.length ? `Found ${found.join(", ")}. Check them, then save.` : "Nothing to fill in from that.");
+
+  const openLink = async () => {
+    setOpening(true);
+    setMsg(null);
+    try {
+      const r = await fetch("/api/apartments/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: link.trim() }) });
+      const j = await r.json();
+      if (!r.ok) return setMsg(j.error ?? "Couldn't open that link.");
+      fill(j.fields);
+      setLink("");
+      setMsg(j.note ?? said(j.found));
+    } finally {
+      setOpening(false);
+    }
+  };
+  const readFree = () => {
+    const f = readListingText(paste);
+    const found = foundLabels(f);
+    fill(f);
+    if (found.length) setPaste("");
+    setMsg(found.length ? said(found) : "Couldn't pick out the details. Fill them in, or use Claude.");
+  };
 
   const read = async () => {
     setReading(true);
@@ -443,7 +480,30 @@ function ListingForm({ a, listing, onClose }: { a: AptApi; listing: Partial<AptL
         {!listing.id && (
           <div className="space-y-2 rounded-xl bg-stone-50 p-3 dark:bg-stone-900">
             <label className="block text-sm">
-              <span className="text-stone-600 dark:text-stone-400">Paste the listing (optional)</span>
+              <span className="text-stone-600 dark:text-stone-400">Listing link (optional)</span>
+              <input
+                className="input"
+                type="url"
+                inputMode="url"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (/^https?:\/\//i.test(link.trim())) void openLink();
+                  }
+                }}
+                placeholder="https://…"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="btn-outline" disabled={opening || !/^https?:\/\/\S+\.\S+/i.test(link.trim())} onClick={() => void openLink()}>
+                {opening ? "Opening…" : "Fill in from link"}
+              </button>
+              <span className="text-xs text-stone-500">Reads the page itself, no Claude. Some big sites block it.</span>
+            </div>
+            <label className="block pt-2 text-sm">
+              <span className="text-stone-600 dark:text-stone-400">Or paste the listing text</span>
               <textarea
                 className="input min-h-24"
                 value={paste}
@@ -452,10 +512,13 @@ function ListingForm({ a, listing, onClose }: { a: AptApi; listing: Partial<AptL
               />
             </label>
             <div className="flex items-center gap-2">
-              <button type="button" className="btn-outline" disabled={reading || paste.trim().length < 20} onClick={read}>
-                {reading ? "Reading…" : "Fill in from listing"}
+              <button type="button" className="btn-outline" disabled={paste.trim().length < 20} onClick={readFree}>
+                Read it
               </button>
-              <span className="text-xs text-stone-500">Claude reads only what you paste.</span>
+              <button type="button" className="btn-ghost text-sm" disabled={reading || paste.trim().length < 20} onClick={read}>
+                {reading ? "Reading…" : "Use Claude"}
+              </button>
+              <span className="text-xs text-stone-500">Read it is free and stays on your device. Claude reads only what you paste.</span>
             </div>
           </div>
         )}

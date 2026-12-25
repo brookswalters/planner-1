@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-25-listing-links",
+    date: "2026-12-25",
+    title: "Add a place from a link",
+    items: [
+      "Apartments → + Add a place: paste a listing link and tap Fill in from link. The app reads the page itself, no Claude. Some big sites block it; then paste the page text.",
+      "Pasted text has a free Read it button that fills in rent, beds, baths, pets and more on your device. Claude is now optional.",
+    ],
+    href: "/apartments",
+  },
+  {
     id: "2026-12-25-oncall-swaps",
     date: "2026-12-25",
     title: "On-call swaps",
