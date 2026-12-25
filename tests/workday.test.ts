@@ -18,6 +18,14 @@ describe("on-call rotation", () => {
     expect(nextOnCall(S, "2027-01-05")).toBe("2027-01-18");
     expect(onCallDay({ ...S, oncall_next: null }, "2026-12-28")).toBeNull();
   });
+  it("swaps win over the rotation", () => {
+    const sw = { ...S, oncall_skip: ["2027-12-20"], oncall_extra: ["2027-01-11"] };
+    expect(onCallDay(S, "2027-12-22")).toBe("on");
+    expect(onCallDay(sw, "2027-12-22")).toBeNull();
+    expect(onCallDay(sw, "2027-01-11")).toBe("starts");
+    expect(nextOnCall(sw, "2027-01-05")).toBe("2027-01-11");
+    expect(nextOnCall({ ...sw, oncall_next: null }, "2027-01-05")).toBe("2027-01-11");
+  });
 });
 
 describe("patching", () => {

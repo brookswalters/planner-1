@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { prettyDateYear, todayCT } from "@/lib/time";
-import { clock, mins, nextOnCall, nextPatch, type WorkSchedule } from "@/lib/workday";
+import { clock, mins, mondayOf, nextOnCall, nextPatch, type WorkSchedule } from "@/lib/workday";
 import { useWorkSchedule } from "./useWorkSchedule";
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : "");
@@ -27,12 +27,26 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 /** Work → Schedule: hours, lunch, on-call and patching rotations. Used by Plan my day, Today and the Calendar. */
 export function ScheduleTab() {
   const w = useWorkSchedule();
+  // Kept here: saving reloads the schedule and remounts the form, and "Saved." should survive that.
+  const [msg, setMsg] = useState<string | null>(null);
   if (!w.loaded) return <p className="text-stone-500">Loading…</p>;
   if (!w.ready) return <p className="text-stone-600 dark:text-stone-400">Run the work schedule SQL in Supabase first, then reload.</p>;
-  return <ScheduleForm key={JSON.stringify(w.s)} s={w.s} save={w.save} />;
+  return <ScheduleForm key={JSON.stringify(w.s)} s={w.s} save={w.save} swaps={w.swaps} msg={msg} setMsg={setMsg} />;
 }
 
-function ScheduleForm({ s, save }: { s: WorkSchedule; save: (p: Partial<WorkSchedule>) => Promise<string | null> }) {
+function ScheduleForm({
+  s,
+  save,
+  swaps,
+  msg,
+  setMsg,
+}: {
+  s: WorkSchedule;
+  save: (p: Partial<WorkSchedule>) => Promise<string | null>;
+  swaps: boolean;
+  msg: string | null;
+  setMsg: (m: string | null) => void;
+}) {
   const today = todayCT();
   const [d, setD] = useState({
     work_start: hhmm(s.work_start),
@@ -50,8 +64,9 @@ function ScheduleForm({ s, save }: { s: WorkSchedule; save: (p: Partial<WorkSche
     patch_start: hhmm(s.patch_start),
     patch_end: hhmm(s.patch_end),
     patch_dates: (s.patch_dates ?? []).map(us).join(", "),
+    oncall_skip: (s.oncall_skip ?? []).map(us).join(", "),
+    oncall_extra: (s.oncall_extra ?? []).map(us).join(", "),
   });
-  const [msg, setMsg] = useState<string | null>(null);
   const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setD({ ...d, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
   const submit = async (e: React.FormEvent) => {
@@ -59,6 +74,9 @@ function ScheduleForm({ s, save }: { s: WorkSchedule; save: (p: Partial<WorkSche
     if ((mins(d.work_end) ?? 0) <= (mins(d.work_start) ?? 0)) return setMsg("Work ends before it starts.");
     const dates = parseDates(d.patch_dates);
     if (dates == null) return setMsg("Patching dates: write them like 1/24/2027, 3/21/2027.");
+    const skip = parseDates(d.oncall_skip);
+    const extra = parseDates(d.oncall_extra);
+    if (skip == null || extra == null) return setMsg("Swapped weeks: write a date in each week, like 12/20/2027.");
     const err = await save({
       work_start: d.work_start,
       work_end: d.work_end,
@@ -74,6 +92,8 @@ function ScheduleForm({ s, save }: { s: WorkSchedule; save: (p: Partial<WorkSche
       patch_start: d.patch_start || null,
       patch_end: d.patch_end || null,
       patch_dates: dates,
+      // Any day in a swapped week counts: stored as that week's Monday.
+      ...(swaps ? { oncall_skip: [...new Set(skip.map(mondayOf))], oncall_extra: [...new Set(extra.map(mondayOf))] } : {}),
     });
     setMsg(err ?? "Saved.");
   };
@@ -123,6 +143,18 @@ function ScheduleForm({ s, save }: { s: WorkSchedule; save: (p: Partial<WorkSche
           <span>A Monday you&apos;re on</span>
           <input className="input w-auto!" type="date" value={d.oncall_next} onChange={set("oncall_next")} aria-label="A Monday you're on call" />
         </label>
+        {swaps && (
+          <>
+            <label className="block text-sm">
+              <span>Weeks you swapped away (any date in the week)</span>
+              <textarea className="input mt-1" rows={1} value={d.oncall_skip} onChange={(e) => setD({ ...d, oncall_skip: e.target.value })} placeholder="12/20/2027" aria-label="On-call weeks swapped away" />
+            </label>
+            <label className="block text-sm">
+              <span>Weeks you picked up</span>
+              <textarea className="input mt-1" rows={1} value={d.oncall_extra} onChange={(e) => setD({ ...d, oncall_extra: e.target.value })} placeholder="1/11/2027" aria-label="On-call weeks picked up" />
+            </label>
+          </>
+        )}
       </fieldset>
 
       <fieldset className="space-y-2">

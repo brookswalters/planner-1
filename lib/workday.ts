@@ -12,6 +12,9 @@ export type WorkSchedule = {
   oncall_every_weeks: number;
   oncall_next: string | null; // the Monday a coming on-call week starts
   oncall_start: string; // Monday handoff time
+  /** Mondays of weeks you swapped away / picked up. */
+  oncall_skip?: string[];
+  oncall_extra?: string[];
   patch_every_months: number;
   patch_nth: number;
   patch_weekday: number; // 0 = Sunday
@@ -55,9 +58,17 @@ export const clock = (m: number) => {
 // ---- on-call ----------------------------------------------------------------------------------------
 
 /** The Monday of the on-call week covering `day` (Monday through Sunday night), or null when off. */
-export function onCallWeekOf(s: Pick<WorkSchedule, "oncall_next" | "oncall_every_weeks">, day: string): string | null {
+type OnCallRule = Pick<WorkSchedule, "oncall_next" | "oncall_every_weeks" | "oncall_skip" | "oncall_extra">;
+
+/** The Monday of a date's week. */
+export const mondayOf = (day: string) => addDays(day, -weekdayIndex(day));
+
+export function onCallWeekOf(s: OnCallRule, day: string): string | null {
+  const monday = mondayOf(day);
+  // Swaps win over the rotation: weeks picked up are on, weeks traded away are off.
+  if (s.oncall_extra?.includes(monday)) return monday;
+  if (s.oncall_skip?.includes(monday)) return null;
   if (!s.oncall_next) return null;
-  const monday = addDays(day, -weekdayIndex(day));
   const weeks = Math.round(daysBetween(s.oncall_next, monday) / 7);
   return ((weeks % s.oncall_every_weeks) + s.oncall_every_weeks) % s.oncall_every_weeks === 0 ? monday : null;
 }
@@ -70,8 +81,8 @@ export function onCallDay(s: WorkSchedule, day: string): "starts" | "on" | "ends
 }
 
 /** The next on-call week starting on or after `day`'s week (its Monday). */
-export function nextOnCall(s: Pick<WorkSchedule, "oncall_next" | "oncall_every_weeks">, day: string): string | null {
-  if (!s.oncall_next) return null;
+export function nextOnCall(s: OnCallRule, day: string): string | null {
+  if (!s.oncall_next && !s.oncall_extra?.length) return null;
   let monday = addDays(day, -weekdayIndex(day));
   for (let i = 0; i < 60; i++, monday = addDays(monday, 7)) if (onCallWeekOf(s, monday)) return monday;
   return null;
