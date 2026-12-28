@@ -29,7 +29,9 @@ import { activeRollover, BankrollCard, RolloverCard, RolloverSheet, RolloverStar
 import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
 import { ClosingLine, PromosTab, WeekCard, WhereYouWin } from "./Smart";
 import { livePromos, multToOdds, oddsToMult, pickCheck, type Promo } from "@/lib/picks-smart";
+import { BoardPicker, type BoardChoice } from "./BoardPicker";
 import { CbbLine, MoneyMoves, useAutoClose, useCbbFeed } from "./Cbb";
+import { BOARD_SPORTS } from "@/lib/board";
 import type { SportsApi } from "./useSports";
 
 const oddsText = (o: number | null) => (o == null ? "" : o > 0 ? `+${o}` : String(o));
@@ -550,6 +552,20 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
     mult: initial.kind === "pickem" && initial.odds != null ? String(oddsToMult(initial.odds)) : "",
   });
   const [err, setErr] = useState<string | null>(null);
+  const [board, setBoard] = useState(false);
+  const lastBook = api.picks.find((p) => p.book)?.book ?? null;
+  const lastSport = api.picks.find((p) => p.sport && BOARD_SPORTS.includes(p.sport))?.sport ?? "NFL";
+  const fromBoard = (c: BoardChoice) => {
+    setF({
+      ...f,
+      event: c.event.slice(0, 200),
+      sport: c.sport,
+      event_at: toLocalInput(c.event_at ?? null),
+      ...(c.pick != null ? { pick: c.pick.slice(0, 200), kind: c.kind as PickKind, odds: c.odds != null ? String(c.odds) : "", mult: "" } : {}),
+      book: f.book.trim() || c.book || lastBook || "",
+    });
+    setBoard(false);
+  };
   const set = (k: Exclude<keyof typeof f, "live">) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const bonus = f.funding === "bonus";
   const pickem = f.kind === "pickem";
@@ -601,147 +617,156 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
   };
   return (
     <Sheet open onClose={onClose} title={initial.id ? "Edit pick" : "Add a pick"}>
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-sm">
-            <span className="mb-1 block font-medium">Game or event</span>
-            <input className="input" value={f.event} onChange={set("event")} placeholder="Chiefs vs Bills" />
-          </label>
-          <label className="col-span-2 text-sm">
-            <span className="mb-1 block font-medium">Pick</span>
-            <input className="input" value={f.pick} onChange={set("pick")} placeholder="Chiefs -3.5" />
-          </label>
-          {pickem ? (
-            <label className="text-sm">
-              <span className="mb-1 block font-medium">Pays</span>
-              <input className="input" inputMode="decimal" value={f.mult} onChange={set("mult")} placeholder="6x" />
-            </label>
-          ) : (
-            <label className="text-sm">
-              <span className="mb-1 block font-medium">Odds</span>
-              <input className="input" inputMode="numeric" value={f.odds} onChange={set("odds")} placeholder="-110" />
-            </label>
-          )}
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Put in</span>
-            <input className="input" inputMode="decimal" value={f.stake} onChange={set("stake")} placeholder="$" />
-          </label>
-          {win != null && stake && (
-            <p className="col-span-2 -mt-1 text-sm text-stone-500">
-              {bonus ? `Pays ${usd(win)} if it hits (a free bet's stake doesn't come back).` : `Pays ${usd(win)} if it hits (${usd(win - stake)} profit${f.funding === "bonus_cash" ? "; a loss costs your cash nothing" : ""}).`}
-            </p>
-          )}
-          {units != null && units > 1 && (
-            <p className={`col-span-2 -mt-1 text-sm ${units > 3 ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-500"}`} role="note">
-              That&apos;s {units} units (your unit is {usd(u!.unit)}).{units > 3 ? " Bigger than you planned to bet." : ""}
-            </p>
-          )}
-          {checks.length > 0 && (
-            <ul className="col-span-2 -mt-1 space-y-0.5 text-sm" aria-label="Before you place it">
-              {checks.map((c) => (
-                <li key={c.text} className={c.tone === "warn" ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-500"}>
-                  {c.text}
-                </li>
-              ))}
-            </ul>
-          )}
-          {promo && <p className="col-span-2 -mt-1 text-sm text-sky-700 dark:text-sky-300">Using: {promo.title}. Saving marks it used.</p>}
-          {ro && roBook && (
-            <p className="col-span-2 -mt-1 text-sm text-stone-500" role="note">
-              {roWhy ? `Won't count toward your ${ro.book} rollover: ${roWhy}.` : `Counts toward your ${ro.book} rollover once it settles.`}
-            </p>
-          )}
-          {roSize != null && stake != null && stake > roSize * 1.2 && (
-            <p className="col-span-2 -mt-1 text-sm font-medium text-amber-700 dark:text-amber-400" role="note">
-              Bigger than the {usd(roSize)} rollover bet size: a bad run could empty the balance before you finish.
-            </p>
-          )}
-          {api.extras && (
-            <>
-              <label className="text-sm">
-                <span className="mb-1 block font-medium">Paid with</span>
-                <select className="input" value={f.funding} onChange={set("funding")}>
-                  <option value="cash">My cash</option>
-                  <option value="bonus">Free bet (stake doesn&apos;t come back)</option>
-                  <option value="bonus_cash">Bonus funds (stake comes back)</option>
-                </select>
-              </label>
-              <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
-                <input type="checkbox" className="size-5" checked={f.live} onChange={(e) => setF({ ...f, live: e.target.checked })} />
-                Live bet
-              </label>
-            </>
-          )}
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Kind</span>
-            <select className="input" value={f.kind} onChange={set("kind")}>
-              {PICK_KINDS.filter((k) => k.id !== "pickem" || api.promosReady || f.kind === "pickem").map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Sport</span>
-            <select className="input" value={f.sport} onChange={set("sport")}>
-              <option value="">—</option>
-              {SPORTS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Placed</span>
-            <input className="input" type="date" value={f.placed_on} onChange={set("placed_on")} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Sportsbook</span>
-            <input className="input" value={f.book} onChange={set("book")} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Result</span>
-            <select className="input" value={f.result} onChange={set("result")}>
-              {(Object.keys(RESULT) as Result[]).map((r) => (
-                <option key={r} value={r}>
-                  {RESULT[r]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(f.result === "won" || f.result === "cashout") && (
-            <label className="text-sm">
-              <span className="mb-1 block font-medium">Paid back</span>
-              <input className="input" inputMode="decimal" value={f.payout} onChange={set("payout")} placeholder={win ? usd(win) : "$"} />
-            </label>
-          )}
-          {api.promosReady && !pickem && (
-            <label className="text-sm">
-              <span className="mb-1 block font-medium">Closing odds</span>
-              <input className="input" inputMode="numeric" value={f.close_odds} onChange={set("close_odds")} placeholder="at game time" />
-            </label>
-          )}
-          <label className="col-span-2 text-sm">
-            <span className="mb-1 block font-medium">Game time</span>
-            <input className="input" type="datetime-local" value={f.event_at} onChange={set("event_at")} aria-label="Game time" />
-          </label>
-          <label className="col-span-2 text-sm">
-            <span className="mb-1 block font-medium">Note</span>
-            <input className="input" value={f.note} onChange={set("note")} />
-          </label>
-        </div>
-        <Err msg={err} />
-        <div className="flex justify-end gap-2">
-          {initial.id && (
-            <button type="button" className="btn-ghost mr-auto text-red-700" onClick={() => void remove()}>
-              Delete
+      {board ? (
+        <BoardPicker sport={f.sport || lastSport} book={f.book.trim() || lastBook} onPick={fromBoard} onClose={() => setBoard(false)} />
+      ) : (
+        <div className="space-y-3">
+          {!initial.id && (
+            <button type="button" className="btn-outline w-full" onClick={() => setBoard(true)}>
+              📋 Pick from the board
             </button>
           )}
-          <button type="button" className="btn-primary" onClick={() => void save()}>
-            Save
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="col-span-2 text-sm">
+              <span className="mb-1 block font-medium">Game or event</span>
+              <input className="input" value={f.event} onChange={set("event")} placeholder="Chiefs vs Bills" />
+            </label>
+            <label className="col-span-2 text-sm">
+              <span className="mb-1 block font-medium">Pick</span>
+              <input className="input" value={f.pick} onChange={set("pick")} placeholder="Chiefs -3.5" />
+            </label>
+            {pickem ? (
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">Pays</span>
+                <input className="input" inputMode="decimal" value={f.mult} onChange={set("mult")} placeholder="6x" />
+              </label>
+            ) : (
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">Odds</span>
+                <input className="input" inputMode="numeric" value={f.odds} onChange={set("odds")} placeholder="-110" />
+              </label>
+            )}
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Put in</span>
+              <input className="input" inputMode="decimal" value={f.stake} onChange={set("stake")} placeholder="$" />
+            </label>
+            {win != null && stake && (
+              <p className="col-span-2 -mt-1 text-sm text-stone-500">
+                {bonus ? `Pays ${usd(win)} if it hits (a free bet's stake doesn't come back).` : `Pays ${usd(win)} if it hits (${usd(win - stake)} profit${f.funding === "bonus_cash" ? "; a loss costs your cash nothing" : ""}).`}
+              </p>
+            )}
+            {units != null && units > 1 && (
+              <p className={`col-span-2 -mt-1 text-sm ${units > 3 ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-500"}`} role="note">
+                That&apos;s {units} units (your unit is {usd(u!.unit)}).{units > 3 ? " Bigger than you planned to bet." : ""}
+              </p>
+            )}
+            {checks.length > 0 && (
+              <ul className="col-span-2 -mt-1 space-y-0.5 text-sm" aria-label="Before you place it">
+                {checks.map((c) => (
+                  <li key={c.text} className={c.tone === "warn" ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-500"}>
+                    {c.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {promo && <p className="col-span-2 -mt-1 text-sm text-sky-700 dark:text-sky-300">Using: {promo.title}. Saving marks it used.</p>}
+            {ro && roBook && (
+              <p className="col-span-2 -mt-1 text-sm text-stone-500" role="note">
+                {roWhy ? `Won't count toward your ${ro.book} rollover: ${roWhy}.` : `Counts toward your ${ro.book} rollover once it settles.`}
+              </p>
+            )}
+            {roSize != null && stake != null && stake > roSize * 1.2 && (
+              <p className="col-span-2 -mt-1 text-sm font-medium text-amber-700 dark:text-amber-400" role="note">
+                Bigger than the {usd(roSize)} rollover bet size: a bad run could empty the balance before you finish.
+              </p>
+            )}
+            {api.extras && (
+              <>
+                <label className="text-sm">
+                  <span className="mb-1 block font-medium">Paid with</span>
+                  <select className="input" value={f.funding} onChange={set("funding")}>
+                    <option value="cash">My cash</option>
+                    <option value="bonus">Free bet (stake doesn&apos;t come back)</option>
+                    <option value="bonus_cash">Bonus funds (stake comes back)</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
+                  <input type="checkbox" className="size-5" checked={f.live} onChange={(e) => setF({ ...f, live: e.target.checked })} />
+                  Live bet
+                </label>
+              </>
+            )}
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Kind</span>
+              <select className="input" value={f.kind} onChange={set("kind")}>
+                {PICK_KINDS.filter((k) => k.id !== "pickem" || api.promosReady || f.kind === "pickem").map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Sport</span>
+              <select className="input" value={f.sport} onChange={set("sport")}>
+                <option value="">—</option>
+                {SPORTS.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Placed</span>
+              <input className="input" type="date" value={f.placed_on} onChange={set("placed_on")} />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Sportsbook</span>
+              <input className="input" value={f.book} onChange={set("book")} />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Result</span>
+              <select className="input" value={f.result} onChange={set("result")}>
+                {(Object.keys(RESULT) as Result[]).map((r) => (
+                  <option key={r} value={r}>
+                    {RESULT[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {(f.result === "won" || f.result === "cashout") && (
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">Paid back</span>
+                <input className="input" inputMode="decimal" value={f.payout} onChange={set("payout")} placeholder={win ? usd(win) : "$"} />
+              </label>
+            )}
+            {api.promosReady && !pickem && (
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">Closing odds</span>
+                <input className="input" inputMode="numeric" value={f.close_odds} onChange={set("close_odds")} placeholder="at game time" />
+              </label>
+            )}
+            <label className="col-span-2 text-sm">
+              <span className="mb-1 block font-medium">Game time</span>
+              <input className="input" type="datetime-local" value={f.event_at} onChange={set("event_at")} aria-label="Game time" />
+            </label>
+            <label className="col-span-2 text-sm">
+              <span className="mb-1 block font-medium">Note</span>
+              <input className="input" value={f.note} onChange={set("note")} />
+            </label>
+          </div>
+          <Err msg={err} />
+          <div className="flex justify-end gap-2">
+            {initial.id && (
+              <button type="button" className="btn-ghost mr-auto text-red-700" onClick={() => void remove()}>
+                Delete
+              </button>
+            )}
+            <button type="button" className="btn-primary" onClick={() => void save()}>
+              Save
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </Sheet>
   );
 }
