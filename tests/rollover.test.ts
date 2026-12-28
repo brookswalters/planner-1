@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankrollNow, notCounted, oddsBand, rolloverView, unitSize, unitsOf, type LoggedPick, type Rollover } from "@/lib/rollover";
+import { bankrollNow, notCounted, rolloverCredit, oddsBand, rolloverView, unitSize, unitsOf, type LoggedPick, type Rollover } from "@/lib/rollover";
 
 const R: Rollover = {
   id: "r",
@@ -49,13 +49,15 @@ describe("rollover", () => {
       pick({ stake: 20, result: "push" }),
     ];
     const v = rolloverView(R, picks, "2027-03-06");
-    expect(v.done).toBe(550);
-    expect(v.left).toBe(450);
+    expect(v.done).toBe(545.45); // the $50 winner at −110 won $45.45: that counts
+    expect(v.left).toBe(454.55);
     expect(v.pct).toBe(55);
     expect(v.daysLeft).toBe(5);
-    expect(v.perDay).toBe(90);
+    expect(v.perDay).toBe(90.91);
     expect(v.pendingStake).toBe(60);
-    expect(v.cost).toBeCloseTo(20.48, 1);
+    expect(v.cost).toBeCloseTo(20.68, 1);
+    expect(v.shortWins).toBe(1);
+    expect(v.shortBy).toBe(4.55);
     expect(v.notWorthIt).toBe(true);
     expect(v.skipped.map((s) => s.why).sort()).toEqual(["free bet", "odds shorter than -200", "parlay", "push"]);
   });
@@ -123,5 +125,16 @@ describe("bonus funds and the rollover", () => {
     const p = { kind: "straight", odds: -135, result: "won" } as const;
     expect(notCounted(r, { ...p, funding: "bonus_cash" } as never)).toBeNull();
     expect(notCounted(r, { ...p, funding: "bonus" } as never)).toBe("free bet");
+  });
+});
+
+describe("rollover credit", () => {
+  it("a loss counts the bet; a win counts the smaller of the bet or the win", () => {
+    expect(rolloverCredit(pick({ stake: 20, result: "lost", odds: -200 }))).toBe(20);
+    expect(rolloverCredit(pick({ stake: 20, result: "won", odds: -200, payout: 30 }))).toBe(10);
+    expect(rolloverCredit(pick({ stake: 20, result: "won", odds: 150, payout: 50 }))).toBe(20);
+    expect(rolloverCredit(pick({ stake: 10, result: "won", odds: -135, funding: "bonus_cash", payout: 17.41 }))).toBe(7.41);
+    expect(rolloverCredit(pick({ stake: 20, result: "push" }))).toBe(0);
+    expect(rolloverCredit(pick({ stake: 20, result: "pending" }))).toBe(0);
   });
 });

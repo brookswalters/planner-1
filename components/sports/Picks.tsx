@@ -648,7 +648,7 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
           {promo && <p className="col-span-2 -mt-1 text-sm text-sky-700 dark:text-sky-300">Using: {promo.title}. Saving marks it used.</p>}
           {ro && roBook && (
             <p className="col-span-2 -mt-1 text-sm text-stone-500" role="note">
-              {roWhy ? `Won't count toward your ${ro.book} rollover: ${roWhy}.` : `Counts toward your ${ro.book} rollover once it settles.`}
+              {roWhy ? `Won't count toward your ${ro.book} rollover: ${roWhy}.` : `Counts toward your ${ro.book} rollover once it settles: all of it if it loses, the smaller of your bet or your win if it wins.`}
             </p>
           )}
           {roSize != null && stake != null && stake > roSize * 1.2 && (
