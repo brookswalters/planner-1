@@ -22,6 +22,8 @@ import {
 import { shortDay } from "@/lib/money";
 import { Err, H2, NetBars, ShotButton, fromLocalInput, moneyOrNull, plusMinus, toLocalInput, tone, usd } from "./parts";
 import { PicksYear } from "./PicksYear";
+import { Books } from "./Books";
+import { bookViews, sameBook } from "@/lib/books";
 import { activeRollover, BankrollCard, RolloverCard, RolloverSheet, RolloverStart, useUnit } from "./Rollover";
 import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
 import type { SportsApi } from "./useSports";
@@ -30,15 +32,20 @@ const oddsText = (o: number | null) => (o == null ? "" : o > 0 ? `+${o}` : Strin
 const RESULT: Record<Result, string> = { pending: "Open", won: "Won", lost: "Lost", push: "Push", cashout: "Cashed out" };
 
 export function PicksTab({ api }: { api: SportsApi }) {
+  const [book, setBook] = useState<string | null>(null);
+  // Tap an app to see only its picks; the whole page follows.
+  const picks = book ? api.picks.filter((p) => sameBook(p.book, book)) : api.picks;
+  const views = bookViews(api.balances, api.picks);
   const ym = api.today.slice(0, 7);
   const year = api.today.slice(0, 4);
-  const month = pickStats(api.picks, `${ym}-01`, `${ym}-31`);
-  const ytd = pickStats(api.picks, `${year}-01-01`, `${year}-12-31`);
-  const staked = stakedIn(api.picks, ym);
+  const month = pickStats(picks, `${ym}-01`, `${ym}-31`);
+  const ytd = pickStats(picks, `${year}-01-01`, `${year}-12-31`);
+  const staked = stakedIn(picks, ym);
   const limit = api.settings?.pick_limit ?? null;
-  const open = api.picks.filter((p) => p.result === "pending");
-  const settled = api.picks.filter((p) => p.result !== "pending");
-  const u = useUnit(api);
+  const open = picks.filter((p) => p.result === "pending");
+  const settled = picks.filter((p) => p.result !== "pending");
+  const unit = useUnit(api);
+  const u = book ? null : unit;
   const [editing, setEditing] = useState<Partial<PickRow> | null>(null);
   const [slips, setSlips] = useState<SlipShot[] | null>(null);
   const [view, setView] = useState<"open" | "history" | "stats" | null>(null);
@@ -78,8 +85,10 @@ export function PicksTab({ api }: { api: SportsApi }) {
 
   return (
     <div className="space-y-4">
+      <Books api={api} views={views} book={book} onPick={(b) => { setBook(b); setView(null); setMore(false); }} />
+
       {/* The one number that matters first: your bankroll if you keep one, else this month. */}
-      <section className="card overflow-hidden" aria-label="Picks summary">
+      <section className="card overflow-hidden" aria-label={book ? `${book} picks` : "Picks summary"}>
         <div className="flex items-start justify-between gap-3 p-4 pb-3">
           {u ? (
             <div>
@@ -113,17 +122,17 @@ export function PicksTab({ api }: { api: SportsApi }) {
         {u && u.now < u.start * 0.5 && <p className="border-t border-stone-100 px-4 py-2 text-sm font-medium text-amber-700 dark:border-stone-800 dark:text-amber-400">Down more than half. A good point to stop and take a break.</p>}
       </section>
 
-      <RolloverCard api={api} />
+      {(!book || sameBook(activeRollover(api)?.book, book)) && <RolloverCard api={api} />}
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-primary flex-1 sm:flex-none" onClick={() => setEditing({ placed_on: api.today, kind: "straight", result: "pending" })}>
+        <button type="button" className="btn-primary flex-1 sm:flex-none" onClick={() => setEditing({ placed_on: api.today, kind: "straight", result: "pending", book })}>
           + Add a pick
         </button>
         <ShotButton<{ slips: SlipShot[] }> mode="slips" label="📷 Scan slips" onRead={(o) => setSlips(o.slips)} />
       </div>
       <Err msg={err} />
 
-      {api.picks.length > 0 && (
+      {picks.length > 0 && (
         <div className="flex rounded-xl bg-stone-100 p-1 text-sm dark:bg-stone-800" role="tablist" aria-label="Picks views">
           {(
             [
@@ -146,14 +155,14 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </div>
       )}
 
-      {api.picks.length === 0 && (
+      {picks.length === 0 && (
         <div className="card p-6 text-center">
           <p className="font-medium">No picks yet</p>
           <p className="mt-1 text-sm text-stone-500">Add one, or scan a few bet slips and they&apos;ll fill themselves in.</p>
         </div>
       )}
 
-      {shown === "open" && api.picks.length > 0 &&
+      {shown === "open" && picks.length > 0 &&
         (open.length ? (
           <ul className="space-y-2" aria-label="Open picks">
             {open.map((p) => (
@@ -199,7 +208,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
           <p className="card p-4 text-center text-sm text-stone-500">Nothing open. Settled picks are under History.</p>
         ))}
 
-      {shown === "history" && api.picks.length > 0 && (
+      {shown === "history" && picks.length > 0 && (
         <section className="space-y-3" aria-label="History">
           {days.length === 0 && <p className="card p-4 text-center text-sm text-stone-500">Nothing settled yet.</p>}
           {days.map((d) => (
@@ -239,12 +248,12 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </section>
       )}
 
-      {shown === "stats" && api.picks.length > 0 && (
+      {shown === "stats" && picks.length > 0 && (
         <div className="space-y-4">
-          {api.extras && <Bank api={api} />}
+          {api.extras && !book && <Bank api={api} />}
           <section className="card space-y-3 p-4" aria-label="Last 6 months">
             <H2>Last 6 months</H2>
-            <NetBars rows={netByMonth(api.picks, api.today)} label="Net by month" />
+            <NetBars rows={netByMonth(picks, api.today)} label="Net by month" />
           </section>
           {(ytd.bySport.length > 1 || ytd.bonus.count > 0 || ytd.live.count > 0) && (
             <section className="card divide-y divide-stone-100 px-4 text-sm dark:divide-stone-800" aria-label="Cash, bonus and live">
@@ -283,7 +292,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
               )}
             </section>
           )}
-          <PicksYear api={api} />
+          <PicksYear api={{ ...api, picks }} />
         </div>
       )}
 

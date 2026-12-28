@@ -17,7 +17,7 @@ export const BACKUP_TABLES = [
   "work_settings", "work_wins", "oncall_incidents", "ba_projects", "ba_items", "skills", "skill_steps", "resume_bullets",
   "daily_games", "daily_results", "video_games", "game_sessions", "realm_builds", "pencil_pages",
   "meeting_action_items", "money_merchants",
-  "sports_settings", "fantasy_leagues", "fantasy_weeks", "sports_picks", "sports_contests", "golf_cards", "fantasy_payouts",
+  "sports_settings", "fantasy_leagues", "fantasy_weeks", "sports_picks", "sports_contests", "golf_cards", "fantasy_payouts", "sports_balances",
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];
