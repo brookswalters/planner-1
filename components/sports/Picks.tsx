@@ -29,12 +29,15 @@ import { activeRollover, BankrollCard, RolloverCard, RolloverSheet, RolloverStar
 import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
 import { ClosingLine, PromosTab, WeekCard, WhereYouWin } from "./Smart";
 import { livePromos, multToOdds, oddsToMult, pickCheck, type Promo } from "@/lib/picks-smart";
+import { CbbLine, MoneyMoves, useAutoClose, useCbbFeed } from "./Cbb";
 import type { SportsApi } from "./useSports";
 
 const oddsText = (o: number | null) => (o == null ? "" : o > 0 ? `+${o}` : String(o));
 const RESULT: Record<Result, string> = { pending: "Open", won: "Won", lost: "Lost", push: "Push", cashout: "Cashed out" };
 
 export function PicksTab({ api }: { api: SportsApi }) {
+  const cbb = useCbbFeed();
+  useAutoClose(api, cbb.games);
   const [book, setBook] = useState<string | null>(null);
   // Tap an app to see only its picks; the whole page follows.
   const open_ = (b: string | null) => {
@@ -184,6 +187,8 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </div>
       )}
 
+      {shown === "open" && !book && <MoneyMoves games={cbb.games} today={api.today} />}
+      {shown === "open" && cbb.error && <p className="text-xs text-stone-500">Model feed: {cbb.error}</p>}
       {shown === "open" && picks.length > 0 &&
         (open.length ? (
           <ul className="space-y-2" aria-label="Open picks">
@@ -211,6 +216,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
                     </span>
                   </span>
                 </button>
+                {cbb.games.length > 0 && <CbbLine p={p} games={cbb.games} />}
                 {p.book && !book && <BookChip book={p.book} onOpen={open_} />}
                 <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={`Settle ${p.pick}`}>
                   {(["won", "lost", "push", "cashout"] as Result[]).map((r) => (

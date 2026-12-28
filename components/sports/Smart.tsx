@@ -5,6 +5,7 @@ import { Sheet } from "@/components/Sheet";
 import { tabStatus, type BookView } from "@/lib/books";
 import { tabLine } from "./Books";
 import { clvSummary, daysLeft, livePromos, PROMO_KINDS, SMALL, weekCheck, whereYouWin, type Group, type Promo } from "@/lib/picks-smart";
+import { pointsSummary } from "@/lib/cbb-link";
 import type { PickRow } from "@/lib/sports";
 import { prettyDateYear } from "@/lib/time";
 import { Err, moneyOrNull, plusMinus, tone, usd } from "./parts";
@@ -134,6 +135,7 @@ export function WhereYouWin({ picks }: { picks: PickRow[] }) {
 /** Did you get a better price than the market's final number? The best sign of betting well, more than the record. */
 export function ClosingLine({ picks }: { picks: PickRow[] }) {
   const c = clvSummary(picks);
+  const n = pointsSummary(picks);
   return (
     <section className="card space-y-2 p-4 text-sm" aria-label="Closing line">
       <h2 className="font-semibold">Beat the closing line</h2>
@@ -146,10 +148,22 @@ export function ClosingLine({ picks }: { picks: PickRow[] }) {
               {c.avg} pts)
             </span>
           </p>
+          {n && (
+            <p>
+              Spreads and totals: beat the closing number on{" "}
+              <span className={`tnum font-semibold ${tone(n.share - 50)}`}>
+                {n.beat} of {n.count}
+              </span>{" "}
+              <span className="tnum text-stone-500">
+                (avg {n.avg > 0 ? "+" : ""}
+                {n.avg} pts)
+              </span>
+            </p>
+          )}
           <p className="text-xs text-stone-500">{c.share >= 55 ? "Beating the close this often is a real edge, even through a losing week." : c.share < 45 ? "Mostly getting worse prices than the close: bet earlier, or shop the line across books." : "About even with the market."}</p>
         </>
       ) : (
-        <p className="text-stone-500">Add the closing odds on a pick (when the game starts) to see if you&apos;re getting good prices. It shows skill sooner than wins and losses do.</p>
+        <p className="text-stone-500">Add the closing odds on a pick (when the game starts) to see if you&apos;re getting good prices. Linked college basketball picks fill in by themselves. It shows skill sooner than wins and losses do.</p>
       )}
     </section>
   );

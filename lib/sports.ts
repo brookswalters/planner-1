@@ -61,6 +61,8 @@ export type PickRow = {
   live?: boolean;
   /** The price when the game started: did you beat the market's final number? */
   close_odds?: number | null;
+  /** Your side's closing spread or total (filled from your model's feed). */
+  close_line?: number | null;
 };
 /** cash: your money. bonus: a free bet (the stake doesn't come back). bonus_cash: bonus funds that pay back like cash (stake returns on a win). */
 export type Funding = "cash" | "bonus" | "bonus_cash";
