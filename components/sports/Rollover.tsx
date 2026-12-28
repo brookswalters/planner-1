@@ -17,7 +17,7 @@ export function useUnit(api: SportsApi) {
 
 export const activeRollover = (api: SportsApi) => api.rollovers.find((r) => r.status === "active") ?? null;
 
-export function RolloverCard({ api }: { api: SportsApi }) {
+export function RolloverCard({ api, onBook }: { api: SportsApi; onBook?: (book: string) => void }) {
   const r = activeRollover(api);
   const u = useUnit(api);
   const [edit, setEdit] = useState<Partial<Rollover> | null>(null);
@@ -43,7 +43,15 @@ export function RolloverCard({ api }: { api: SportsApi }) {
   return (
     <section className="card space-y-3 border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900 dark:bg-sky-950/30" aria-label="Rollover">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">{r.book} rollover</h2>
+        <h2 className="font-semibold">
+          {onBook ? (
+            <button type="button" className="hover:underline" onClick={() => onBook(r.book)}>
+              {r.book} rollover ›
+            </button>
+          ) : (
+            `${r.book} rollover`
+          )}
+        </h2>
         <p className="text-sm text-stone-500">{v.finished ? "Finished" : v.expired ? `Ended ${prettyDateYear(r.ends_on, api.today)}` : `${v.daysLeft} day${v.daysLeft === 1 ? "" : "s"} left · ends ${prettyDateYear(r.ends_on, api.today)}`}</p>
       </div>
       <div>
@@ -199,7 +207,7 @@ export function RolloverSheet({ api, initial, onClose }: { api: SportsApi; initi
         <p className="text-sm text-stone-500">From the promo&apos;s terms in the app: how much you have to bet, by when, and which bets count.</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="col-span-2 text-sm">
-            <span className="mb-1 block font-medium">App</span>
+            <span className="mb-1 block font-medium">Sportsbook</span>
             <input className="input" value={f.book} onChange={set("book")} placeholder="The app's name, as you log it on picks" />
           </label>
           <label className="text-sm">
@@ -265,13 +273,21 @@ function UpdateSheet({ api, r, doneNow, onClose }: { api: SportsApi; r: Rollover
         .eq("id", r.id),
     );
     if (e) return setErr(e);
+    // Both balances known: log the book's balance too, so In the books stays current.
+    const b = moneyOrNull(bonus);
+    const l = moneyOrNull(locked);
+    if (api.booksReady && b != null && l != null) {
+      const fields = { user_id: api.userId, book: r.book, balance: Math.round((b + l) * 100) / 100, as_of: api.today, ...(api.sportsbooksReady ? { bonus: b } : {}) };
+      const e2 = await api.run((sb) => sb.from("sports_balances").insert(fields));
+      if (e2) return setErr(e2);
+    }
     onClose();
   };
   return (
     <Sheet open onClose={onClose} title="Update from the app">
       <div className="space-y-3">
         <p className="text-sm text-stone-500">
-          Here it&apos;s {usd(doneNow)} of {usd(r.total)}. Type what {r.book} shows as done; bets you log after this count on top.
+          Here it&apos;s {usd(doneNow)} of {usd(r.total)}. Type what {r.book} shows as done; bets you log after this count on top. With both balances filled in, {r.book}&apos;s balance updates too.
         </p>
         <input className="input" value={v} onChange={(e) => setV(e.target.value)} placeholder="$ or %" aria-label="Done so far in the app" autoFocus />
         <div className="grid grid-cols-2 gap-3">

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { num, type Txn } from "@/lib/money";
-import type { BalanceRow } from "@/lib/books";
+import type { BalanceRow, BookRow, MoveRow } from "@/lib/books";
 import type { Rollover } from "@/lib/rollover";
 import { sportsCharges, type Contest, type League, type Payout, type PickRow, type Week } from "@/lib/sports";
 import { addDays } from "@/lib/time";
@@ -23,6 +23,10 @@ type Data = {
   /** The book balances update has been run. */
   booksReady: boolean;
   balances: BalanceRow[];
+  /** Sportsbook links, hidden books, bonus inside balances, deposits and withdrawals. */
+  sportsbooksReady: boolean;
+  books: BookRow[];
+  moves: MoveRow[];
   settings: SportsSettings | null;
   leagues: League[];
   weeks: Week[];
@@ -31,7 +35,7 @@ type Data = {
   /** Sportsbook and fantasy site transactions from Money (empty without Money). */
   charges: Txn[];
 };
-const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], booksReady: false, balances: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
+const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], booksReady: false, balances: [], sportsbooksReady: false, books: [], moves: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
 const n = (v: unknown) => (v == null ? null : Number(v));
 
 /** Everything on the Sports page. Owner-only; never sent to Claude (only a screenshot you pick). */
@@ -45,7 +49,7 @@ export function useSports() {
     if (!userId) return;
     const k = ++seq.current;
     const since = addDays(today, -800);
-    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR, kR] = await Promise.all([
+    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR, kR, oR, mR, gR] = await Promise.all([
       supabase.from("sports_settings").select("sleeper_username, sleeper_user_id, synced_at, pick_limit").maybeSingle(),
       supabase.from("fantasy_leagues").select("*").order("season", { ascending: false }).order("name"),
       supabase.from("fantasy_weeks").select("league_id, week, my_score, opp_name, opp_score").order("week"),
@@ -62,6 +66,10 @@ export function useSports() {
       supabase.from("sports_settings").select("bankroll, bankroll_since, unit_pct").maybeSingle(),
       // What's in each app: later again.
       supabase.from("sports_balances").select("id, book, balance, as_of, created_at").order("as_of", { ascending: false }).limit(2000),
+      // Sportsbooks (links, hidden), deposits/withdrawals and bonus in balances: later again.
+      supabase.from("sports_books").select("id, name, url, hidden").order("name"),
+      supabase.from("sports_moves").select("id, book, kind, amount, on_date, note, created_at").order("on_date", { ascending: false }).limit(2000),
+      supabase.from("sports_balances").select("id, bonus").limit(2000),
     ]);
     if (k !== seq.current) return;
     if (sR.error && /sports_settings/.test(sR.error.message)) return setData({ ...EMPTY, loaded: true, ready: false });
@@ -75,7 +83,15 @@ export function useSports() {
         ? []
         : ((rR.data ?? []) as Rollover[]).map((r) => ({ ...r, total: num(r.total), done_before: num(r.done_before), bonus_amount: n(r.bonus_amount) })),
       booksReady: !kR.error,
-      balances: kR.error ? [] : ((kR.data ?? []) as BalanceRow[]).map((b) => ({ ...b, balance: num(b.balance) })),
+      balances: kR.error
+        ? []
+        : ((kR.data ?? []) as BalanceRow[]).map((b) => {
+            const bonus = gR.error ? null : (gR.data ?? []).find((x) => x.id === b.id)?.bonus;
+            return { ...b, balance: num(b.balance), bonus: bonus == null ? null : num(bonus) };
+          }),
+      sportsbooksReady: !oR.error && !mR.error && !gR.error,
+      books: oR.error ? [] : ((oR.data ?? []) as BookRow[]),
+      moves: mR.error ? [] : ((mR.data ?? []) as MoveRow[]).map((m) => ({ ...m, amount: num(m.amount) })),
       payouts: yR.error ? [] : ((yR.data ?? []) as Payout[]).map((p) => ({ ...p, amount: num(p.amount) })),
       settings: sR.data
         ? { ...(sR.data as SportsSettings), pick_limit: n(sR.data.pick_limit), banked: num(xR.data?.banked ?? 0), league_cash: zR.error ? null : n(zR.data?.league_cash),

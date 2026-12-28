@@ -23,7 +23,7 @@ import { shortDay } from "@/lib/money";
 import { Err, H2, NetBars, ShotButton, fromLocalInput, moneyOrNull, plusMinus, toLocalInput, tone, usd } from "./parts";
 import { PicksYear } from "./PicksYear";
 import { Books } from "./Books";
-import { bookViews, sameBook } from "@/lib/books";
+import { bookViews, byBook, sameBook } from "@/lib/books";
 import { activeRollover, BankrollCard, RolloverCard, RolloverSheet, RolloverStart, useUnit } from "./Rollover";
 import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
 import type { SportsApi } from "./useSports";
@@ -34,8 +34,14 @@ const RESULT: Record<Result, string> = { pending: "Open", won: "Won", lost: "Los
 export function PicksTab({ api }: { api: SportsApi }) {
   const [book, setBook] = useState<string | null>(null);
   // Tap an app to see only its picks; the whole page follows.
+  const open_ = (b: string | null) => {
+    setBook(b);
+    setView(null);
+    setMore(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const picks = book ? api.picks.filter((p) => sameBook(p.book, book)) : api.picks;
-  const views = bookViews(api.balances, api.picks);
+  const views = bookViews(api.balances, api.picks, api.moves, api.books);
   const ym = api.today.slice(0, 7);
   const year = api.today.slice(0, 4);
   const month = pickStats(picks, `${ym}-01`, `${ym}-31`);
@@ -85,7 +91,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
 
   return (
     <div className="space-y-4">
-      <Books api={api} views={views} book={book} onPick={(b) => { setBook(b); setView(null); setMore(false); }} />
+      <Books api={api} views={views} book={book} onPick={open_} />
 
       {/* The one number that matters first: your bankroll if you keep one, else this month. */}
       <section className="card overflow-hidden" aria-label={book ? `${book} picks` : "Picks summary"}>
@@ -122,7 +128,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
         {u && u.now < u.start * 0.5 && <p className="border-t border-stone-100 px-4 py-2 text-sm font-medium text-amber-700 dark:border-stone-800 dark:text-amber-400">Down more than half. A good point to stop and take a break.</p>}
       </section>
 
-      {(!book || sameBook(activeRollover(api)?.book, book)) && <RolloverCard api={api} />}
+      {(!book || sameBook(activeRollover(api)?.book, book)) && <RolloverCard api={api} onBook={book ? undefined : open_} />}
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-primary flex-1 sm:flex-none" onClick={() => setEditing({ placed_on: api.today, kind: "straight", result: "pending", book })}>
@@ -176,7 +182,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
                       </span>
                       <span className="block truncate text-sm text-stone-500">
                         {p.event}
-                        {p.book ? ` · ${p.book}` : ""}
+                        {p.book && book ? ` · ${p.book}` : ""}
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
@@ -189,6 +195,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
                     </span>
                   </span>
                 </button>
+                {p.book && !book && <BookChip book={p.book} onOpen={open_} />}
                 <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={`Settle ${p.pick}`}>
                   {(["won", "lost", "push", "cashout"] as Result[]).map((r) => (
                     <button
@@ -221,8 +228,8 @@ export function PicksTab({ api }: { api: SportsApi }) {
                 {d.picks.map((p) => {
                   const net = pickNet(p);
                   return (
-                    <li key={p.id}>
-                      <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" onClick={() => setEditing(p)} aria-label={`Edit ${p.pick}`}>
+                    <li key={p.id} className="flex items-center gap-1 pr-2">
+                      <button type="button" className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pl-4 pr-1 text-left" onClick={() => setEditing(p)} aria-label={`Edit ${p.pick}`}>
                         <span className="min-w-0">
                           <span className="block truncate font-medium">
                             {p.pick} <span className="font-normal text-stone-500">{oddsText(p.odds)}</span>
@@ -234,6 +241,7 @@ export function PicksTab({ api }: { api: SportsApi }) {
                         </span>
                         <span className={`tnum shrink-0 font-semibold ${tone(net)}`}>{plusMinus(net)}</span>
                       </button>
+                      {p.book && !book && <BookChip book={p.book} onOpen={open_} small />}
                     </li>
                   );
                 })}
@@ -251,6 +259,28 @@ export function PicksTab({ api }: { api: SportsApi }) {
       {shown === "stats" && picks.length > 0 && (
         <div className="space-y-4">
           {api.extras && !book && <Bank api={api} />}
+          {!book && byBook(picks).some((b) => b.book !== "No book") && (
+            <section className="card divide-y divide-stone-100 px-4 text-sm dark:divide-stone-800" aria-label="By sportsbook">
+              <h2 className="py-3 font-semibold">By sportsbook</h2>
+              {byBook(picks).map((b) => (
+                <p key={b.book} className="flex items-center justify-between gap-2 py-2">
+                  {b.book === "No book" ? (
+                    <span className="text-stone-500">No book</span>
+                  ) : (
+                    <button type="button" className="text-left font-medium hover:underline" onClick={() => open_(b.book)}>
+                      {b.book} ›
+                    </button>
+                  )}
+                  <span className="flex items-baseline gap-3">
+                    <span className="text-stone-500">
+                      {b.won}-{b.lost}
+                    </span>
+                    <span className={`tnum font-medium ${tone(b.net)}`}>{plusMinus(b.net)}</span>
+                  </span>
+                </p>
+              ))}
+            </section>
+          )}
           <section className="card space-y-3 p-4" aria-label="Last 6 months">
             <H2>Last 6 months</H2>
             <NetBars rows={netByMonth(picks, api.today)} label="Net by month" />
@@ -325,6 +355,20 @@ export function PicksTab({ api }: { api: SportsApi }) {
       {editing && <PickSheet api={api} initial={editing} onClose={() => setEditing(null)} />}
       {slips && <SlipsSheet api={api} slips={slips} onClose={() => setSlips(null)} />}
     </div>
+  );
+}
+
+/** A sportsbook name that opens its breakdown. */
+function BookChip({ book, onOpen, small }: { book: string; onOpen: (b: string) => void; small?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(book)}
+      className={`shrink-0 truncate rounded-full bg-stone-100 font-medium text-stone-600 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700 ${small ? "max-w-24 px-2 py-1 text-xs" : "max-w-full px-2.5 py-1 text-xs"}`}
+      aria-label={`Show ${book}`}
+    >
+      {book} ›
+    </button>
   );
 }
 
@@ -590,7 +634,7 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
             <input className="input" type="date" value={f.placed_on} onChange={set("placed_on")} />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium">App</span>
+            <span className="mb-1 block font-medium">Sportsbook</span>
             <input className="input" value={f.book} onChange={set("book")} />
           </label>
           <label className="text-sm">

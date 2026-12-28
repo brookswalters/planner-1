@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceSeries, bookViews, sameBook, sizesFrom, totalInBooks, type BalanceRow } from "@/lib/books";
+import { balanceSeries, bookTimeline, bookViews, byBook, safeUrl, sameBook, sizesFrom, totalInBooks, type BalanceRow, type MoveRow } from "@/lib/books";
 import type { PickRow } from "@/lib/sports";
 
 let n = 0;
@@ -46,5 +46,50 @@ describe("books", () => {
     expect(sizesFrom(500, 2)).toEqual({ unit: 10, sizes: [10, 20, 30] });
     expect(sizesFrom(10000, 2)).toEqual({ unit: 200, sizes: [200, 400, 600] });
     expect(sizesFrom(333, 1).sizes).toEqual([3, 7, 10]);
+  });
+});
+
+const mv = (book: string, kind: "deposit" | "withdraw", amount: number, on_date: string): MoveRow => ({ id: `m${++n}`, book, kind, amount, on_date, note: null, created_at: `${on_date}T13:00:00Z` });
+
+describe("sportsbooks", () => {
+  it("splits a balance change into money moved and what betting did", () => {
+    const balances = [bal("Alpha", 300, "2026-12-01"), { ...bal("Alpha", 450, "2026-12-20"), bonus: 50 }];
+    const moves = [mv("alpha", "deposit", 200, "2026-12-05"), mv("Alpha", "withdraw", 20, "2026-12-10"), mv("Alpha", "deposit", 100, "2026-12-01")];
+    const [a] = bookViews(balances, [], moves);
+    expect(a.change).toBe(150);
+    expect(a.moved).toBe(180); // the deposit on the first update's day is already in it
+    expect(a.result).toBe(-30);
+    expect(a.bonus).toBe(50);
+    expect(a.deposited).toBe(300);
+    expect(a.withdrawn).toBe(20);
+  });
+
+  it("books you set up show with their link and hidden flag, even with no balance", () => {
+    const v = bookViews([], [], [], [{ id: "x", name: "Beta", url: "beta.example.com", hidden: true }]);
+    expect(v).toHaveLength(1);
+    expect(v[0].url).toBe("https://beta.example.com/");
+    expect(v[0].hidden).toBe(true);
+  });
+
+  it("only opens https links", () => {
+    expect(safeUrl("javascript:alert(1)")).toBeNull();
+    expect(safeUrl("http://x.com")).toBeNull();
+    expect(safeUrl("localhost")).toBeNull();
+    expect(safeUrl("https://a.example.com/x")).toBe("https://a.example.com/x");
+    expect(safeUrl("")).toBeNull();
+  });
+
+  it("a book's timeline, newest first", () => {
+    const t = bookTimeline([bal("Alpha", 300, "2026-12-01"), bal("Beta", 1, "2026-12-02")], [mv("Alpha", "deposit", 50, "2026-12-03")], "alpha");
+    expect(t.map((e) => e.kind)).toEqual(["move", "balance"]);
+  });
+
+  it("net and record per book", () => {
+    const rows = byBook([pick({ result: "won", payout: 38 }), pick({ result: "lost", book: "Beta" }), pick({ result: "lost", book: null }), pick({})]);
+    expect(rows).toEqual([
+      { book: "Alpha", net: 18, won: 1, lost: 0, count: 1 },
+      { book: "Beta", net: -20, won: 0, lost: 1, count: 1 },
+      { book: "No book", net: -20, won: 0, lost: 1, count: 1 },
+    ]);
   });
 });
