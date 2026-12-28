@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { addMonths, money, monthLabel, monthOf, shortDay } from "@/lib/money";
-import { wrapMonth, wrapUp } from "@/lib/money-wrapup";
+import { useEffect, useMemo, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { addMonths, money, monthLabel, monthOf, shortDay, type Entry } from "@/lib/money";
+import { billsCheck, wrapMonth, wrapUp } from "@/lib/money-wrapup";
 import { taxYear } from "@/lib/tax-pack";
 import type { MoneyApi } from "./useMoney";
 
@@ -20,6 +21,107 @@ function Change({ now, then, label }: { now: number; then: number | null; label:
 }
 
 /** Last month at a glance. Worked out on this device; nothing here goes to Claude. */
+const monthName = (ym: string) => monthLabel(ym).split(" ")[0];
+
+/** How the month's bills went (on time, late, missed) and what's due the month after. Works without any bank import. */
+function BillsCheck({ api, ym, today }: { api: MoneyApi; ym: string; today: string }) {
+  const [rows, setRows] = useState<Entry[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const from = `${ym}-01`;
+    const to = `${addMonths(ym, 2)}-01`;
+    void supabaseBrowser()
+      .from("money_entries")
+      .select("*")
+      .in("kind", ["bill", "card"])
+      .gte("on_date", from)
+      .lt("on_date", to)
+      .order("on_date")
+      .then(({ data }) => {
+        if (live) setRows(((data ?? []) as Entry[]).map((e) => ({ ...e, amount: Number(e.amount) })));
+      });
+    return () => {
+      live = false;
+    };
+    // api.entries: re-read after a payment is marked elsewhere
+  }, [ym, api.entries]);
+  const b = useMemo(() => (rows ? billsCheck(rows, api.recurring, ym, today) : null), [rows, api.recurring, ym, today]);
+  if (!b || (!b.count && !b.next.length)) return null;
+  const range = (lo: number, hi: number) => (lo === hi ? money(hi) : `${money(lo)}–${money(hi)}`);
+  const allGood = b.count > 0 && !b.late.length && !b.missed.length;
+  return (
+    <div role="region" className="card space-y-3 p-4" aria-label="Bills check">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-semibold">Bills</h3>
+        {b.count > 0 && (
+          <p className="text-sm text-stone-500">
+            <span className={`tnum font-semibold ${allGood ? "text-emerald-700 dark:text-emerald-400" : "text-stone-800 dark:text-stone-200"}`}>
+              {b.onTime} of {b.count}
+            </span>{" "}
+            paid on time
+          </p>
+        )}
+      </div>
+      {allGood && !b.coming.length && <p className="text-sm text-emerald-700 dark:text-emerald-400">Every bill paid on time. {money(b.paidTotal)} in all.</p>}
+      {b.missed.length > 0 && (
+        <div className="rounded-lg bg-red-50 p-3 text-sm dark:bg-red-950/40" aria-label="Not marked paid">
+          <p className="font-medium text-red-800 dark:text-red-300">Due and not marked paid</p>
+          <ul className="mt-1 space-y-0.5">
+            {b.missed.map((l) => (
+              <li key={l.name + l.due} className="flex justify-between gap-2">
+                <span>
+                  {l.name} <span className="text-stone-500">· due {shortDay(l.due)}</span>
+                </span>
+                <span className="tnum">{money(l.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-stone-500">Paid it already? Tick it on Forecast so it counts.</p>
+        </div>
+      )}
+      {b.late.length > 0 && (
+        <ul className="space-y-0.5 text-sm" aria-label="Paid late">
+          {b.late.map((l) => (
+            <li key={l.name + l.due} className="flex justify-between gap-2">
+              <span>
+                {l.name} <span className="text-amber-700 dark:text-amber-400">· ticked paid {l.daysLate} day{l.daysLate === 1 ? "" : "s"} after it was due</span>
+              </span>
+              <span className="tnum text-stone-500">{money(l.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {b.coming.length > 0 && (
+        <p className="text-sm text-stone-500">
+          Still to pay in {monthName(ym)}: {b.coming.map((l) => `${l.name} (${shortDay(l.due)})`).join(", ")}
+        </p>
+      )}
+      {b.next.length > 0 && (
+        <details className="text-sm" open={ym !== monthOf(today)}>
+          <summary className="cursor-pointer">
+            <span className="font-medium">Due in {monthName(b.nextMonth)}</span>{" "}
+            <span className="tnum text-stone-500">
+              · {b.next.length} bill{b.next.length === 1 ? "" : "s"}, {range(b.nextLow, b.nextHigh)}
+            </span>
+          </summary>
+          <ul className="mt-2 divide-y divide-stone-100 dark:divide-stone-800">
+            {b.next.map((x) => (
+              <li key={x.name + x.due} className="flex items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0 truncate">
+                  <span className="tnum inline-block w-14 text-stone-500">{shortDay(x.due)}</span>
+                  {x.name}
+                  {x.autopay && <span className="ml-1.5 rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-500 dark:bg-stone-800">autopay</span>}
+                </span>
+                <span className="tnum shrink-0">{range(x.low, x.high)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function WrapUpTab({ api, today }: { api: MoneyApi; today: string }) {
   const [ym, setYm] = useState(() => wrapMonth(today));
   const w = useMemo(
@@ -42,6 +144,8 @@ export function WrapUpTab({ api, today }: { api: MoneyApi; today: string }) {
           ›
         </button>
       </div>
+
+      <BillsCheck api={api} ym={ym} today={today} />
 
       {w.empty ? (
         <p className="card p-4 text-sm text-stone-500">No transactions in {title}. Import a Rocket Money CSV from Spending to fill it in.</p>

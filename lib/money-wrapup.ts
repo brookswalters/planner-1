@@ -1,5 +1,5 @@
 // The monthly Money wrap-up: last month in one place (pure; runs on your device, never sent to Claude).
-import { addMonths, monthOf, NOT_SPENDING, num, spendingByCategory, YEARLY_GOAL, yearlySetAside, type Budget, type MoneyGoal, type Recurring, type Txn } from "./money";
+import { addMonths, datesInMonth, hasRange, monthOf, NOT_SPENDING, num, spendingByCategory, YEARLY_GOAL, yearlySetAside, type Budget, type Entry, type MoneyGoal, type Recurring, type Txn } from "./money";
 import { findSubscriptions, type Merchant } from "./money-merchants";
 import { isPrivateCharge } from "./sports";
 
@@ -110,3 +110,68 @@ export const wrapMonth = (today: string) => addMonths(monthOf(today), -1);
 
 /** Today shows "your wrap-up is ready" in the first week of the month. */
 export const wrapDue = (today: string) => Number(today.slice(8, 10)) <= 7;
+
+// ---- Bills check: how the month's bills went, and what's due next month ----
+
+const isBill = (k: string) => k === "bill" || k === "card";
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+export type BillLine = { name: string; due: string; amount: number; paidOn: string | null; daysLate: number };
+export type NextBill = { name: string; due: string; low: number; high: number; autopay: boolean };
+
+/**
+ * For one month's bill and card payments: paid on time, paid late (and by how many days), missed (due and
+ * not marked paid), and still coming (this month only). Then every bill due the month after, with the total
+ * (a low–high range when some bills vary).
+ */
+export function billsCheck(entries: Entry[], recurring: Recurring[], ym: string, today: string) {
+  const inMonth = entries.filter((e) => isBill(e.kind) && e.on_date.startsWith(ym));
+  const line = (e: Entry): BillLine => ({
+    name: e.name,
+    due: e.on_date,
+    amount: r2(Math.abs(num(e.amount)) || num(e.amount_high)),
+    paidOn: e.cleared_on,
+    daysLate: e.done && e.cleared_on && e.cleared_on > e.on_date ? daysBetween(e.on_date, e.cleared_on) : 0,
+  });
+  const lines = inMonth.map(line).sort((a, b) => a.due.localeCompare(b.due));
+  const paid = inMonth.filter((e) => e.done).map(line);
+  const onTime = paid.filter((l) => l.daysLate === 0);
+  const late = paid.filter((l) => l.daysLate > 0).sort((a, b) => b.daysLate - a.daysLate);
+  const missed = inMonth.filter((e) => !e.done && e.on_date < today).map(line).sort((a, b) => a.due.localeCompare(b.due));
+  const coming = inMonth.filter((e) => !e.done && e.on_date >= today).map(line).sort((a, b) => a.due.localeCompare(b.due));
+
+  const nextYm = addMonths(ym, 1);
+  const next: NextBill[] = [];
+  const byId = new Map(recurring.map((r) => [r.id, r]));
+  for (const e of entries) {
+    if (!isBill(e.kind) || !e.on_date.startsWith(nextYm) || e.done) continue;
+    const r = e.recurring_id ? byId.get(e.recurring_id) : undefined;
+    const varies = e.estimated && e.amount_high != null;
+    const amt = Math.abs(num(e.amount));
+    next.push({ name: e.name, due: e.on_date, low: r2(varies ? num(e.amount_low) : amt), high: r2(varies ? num(e.amount_high) : amt), autopay: !!r?.autopay });
+  }
+  for (const r of recurring) {
+    if (!r.active || !isBill(r.kind)) continue;
+    for (const d of datesInMonth(r, nextYm, `${nextYm}-01`)) {
+      const dup = entries.some((e) => e.on_date === d && (e.recurring_id === r.id || e.name.toLowerCase() === r.name.toLowerCase()));
+      if (dup) continue;
+      const range = hasRange(r);
+      const amt = Math.abs(num(r.share ?? r.amount));
+      next.push({ name: r.name, due: d, low: r2(range ? num(r.amount_low ?? 0) : amt), high: r2(range ? num(r.amount_high) : amt), autopay: r.autopay });
+    }
+  }
+  next.sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  return {
+    month: ym,
+    count: lines.length,
+    onTime: onTime.length,
+    late,
+    missed,
+    coming,
+    paidTotal: r2(paid.reduce((s, l) => s + l.amount, 0)),
+    nextMonth: nextYm,
+    next,
+    nextLow: r2(next.reduce((s, b) => s + b.low, 0)),
+    nextHigh: r2(next.reduce((s, b) => s + b.high, 0)),
+  };
+}

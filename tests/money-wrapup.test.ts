@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Recurring, Txn } from "@/lib/money";
-import { wrapDue, wrapMonth, wrapUp } from "@/lib/money-wrapup";
+import type { Entry, Recurring, Txn } from "@/lib/money";
+import { billsCheck, wrapDue, wrapMonth, wrapUp } from "@/lib/money-wrapup";
 
 let n = 0;
 const t = (posted_on: string, description: string, amount: number, category = "Shopping"): Txn => ({
@@ -114,5 +114,40 @@ describe("wrap-up timing", () => {
     expect(wrapMonth("2027-01-03")).toBe("2026-12");
     expect(wrapDue("2026-12-07")).toBe(true);
     expect(wrapDue("2026-12-08")).toBe(false);
+  });
+});
+
+describe("bills check", () => {
+  const e = (p: Partial<Entry>): Entry => ({ id: `e${++n}`, recurring_id: null, account_id: null, on_date: "2026-11-05", name: "Bill", amount: -50, kind: "bill", note: null, done: false, cleared_on: null, settled: false, ...p });
+  it("on time, late, missed and still coming, then next month with ranges", () => {
+    const power = rec({ id: "r1", name: "Power", amount: 0, amount_low: 80, amount_high: 140, day: 12, freq: "monthly", anchor: null });
+    const phone = rec({ id: "r2", name: "Phone", amount: -60, day: 3, autopay: true, freq: "monthly", anchor: null });
+    const yearly = rec({ id: "r3", name: "Car tags", amount: -95, freq: "yearly", anchor: "2025-12-20" });
+    const income = rec({ id: "r4", name: "Pay", amount: 2000, kind: "income", day: 1, freq: "monthly", anchor: null });
+    const entries = [
+      e({ name: "Rent", amount: -1200, on_date: "2026-11-01", done: true, cleared_on: "2026-11-01" }),
+      e({ name: "Card", kind: "card", amount: -200, on_date: "2026-11-10", done: true, cleared_on: "2026-11-14" }),
+      e({ name: "Gym", amount: -30, on_date: "2026-11-15", done: true }),
+      e({ name: "Water", amount: -40, on_date: "2026-11-20" }),
+      e({ name: "Groceries", kind: "oneoff", amount: -100, on_date: "2026-11-02" }),
+      e({ name: "Phone", recurring_id: "r2", amount: -65, on_date: "2026-12-03" }),
+    ];
+    const b = billsCheck(entries, [power, phone, yearly, income], "2026-11", "2026-12-28");
+    expect([b.count, b.onTime, b.paidTotal]).toEqual([4, 2, 1430]);
+    expect(b.late.map((l) => [l.name, l.daysLate])).toEqual([["Card", 4]]);
+    expect(b.missed.map((l) => l.name)).toEqual(["Water"]);
+    expect(b.coming).toEqual([]);
+    expect(b.next.map((x) => [x.name, x.due, x.low, x.high])).toEqual([
+      ["Phone", "2026-12-03", 65, 65],
+      ["Power", "2026-12-12", 80, 140],
+      ["Car tags", "2026-12-20", 95, 95],
+    ]);
+    expect(b.next[0].autopay).toBe(true);
+    expect([b.nextLow, b.nextHigh]).toEqual([240, 300]);
+  });
+  it("this month: unpaid bills still ahead are coming, not missed", () => {
+    const b = billsCheck([e({ name: "Water", on_date: "2026-12-30" }), e({ name: "Net", on_date: "2026-12-02" })], [], "2026-12", "2026-12-28");
+    expect(b.coming.map((l) => l.name)).toEqual(["Water"]);
+    expect(b.missed.map((l) => l.name)).toEqual(["Net"]);
   });
 });

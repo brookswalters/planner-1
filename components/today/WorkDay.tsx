@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ScreenshotImportButton } from "@/components/calendar/ScreenshotImport";
 import { useData } from "@/components/DataProvider";
 import { Sheet } from "@/components/Sheet";
 import { useWorkSchedule } from "@/components/work/useWorkSchedule";
@@ -33,6 +34,8 @@ export function WorkDay() {
     [events, tasks, today],
   );
   const isToday = today === todayCT();
+  // A workday with nothing on the calendar: likely the meetings just aren't in yet.
+  const noMeetings = weekday && !patchToday && !events.some((e) => !e.all_day && e.start_at);
   const plan = useMemo(
     () => planDay(tasks, spans, s, { now: isToday ? now : null, light: !!oc || patchToday, workday: weekday && !patchToday }),
     [tasks, spans, s, now, isToday, oc, patchToday, weekday],
@@ -81,6 +84,12 @@ export function WorkDay() {
             {plan.light ? "It's an on-call or patching day, so it leaves about a third of the open time free. " : ""}
             Higher priority and sooner deadlines first.
           </p>
+          {noMeetings && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 p-3 text-sm dark:bg-sky-950/40" aria-label="No meetings yet">
+              <span>No meetings on today&apos;s calendar. Add them first so the plan works around them.</span>
+              <ScreenshotImportButton className="btn-outline min-h-9 px-3 text-sm" label="📷 Add today's meetings" />
+            </div>
+          )}
           {plan.lunch && <p className="text-sm">🥪 Lunch held {clock(plan.lunch.start)}–{clock(plan.lunch.end)}</p>}
           {plan.placed.length > 0 ? (
             <ol className="divide-y divide-stone-100 dark:divide-stone-800" aria-label="Planned">

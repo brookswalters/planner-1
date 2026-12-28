@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-28-bills-check",
+    date: "2026-12-28",
+    title: "Bills check and today's meetings",
+    items: [
+      "Money → Wrap-up now opens with Bills: how many were paid on time, any that are due and not ticked paid, ones ticked after their due date, and everything due next month with the total (a range when a bill varies). Works before any bank import.",
+      "Plan my day: on a workday with no meetings on the calendar, it offers 📷 Add today's meetings first, so the plan works around them.",
+    ],
+    href: "/money?tab=wrapup",
+  },
+  {
     id: "2026-12-25-listing-links",
     date: "2026-12-25",
     title: "Add a place from a link",
