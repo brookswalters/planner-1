@@ -40,7 +40,7 @@ export type League = {
 };
 export type Week = { id?: string; league_id: string; week: number; my_score: number | null; opp_name: string | null; opp_score: number | null };
 
-export type PickKind = "straight" | "parlay" | "prop" | "future" | "other";
+export type PickKind = "straight" | "parlay" | "prop" | "future" | "pickem" | "other";
 export type Result = "pending" | "won" | "lost" | "push" | "cashout";
 export type PickRow = {
   id: string;
@@ -59,6 +59,8 @@ export type PickRow = {
   /** What paid for it: your own cash, or a bonus / free bet from the app (its stake isn't yours and doesn't come back). */
   funding?: Funding;
   live?: boolean;
+  /** The price when the game started: did you beat the market's final number? */
+  close_odds?: number | null;
 };
 export type Funding = "cash" | "bonus";
 export const PICK_KINDS: { id: PickKind; label: string }[] = [
@@ -66,6 +68,7 @@ export const PICK_KINDS: { id: PickKind; label: string }[] = [
   { id: "parlay", label: "Parlay" },
   { id: "prop", label: "Prop" },
   { id: "future", label: "Future" },
+  { id: "pickem", label: "Pick'em" },
   { id: "other", label: "Other" },
 ];
 

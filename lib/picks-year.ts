@@ -52,7 +52,7 @@ export function pickYear(picks: PickRow[], year: number) {
     loseStreak = Math.max(loseStreak, lrun);
   }
   const byNet = [...settled].sort((a, b) => pickNet(b) - pickNet(a));
-  const kindLabel: Record<PickKind, string> = { straight: "Straight", parlay: "Parlays", prop: "Props", future: "Futures", other: "Other" };
+  const kindLabel: Record<PickKind, string> = { straight: "Straight", parlay: "Parlays", prop: "Props", future: "Futures", pickem: "Pick'em", other: "Other" };
   const cashStakes = settled.filter((p) => p.funding !== "bonus").map((p) => num(p.stake));
 
   return {

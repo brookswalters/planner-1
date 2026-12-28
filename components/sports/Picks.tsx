@@ -26,6 +26,8 @@ import { Books } from "./Books";
 import { bookViews, byBook, sameBook } from "@/lib/books";
 import { activeRollover, BankrollCard, RolloverCard, RolloverSheet, RolloverStart, useUnit } from "./Rollover";
 import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
+import { ClosingLine, PromosTab, WeekCard, WhereYouWin } from "./Smart";
+import { livePromos, multToOdds, oddsToMult, pickCheck, type Promo } from "@/lib/picks-smart";
 import type { SportsApi } from "./useSports";
 
 const oddsText = (o: number | null) => (o == null ? "" : o > 0 ? `+${o}` : String(o));
@@ -54,7 +56,9 @@ export function PicksTab({ api }: { api: SportsApi }) {
   const u = book ? null : unit;
   const [editing, setEditing] = useState<Partial<PickRow> | null>(null);
   const [slips, setSlips] = useState<SlipShot[] | null>(null);
-  const [view, setView] = useState<"open" | "history" | "stats" | null>(null);
+  const [view, setView] = useState<"open" | "history" | "stats" | "promos" | null>(null);
+  const [promo, setPromo] = useState<Promo | null>(null);
+  const promoCount = api.promosReady ? livePromos(api.promos, api.today).length : 0;
   const [setup, setSetup] = useState(false);
   const [newRo, setNewRo] = useState(false);
   const [more, setMore] = useState(false);
@@ -138,13 +142,14 @@ export function PicksTab({ api }: { api: SportsApi }) {
       </div>
       <Err msg={err} />
 
-      {picks.length > 0 && (
+      {(picks.length > 0 || (api.promosReady && !book)) && (
         <div className="flex rounded-xl bg-stone-100 p-1 text-sm dark:bg-stone-800" role="tablist" aria-label="Picks views">
           {(
             [
               ["open", `Open${open.length ? ` · ${open.length}` : ""}`],
               ["history", "History"],
               ["stats", "Stats"],
+              ...(api.promosReady && !book ? ([["promos", `Promos${promoCount ? ` · ${promoCount}` : ""}`]] as const) : []),
             ] as const
           ).map(([id, label]) => (
             <button
@@ -161,7 +166,17 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </div>
       )}
 
-      {picks.length === 0 && (
+      {shown === "promos" && (
+        <PromosTab
+          api={api}
+          onUse={(p) => {
+            setPromo(p);
+            setEditing({ placed_on: api.today, kind: "straight", result: "pending", book: p.book, note: p.title, ...(p.kind === "bonus_bet" ? { funding: "bonus" as const, ...(p.amount ? { stake: p.amount } : {}) } : {}) });
+          }}
+        />
+      )}
+
+      {picks.length === 0 && shown !== "promos" && (
         <div className="card p-6 text-center">
           <p className="font-medium">No picks yet</p>
           <p className="mt-1 text-sm text-stone-500">Add one, or scan a few bet slips and they&apos;ll fill themselves in.</p>
@@ -258,6 +273,9 @@ export function PicksTab({ api }: { api: SportsApi }) {
 
       {shown === "stats" && picks.length > 0 && (
         <div className="space-y-4">
+          {api.promosReady && <WeekCard api={api} picks={picks} views={book ? [] : views} unit={u?.unit ?? null} onBook={open_} onPromos={() => setView("promos")} />}
+          <WhereYouWin picks={picks} />
+          {api.promosReady && <ClosingLine picks={picks} />}
           {api.extras && !book && <Bank api={api} />}
           {!book && byBook(picks).some((b) => b.book !== "No book") && (
             <section className="card divide-y divide-stone-100 px-4 text-sm dark:divide-stone-800" aria-label="By sportsbook">
@@ -352,7 +370,17 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </Sheet>
       )}
       {newRo && <RolloverSheet api={api} initial={{}} onClose={() => setNewRo(false)} />}
-      {editing && <PickSheet api={api} initial={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <PickSheet
+          api={api}
+          initial={editing}
+          promo={promo}
+          onClose={() => {
+            setEditing(null);
+            setPromo(null);
+          }}
+        />
+      )}
       {slips && <SlipsSheet api={api} slips={slips} onClose={() => setSlips(null)} />}
     </div>
   );
@@ -495,7 +523,7 @@ function LimitForm({ api, limit }: { api: SportsApi; limit: number | null }) {
   );
 }
 
-function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial<PickRow>; onClose: () => void }) {
+function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: Partial<PickRow>; promo?: Promo | null; onClose: () => void }) {
   const [f, setF] = useState({
     placed_on: initial.placed_on ?? api.today,
     event_at: toLocalInput(initial.event_at ?? null),
@@ -511,11 +539,15 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
     note: initial.note ?? "",
     funding: (initial.funding ?? "cash") as Funding,
     live: !!initial.live,
+    close_odds: initial.close_odds != null ? String(initial.close_odds) : "",
+    mult: initial.kind === "pickem" && initial.odds != null ? String(oddsToMult(initial.odds)) : "",
   });
   const [err, setErr] = useState<string | null>(null);
   const set = (k: Exclude<keyof typeof f, "live">) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const bonus = f.funding === "bonus";
-  const odds = f.odds.trim() ? Number(f.odds.replace(/^\+/, "")) : null;
+  const pickem = f.kind === "pickem";
+  const odds = pickem ? (f.mult.trim() ? multToOdds(Number(f.mult.replace(/x$/i, ""))) : null) : f.odds.trim() ? Number(f.odds.replace(/^\+/, "")) : null;
+  const close = f.close_odds.trim() ? Number(f.close_odds.replace(/^\+/, "")) : null;
   const stake = moneyOrNull(f.stake);
   const win = stake && odds != null && Math.abs(odds) >= 100 ? (bonus ? bonusWin(stake, odds) : toWin(stake, odds)) : null;
   const u = useUnit(api);
@@ -525,10 +557,13 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
   // A bet toward the rollover is sized against the rollover's balance; anything else against your unit.
   const roSize = ro && roBook && !roWhy ? rolloverView(ro, api.picks as LoggedPick[], api.today).safeBet : null;
   const units = u && stake && !bonus && roSize == null ? unitsOf(stake, u.unit) : null;
+  const checks = f.result === "pending" ? pickCheck({ picks: api.picks, today: api.today, stake, odds: odds != null && Number.isFinite(odds) ? odds : null, kind: f.kind, bonus, limit: api.settings?.pick_limit ?? null, editingId: initial.id }) : [];
   const save = async () => {
     if (!f.event.trim() || !f.pick.trim()) return setErr("Add the game and your pick.");
     if (!stake || stake <= 0) return setErr("Add how much you put in.");
+    if (pickem && f.mult.trim() && odds == null) return setErr("The payout looks like 3x or 6x.");
     if (odds != null && (Number.isNaN(odds) || Math.abs(odds) < 100)) return setErr("Odds look like +150 or -110.");
+    if (close != null && (Number.isNaN(close) || Math.abs(close) < 100)) return setErr("Closing odds look like +150 or -110.");
     const payout = moneyOrNull(f.payout);
     const row = {
       placed_on: f.placed_on || api.today,
@@ -544,9 +579,11 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
       book: f.book.trim().slice(0, 40) || null,
       note: f.note.trim() || null,
       ...(api.extras ? { funding: f.funding, live: f.live } : {}),
+      ...(api.promosReady ? { close_odds: close == null || pickem ? null : Math.round(close) } : {}),
     };
     const e = await api.run((sb) => (initial.id ? sb.from("sports_picks").update(row).eq("id", initial.id) : sb.from("sports_picks").insert({ ...row, user_id: api.userId })));
     if (e) return setErr(e);
+    if (promo && !initial.id) await api.run((sb) => sb.from("sports_promos").update({ used_on: api.today }).eq("id", promo.id));
     onClose();
   };
   const remove = async () => {
@@ -567,10 +604,17 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
             <span className="mb-1 block font-medium">Pick</span>
             <input className="input" value={f.pick} onChange={set("pick")} placeholder="Chiefs -3.5" />
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Odds</span>
-            <input className="input" inputMode="numeric" value={f.odds} onChange={set("odds")} placeholder="-110" />
-          </label>
+          {pickem ? (
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Pays</span>
+              <input className="input" inputMode="decimal" value={f.mult} onChange={set("mult")} placeholder="6x" />
+            </label>
+          ) : (
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Odds</span>
+              <input className="input" inputMode="numeric" value={f.odds} onChange={set("odds")} placeholder="-110" />
+            </label>
+          )}
           <label className="text-sm">
             <span className="mb-1 block font-medium">Put in</span>
             <input className="input" inputMode="decimal" value={f.stake} onChange={set("stake")} placeholder="$" />
@@ -585,6 +629,16 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
               That&apos;s {units} units (your unit is {usd(u!.unit)}).{units > 3 ? " Bigger than you planned to bet." : ""}
             </p>
           )}
+          {checks.length > 0 && (
+            <ul className="col-span-2 -mt-1 space-y-0.5 text-sm" aria-label="Before you place it">
+              {checks.map((c) => (
+                <li key={c.text} className={c.tone === "warn" ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-500"}>
+                  {c.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          {promo && <p className="col-span-2 -mt-1 text-sm text-sky-700 dark:text-sky-300">Using: {promo.title}. Saving marks it used.</p>}
           {ro && roBook && (
             <p className="col-span-2 -mt-1 text-sm text-stone-500" role="note">
               {roWhy ? `Won't count toward your ${ro.book} rollover: ${roWhy}.` : `Counts toward your ${ro.book} rollover once it settles.`}
@@ -613,7 +667,7 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
           <label className="text-sm">
             <span className="mb-1 block font-medium">Kind</span>
             <select className="input" value={f.kind} onChange={set("kind")}>
-              {PICK_KINDS.map((k) => (
+              {PICK_KINDS.filter((k) => k.id !== "pickem" || api.promosReady || f.kind === "pickem").map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.label}
                 </option>
@@ -651,6 +705,12 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
             <label className="text-sm">
               <span className="mb-1 block font-medium">Paid back</span>
               <input className="input" inputMode="decimal" value={f.payout} onChange={set("payout")} placeholder={win ? usd(win) : "$"} />
+            </label>
+          )}
+          {api.promosReady && !pickem && (
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Closing odds</span>
+              <input className="input" inputMode="numeric" value={f.close_odds} onChange={set("close_odds")} placeholder="at game time" />
             </label>
           )}
           <label className="col-span-2 text-sm">

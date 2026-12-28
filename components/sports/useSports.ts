@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { num, type Txn } from "@/lib/money";
 import type { BalanceRow, BookRow, MoveRow } from "@/lib/books";
+import type { Promo } from "@/lib/picks-smart";
 import type { Rollover } from "@/lib/rollover";
 import { sportsCharges, type Contest, type League, type Payout, type PickRow, type Week } from "@/lib/sports";
 import { addDays } from "@/lib/time";
@@ -27,6 +28,9 @@ type Data = {
   sportsbooksReady: boolean;
   books: BookRow[];
   moves: MoveRow[];
+  /** Promos, closing odds and pick'em entries: later again. */
+  promosReady: boolean;
+  promos: Promo[];
   settings: SportsSettings | null;
   leagues: League[];
   weeks: Week[];
@@ -35,7 +39,7 @@ type Data = {
   /** Sportsbook and fantasy site transactions from Money (empty without Money). */
   charges: Txn[];
 };
-const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], booksReady: false, balances: [], sportsbooksReady: false, books: [], moves: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
+const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], booksReady: false, balances: [], sportsbooksReady: false, books: [], moves: [], promosReady: false, promos: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
 const n = (v: unknown) => (v == null ? null : Number(v));
 
 /** Everything on the Sports page. Owner-only; never sent to Claude (only a screenshot you pick). */
@@ -49,7 +53,7 @@ export function useSports() {
     if (!userId) return;
     const k = ++seq.current;
     const since = addDays(today, -800);
-    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR, kR, oR, mR, gR] = await Promise.all([
+    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR, kR, oR, mR, gR, qR] = await Promise.all([
       supabase.from("sports_settings").select("sleeper_username, sleeper_user_id, synced_at, pick_limit").maybeSingle(),
       supabase.from("fantasy_leagues").select("*").order("season", { ascending: false }).order("name"),
       supabase.from("fantasy_weeks").select("league_id, week, my_score, opp_name, opp_score").order("week"),
@@ -70,6 +74,7 @@ export function useSports() {
       supabase.from("sports_books").select("id, name, url, hidden").order("name"),
       supabase.from("sports_moves").select("id, book, kind, amount, on_date, note, created_at").order("on_date", { ascending: false }).limit(2000),
       supabase.from("sports_balances").select("id, bonus").limit(2000),
+      supabase.from("sports_promos").select("id, book, kind, title, amount, expires_on, used_on, note").order("expires_on", { ascending: true, nullsFirst: false }).limit(500),
     ]);
     if (k !== seq.current) return;
     if (sR.error && /sports_settings/.test(sR.error.message)) return setData({ ...EMPTY, loaded: true, ready: false });
@@ -91,6 +96,8 @@ export function useSports() {
           }),
       sportsbooksReady: !oR.error && !mR.error && !gR.error,
       books: oR.error ? [] : ((oR.data ?? []) as BookRow[]),
+      promosReady: !qR.error,
+      promos: qR.error ? [] : ((qR.data ?? []) as Promo[]).map((p) => ({ ...p, amount: p.amount == null ? null : num(p.amount) })),
       moves: mR.error ? [] : ((mR.data ?? []) as MoveRow[]).map((m) => ({ ...m, amount: num(m.amount) })),
       payouts: yR.error ? [] : ((yR.data ?? []) as Payout[]).map((p) => ({ ...p, amount: num(p.amount) })),
       settings: sR.data
@@ -102,7 +109,7 @@ export function useSports() {
         : null,
       leagues: ((lR.data ?? []) as League[]).map((l) => ({ ...l, points_for: n(l.points_for), points_against: n(l.points_against), entry_fee: n(l.entry_fee), winnings: n(l.winnings) })),
       weeks: ((wR.data ?? []) as Week[]).map((w) => ({ ...w, my_score: n(w.my_score), opp_score: n(w.opp_score) })),
-      picks: ((pR.data ?? []) as PickRow[]).map((p) => ({ ...p, stake: num(p.stake), payout: n(p.payout) })),
+      picks: ((pR.data ?? []) as PickRow[]).map((p) => ({ ...p, stake: num(p.stake), payout: n(p.payout), close_odds: p.close_odds ?? null })),
       contests: ((cR.data ?? []) as Contest[]).map((c) => ({ ...c, entry_fee: n(c.entry_fee), winnings: n(c.winnings) })),
       charges: sportsCharges(((tR.data ?? []) as Txn[]).map((t) => ({ ...t, amount: num(t.amount) }))),
     });

@@ -31,7 +31,7 @@ const Slips = z.object({
       sport: z.string().nullable(),
       event: z.string(),
       pick: z.string(),
-      kind: z.enum(["straight", "parlay", "prop", "future", "other"]),
+      kind: z.enum(["straight", "parlay", "prop", "future", "pickem", "other"]),
       odds: n,
       stake: z.number(),
       result: z.enum(["pending", "won", "lost", "push", "cashout"]),
@@ -54,7 +54,7 @@ const FANTASY = `You read a screenshot from a fantasy football app (ESPN, Yahoo,
 const SLIPS = `You read screenshots of sportsbook or pick'em bet slips and list each bet.
 
 - event: the game or event ("Chiefs vs Bills"); for a parlay, a short summary of the legs. pick: what was picked ("Chiefs -3.5", "Over 47.5", "3-leg parlay").
-- kind: straight, parlay, prop, future, or other. odds: American odds as a number (+150 → 150, -110 → -110), else null.
+- kind: straight, parlay, prop, future, pickem (a pick'em / DFS entry like a 3-pick at 6x), or other. odds: American odds as a number (+150 → 150, -110 → -110); for a pick'em entry, convert the payout multiplier (6x → 500, 3x → 200, 1.5x → -200); else null.
 - stake: the amount wagered. payout: the total returned for a settled win or cash out, else null. For a cash bet that includes the stake; a bonus bet returns only the winnings.
 - funding: "bonus" if it was paid with a bonus bet, free bet, bet credit, site credit, token or promo money; else "cash".
 - live: true if the slip marks it as a live or in-game bet; else false.
