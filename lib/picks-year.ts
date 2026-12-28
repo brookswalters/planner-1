@@ -2,7 +2,7 @@
 // hits and misses, streaks. Owner-only; shown on the Sports page only, never sent to Claude.
 import { num } from "./money";
 import { oddsBand } from "./rollover";
-import { pickNet, pickStats, type PickKind, type PickRow } from "./sports";
+import { isBonus, pickNet, pickStats, type PickKind, type PickRow } from "./sports";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -53,7 +53,7 @@ export function pickYear(picks: PickRow[], year: number) {
   }
   const byNet = [...settled].sort((a, b) => pickNet(b) - pickNet(a));
   const kindLabel: Record<PickKind, string> = { straight: "Straight", parlay: "Parlays", prop: "Props", future: "Futures", pickem: "Pick'em", other: "Other" };
-  const cashStakes = settled.filter((p) => p.funding !== "bonus").map((p) => num(p.stake));
+  const cashStakes = settled.filter((p) => !isBonus(p.funding)).map((p) => num(p.stake));
 
   return {
     stats,
@@ -65,7 +65,7 @@ export function pickYear(picks: PickRow[], year: number) {
     byKind: group(settled, (p) => kindLabel[p.kind] ?? "Other"),
     // Your own cash only: free-bet wins would flatter the long shots.
     byOdds: group(
-      settled.filter((p) => p.funding !== "bonus"),
+      settled.filter((p) => !isBonus(p.funding)),
       (p) => oddsBand(p.odds),
     ),
     byApp: group(

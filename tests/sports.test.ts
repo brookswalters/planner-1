@@ -258,3 +258,15 @@ describe("league payouts", () => {
     expect(possiblePlaces("final")).toEqual([1, 2]);
   });
 });
+
+describe("bonus funds that pay back like cash", () => {
+  it("a win pays stake and profit, the net is the profit; a loss or push costs your cash nothing", () => {
+    const b = { funding: "bonus_cash" as const, stake: 27.1, odds: -135 };
+    expect(wonPayout(b)).toBe(47.17);
+    expect(pickNet(pick({ ...b, result: "won", payout: null }))).toBe(20.07);
+    expect(pickNet(pick({ ...b, result: "lost" }))).toBe(0);
+    expect(pickNet(pick({ ...b, result: "push", payout: 27.1 }))).toBe(0);
+    const s = pickStats([pick({ ...b, result: "won", payout: 47.17 }), pick({ stake: 10, odds: 100, result: "lost" })]);
+    expect(s.staked).toBe(10);
+  });
+});

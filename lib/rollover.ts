@@ -1,5 +1,5 @@
 // Picks: rollover (bonus wagering left to finish), bankroll and unit size. Pure; Sports page only, never sent to Claude.
-import { pickNet, type PickRow } from "@/lib/sports";
+import { isBonus, pickNet, type PickRow } from "@/lib/sports";
 import { addDays, daysBetween } from "@/lib/time";
 
 export type Rollover = {
@@ -91,7 +91,7 @@ export function rolloverView(r: Rollover, picks: LoggedPick[], today: string) {
 
 /** Bankroll now: what you set aside, plus or minus your own-cash results since. */
 export function bankrollNow(start: number, since: string | null, picks: LoggedPick[]) {
-  const after = picks.filter((p) => p.funding !== "bonus" && p.result !== "pending" && (!since || (p.created_at ?? `${p.placed_on}T23:59:59Z`) > since));
+  const after = picks.filter((p) => !isBonus(p.funding) && p.result !== "pending" && (!since || (p.created_at ?? `${p.placed_on}T23:59:59Z`) > since));
   return r2(start + after.reduce((s, p) => s + pickNet(p), 0));
 }
 

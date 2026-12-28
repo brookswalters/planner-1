@@ -1,6 +1,6 @@
 // What's in each app: balance updates over time, plus the picks logged at that app.
 // Pure functions; Picks page only, never sent to Claude.
-import { pickNet, type PickRow } from "@/lib/sports";
+import { isBonus, pickNet, type PickRow } from "@/lib/sports";
 
 export type BalanceRow = { id: string; book: string; balance: number; bonus?: number | null; as_of: string; created_at: string | null };
 export type MoveRow = { id: string; book: string; kind: "deposit" | "withdraw"; amount: number; on_date: string; note: string | null; created_at: string | null };
@@ -114,7 +114,7 @@ export function bookViews(balances: BalanceRow[], picks: PickRow[], moves: MoveR
           ? null
           : r2(Math.max(0, latest.bonus - mine.filter((p) => p.funding === "bonus" && p.placed_on >= latest.as_of && after(p, latest)).reduce((s, p) => s + p.stake, 0))),
       open: open.length,
-      out: r2(open.filter((p) => p.funding !== "bonus").reduce((s, p) => s + p.stake, 0)),
+      out: r2(open.filter((p) => !isBonus(p.funding)).reduce((s, p) => s + p.stake, 0)),
       sinceUpdate: latest ? r2(mine.filter((p) => p.result !== "pending" && p.placed_on >= latest.as_of && after(p, latest)).reduce((s, p) => s + pickNet(p), 0)) : 0,
       count: mine.length,
     });

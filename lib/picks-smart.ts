@@ -1,6 +1,6 @@
 // Picks: where you win and lose, a check before you place a pick, the closing line, promos and the week.
 // Picks page only; owner-only; never sent to Claude.
-import { decimalOdds, pickNet, stakedIn, type PickRow } from "@/lib/sports";
+import { decimalOdds, isBonus, pickNet, stakedIn, type PickRow } from "@/lib/sports";
 import { addDays } from "@/lib/time";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -46,7 +46,7 @@ function group(picks: PickRow[], key: (p: PickRow) => string): Group[] {
   }
   return [...m.entries()]
     .map(([label, xs]) => {
-      const cash = xs.filter((p) => p.funding !== "bonus");
+      const cash = xs.filter((p) => !isBonus(p.funding));
       const staked = r2(cash.reduce((s, p) => s + num(p.stake), 0));
       return {
         label,
@@ -119,9 +119,9 @@ export function pickCheck(opts: {
   }
   if (stake && !bonus) {
     const todays = picks.filter((p) => p.placed_on === today);
-    const lostToday = todays.filter((p) => p.result === "lost" && p.funding !== "bonus");
+    const lostToday = todays.filter((p) => p.result === "lost" && !isBonus(p.funding));
     const lostAmt = r2(lostToday.reduce((s, p) => s + num(p.stake), 0));
-    const usual = median(picks.filter((p) => p.funding !== "bonus").slice(0, 40).map((p) => num(p.stake)));
+    const usual = median(picks.filter((p) => !isBonus(p.funding)).slice(0, 40).map((p) => num(p.stake)));
     if (lostToday.length >= 2 && usual != null && stake > usual * 1.5)
       out.push({ tone: "warn", text: `Down $${lostAmt.toLocaleString()} today on ${lostToday.length} picks, and this is bigger than your usual $${usual.toLocaleString()}. Chasing?` });
   }

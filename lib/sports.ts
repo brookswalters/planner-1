@@ -56,13 +56,16 @@ export type PickRow = {
   payout: number | null;
   book: string | null;
   note: string | null;
-  /** What paid for it: your own cash, or a bonus / free bet from the app (its stake isn't yours and doesn't come back). */
+  /** What paid for it: your own cash, a free bet (its stake isn't yours and doesn't come back), or bonus funds that pay back like cash. */
   funding?: Funding;
   live?: boolean;
   /** The price when the game started: did you beat the market's final number? */
   close_odds?: number | null;
 };
-export type Funding = "cash" | "bonus";
+/** cash: your money. bonus: a free bet (the stake doesn't come back). bonus_cash: bonus funds that pay back like cash (stake returns on a win). */
+export type Funding = "cash" | "bonus" | "bonus_cash";
+/** Paid with bonus money of either kind: not your cash. */
+export const isBonus = (f: Funding | null | undefined) => f === "bonus" || f === "bonus_cash";
 export const PICK_KINDS: { id: PickKind; label: string }[] = [
   { id: "straight", label: "Straight" },
   { id: "parlay", label: "Parlay" },
@@ -114,6 +117,8 @@ export const wonPayout = (p: Pick<PickRow, "stake" | "odds" | "funding">) => (p.
 export function pickNet(p: PickRow) {
   const stake = num(p.stake);
   // A bonus bet costs you nothing, and payout is just what came back (the app keeps the stake).
+  // Bonus funds that pay back like cash: the win is the profit; a loss or push costs you nothing.
+  if (p.funding === "bonus_cash") return p.result === "won" ? r2((p.payout != null ? num(p.payout) : (toWin(stake, p.odds) ?? stake)) - stake) : p.result === "cashout" ? r2(Math.max(0, num(p.payout) - stake)) : 0;
   if (p.funding === "bonus") return p.result === "won" ? r2(p.payout != null ? num(p.payout) : bonusWin(stake, p.odds)) : p.result === "cashout" ? r2(num(p.payout)) : 0;
   switch (p.result) {
     case "won":
@@ -134,8 +139,8 @@ export function pickStats(picks: PickRow[], from = "0000-01-01", to = "9999-12-3
   const won = settled.filter((p) => p.result === "won").length;
   const lost = settled.filter((p) => p.result === "lost").length;
   const push = settled.filter((p) => p.result === "push").length;
-  const cash = settled.filter((p) => p.funding !== "bonus");
-  const bonus = settled.filter((p) => p.funding === "bonus");
+  const cash = settled.filter((p) => !isBonus(p.funding));
+  const bonus = settled.filter((p) => isBonus(p.funding));
   const live = settled.filter((p) => p.live);
   // Your own money only: bonus stakes weren't yours.
   const staked = r2(cash.reduce((s, p) => s + num(p.stake), 0));
@@ -182,7 +187,7 @@ export function bankView(picks: PickRow[], banked: number) {
 
 /** Your own cash staked in a month (YYYY-MM), pending included: what the monthly amount compares against. Bonus bets don't count. */
 export const stakedIn = (picks: PickRow[], ym: string) =>
-  r2(picks.filter((p) => p.placed_on.startsWith(ym) && p.funding !== "bonus").reduce((s, p) => s + num(p.stake), 0));
+  r2(picks.filter((p) => p.placed_on.startsWith(ym) && !isBonus(p.funding)).reduce((s, p) => s + num(p.stake), 0));
 
 /** Net by month for the last n months, oldest first. */
 export function netByMonth(picks: PickRow[], today: string, n = 6) {
@@ -350,7 +355,7 @@ export function validateSlips(xs: unknown, today: string): SlipShot[] {
     const kind = PICK_KINDS.find((k) => k.id === o.kind)?.id ?? "straight";
     const date = typeof o.placed_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.placed_on) && o.placed_on <= today ? o.placed_on : null;
     const at = typeof o.event_at === "string" && !Number.isNaN(Date.parse(o.event_at)) ? new Date(o.event_at).toISOString() : null;
-    const funding: Funding = o.funding === "bonus" ? "bonus" : "cash";
+    const funding: Funding = o.funding === "bonus" || o.funding === "bonus_cash" ? o.funding : "cash";
     out.push({ event, pick, kind, odds, stake, result, payout: dec(o.payout, 10_000_000), book: str(o.book, 40), sport: str(o.sport, 30), placed_on: date, event_at: at, funding, live: o.live === true });
   }
   return out;

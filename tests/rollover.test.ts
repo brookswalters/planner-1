@@ -116,3 +116,12 @@ describe("bankroll and units", () => {
     expect(oddsBand(null)).toMatch(/No odds/);
   });
 });
+
+describe("bonus funds and the rollover", () => {
+  it("bonus funds count; a free bet doesn't", () => {
+    const r = { min_odds: null, parlays_count: true };
+    const p = { kind: "straight", odds: -135, result: "won" } as const;
+    expect(notCounted(r, { ...p, funding: "bonus_cash" } as never)).toBeNull();
+    expect(notCounted(r, { ...p, funding: "bonus" } as never)).toBe("free bet");
+  });
+});

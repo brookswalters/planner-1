@@ -13,6 +13,7 @@ import {
   stakedIn,
   toWin,
   wonPayout,
+  isBonus,
   type Funding,
   type PickKind,
   type PickRow,
@@ -403,7 +404,7 @@ function BookChip({ book, onOpen, small }: { book: string; onOpen: (b: string) =
 function Tags({ p }: { p: Pick<PickRow, "funding" | "live"> }) {
   return (
     <>
-      {p.funding === "bonus" && <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">Bonus</span>}
+      {isBonus(p.funding) && <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">Bonus</span>}
       {p.live && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">Live</span>}
     </>
   );
@@ -556,8 +557,8 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
   const roWhy = ro && roBook ? notCounted(ro, { kind: f.kind, odds, funding: f.funding, result: f.result } as PickRow) : null;
   // A bet toward the rollover is sized against the rollover's balance; anything else against your unit.
   const roSize = ro && roBook && !roWhy ? rolloverView(ro, api.picks as LoggedPick[], api.today).safeBet : null;
-  const units = u && stake && !bonus && roSize == null ? unitsOf(stake, u.unit) : null;
-  const checks = f.result === "pending" ? pickCheck({ picks: api.picks, today: api.today, stake, odds: odds != null && Number.isFinite(odds) ? odds : null, kind: f.kind, bonus, limit: api.settings?.pick_limit ?? null, editingId: initial.id }) : [];
+  const units = u && stake && !bonus && f.funding !== "bonus_cash" && roSize == null ? unitsOf(stake, u.unit) : null;
+  const checks = f.result === "pending" ? pickCheck({ picks: api.picks, today: api.today, stake, odds: odds != null && Number.isFinite(odds) ? odds : null, kind: f.kind, bonus: bonus || f.funding === "bonus_cash", limit: api.settings?.pick_limit ?? null, editingId: initial.id }) : [];
   const save = async () => {
     if (!f.event.trim() || !f.pick.trim()) return setErr("Add the game and your pick.");
     if (!stake || stake <= 0) return setErr("Add how much you put in.");
@@ -582,7 +583,7 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
       ...(api.promosReady ? { close_odds: close == null || pickem ? null : Math.round(close) } : {}),
     };
     const e = await api.run((sb) => (initial.id ? sb.from("sports_picks").update(row).eq("id", initial.id) : sb.from("sports_picks").insert({ ...row, user_id: api.userId })));
-    if (e) return setErr(e);
+    if (e) return setErr(/funding_check/.test(e) ? "Bonus funds needs the latest Picks update run in Supabase first. Pick My cash or Free bet for now." : e);
     if (promo && !initial.id) await api.run((sb) => sb.from("sports_promos").update({ used_on: api.today }).eq("id", promo.id));
     onClose();
   };
@@ -621,7 +622,7 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
           </label>
           {win != null && stake && (
             <p className="col-span-2 -mt-1 text-sm text-stone-500">
-              {bonus ? `Pays ${usd(win)} if it hits (a bonus stake doesn't come back).` : `Pays ${usd(win)} if it hits (${usd(win - stake)} profit).`}
+              {bonus ? `Pays ${usd(win)} if it hits (a free bet's stake doesn't come back).` : `Pays ${usd(win)} if it hits (${usd(win - stake)} profit${f.funding === "bonus_cash" ? "; a loss costs your cash nothing" : ""}).`}
             </p>
           )}
           {units != null && units > 1 && (
@@ -655,7 +656,8 @@ function PickSheet({ api, initial, promo, onClose }: { api: SportsApi; initial: 
                 <span className="mb-1 block font-medium">Paid with</span>
                 <select className="input" value={f.funding} onChange={set("funding")}>
                   <option value="cash">My cash</option>
-                  <option value="bonus">Bonus / free bet</option>
+                  <option value="bonus">Free bet (stake doesn&apos;t come back)</option>
+                  <option value="bonus_cash">Bonus funds (stake comes back)</option>
                 </select>
               </label>
               <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
