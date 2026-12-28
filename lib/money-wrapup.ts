@@ -1,5 +1,5 @@
 // The monthly Money wrap-up: last month in one place (pure; runs on your device, never sent to Claude).
-import { addMonths, datesInMonth, hasRange, monthOf, NOT_SPENDING, num, spendingByCategory, YEARLY_GOAL, yearlySetAside, type Budget, type Entry, type MoneyGoal, type Recurring, type Txn } from "./money";
+import { addDaysISO, addMonths, datesInMonth, hasRange, monthOf, NOT_SPENDING, num, spendingByCategory, YEARLY_GOAL, yearlySetAside, type Budget, type Entry, type MoneyGoal, type Recurring, type Txn } from "./money";
 import { findSubscriptions, type Merchant } from "./money-merchants";
 import { isPrivateCharge } from "./sports";
 
@@ -174,4 +174,150 @@ export function billsCheck(entries: Entry[], recurring: Recurring[], ym: string,
     nextLow: r2(next.reduce((s, b) => s + b.low, 0)),
     nextHigh: r2(next.reduce((s, b) => s + b.high, 0)),
   };
+}
+
+// ---- Paychecks: did each one cover the bills due before the next? ----
+
+export type PaycheckLine = { date: string; name: string; amount: number; landed: boolean; out: number; savings: number; left: number; bills: number; unpaid: number; end: string };
+
+const isOut = (e: Entry) => isBill(e.kind) || (e.kind === "oneoff" && num(e.amount) < 0);
+
+/**
+ * One month's paychecks (money in on the same day counts as one), each with the bills, card payments and
+ * one-offs due from that day to the day before the next one (the last runs to the month's end), what went
+ * to savings, and what was left. What's due before the first paycheck comes out of checking.
+ */
+export function paycheckCheck(entries: Entry[], ym: string, today: string) {
+  const month = entries.filter((e) => e.on_date.startsWith(ym));
+  const pays: PaycheckLine[] = [];
+  for (const e of month.filter((x) => x.kind === "income" && num(x.amount) > 0).sort((a, b) => a.on_date.localeCompare(b.on_date))) {
+    const same = pays.find((p) => p.date === e.on_date);
+    if (same) {
+      same.amount = r2(same.amount + num(e.amount));
+      same.landed = same.landed && e.done;
+      same.name = `${same.name} + ${e.name}`;
+    } else pays.push({ date: e.on_date, name: e.name, amount: r2(num(e.amount)), landed: e.done, out: 0, savings: 0, left: 0, bills: 0, unpaid: 0, end: lastDay(ym) });
+  }
+  pays.forEach((p, i) => {
+    if (pays[i + 1]) p.end = addDaysISO(pays[i + 1].date, -1);
+  });
+  let leadOut = 0;
+  let leadCount = 0;
+  for (const e of month) {
+    const out = isOut(e);
+    if (!out && e.kind !== "savings") continue;
+    const amt = Math.abs(num(e.amount)) || num(e.amount_high);
+    const p = [...pays].reverse().find((x) => x.date <= e.on_date);
+    if (!p) {
+      if (out) {
+        leadOut += amt;
+        leadCount++;
+      }
+      continue;
+    }
+    if (e.kind === "savings") p.savings = r2(p.savings + amt);
+    else {
+      p.out = r2(p.out + amt);
+      p.bills++;
+      if (!e.done && e.on_date < today) p.unpaid++;
+    }
+  }
+  for (const p of pays) p.left = r2(p.amount - p.out - p.savings);
+  return {
+    month: ym,
+    paychecks: pays,
+    came: r2(pays.reduce((s, p) => s + p.amount, 0)),
+    short: pays.filter((p) => p.left < 0).length,
+    leadIn: { count: leadCount, out: r2(leadOut) },
+  };
+}
+
+// ---- For next month: a short list of things worth changing ----
+
+export type NextUp =
+  | { kind: "budget"; category: string; budget: number; spent: number; prevSpent: number; suggest: number }
+  | { kind: "bill"; name: string; from: number; to: number }
+  | { kind: "category"; category: string; spent: number; avg: number }
+  | { kind: "autopay"; name: string; late: boolean }
+  | { kind: "paycheck"; short: number; worst: PaycheckLine };
+
+/**
+ * What to change for next month, from this month's numbers:
+ * budgets over two months running (with a budget that fits), bills that cost more than the month before,
+ * spending categories well above their 3-month average, late or missed bills without autopay, and a
+ * paycheck that didn't cover its bills. Private charges stay out of the category list.
+ */
+export function nextMonthList(
+  d: { txns: Txn[]; budgets: Budget[]; recurring: Recurring[]; entries: Entry[] },
+  ym: string,
+  today: string,
+): NextUp[] {
+  const out: NextUp[] = [];
+  const prevYm = addMonths(ym, -1);
+  const txns = d.txns.map((t) => ({ ...t, amount: num(t.amount) }));
+  const hasTxns = txns.some((t) => t.posted_on.startsWith(ym));
+
+  // Budgets over two months running
+  const overTwice = new Set<string>();
+  if (hasTxns) {
+    const now = spendingByCategory(txns, ym);
+    const before = spendingByCategory(txns, prevYm);
+    for (const b of d.budgets) {
+      const budget = num(b.monthly);
+      const spent = r2(Math.max(0, now.get(b.category) ?? 0));
+      const prevSpent = r2(Math.max(0, before.get(b.category) ?? 0));
+      if (budget > 0 && spent > budget && prevSpent > budget) {
+        overTwice.add(b.category);
+        out.push({ kind: "budget", category: b.category, budget, spent, prevSpent, suggest: Math.ceil((spent + prevSpent) / 2 / 10) * 10 });
+      }
+    }
+  }
+
+  // Bills that cost more than last month (same bill, both months)
+  const billAmt = (e: Entry) => Math.abs(num(e.amount));
+  for (const e of d.entries) {
+    if (!isBill(e.kind) || !e.recurring_id || !e.on_date.startsWith(ym) || e.estimated) continue;
+    const prev = d.entries.find((p) => p.recurring_id === e.recurring_id && p.on_date.startsWith(prevYm) && !p.estimated);
+    if (!prev) continue;
+    const from = billAmt(prev);
+    const to = billAmt(e);
+    if (to - from >= 1 && to > from * 1.03 && !out.some((x) => x.kind === "bill" && x.name === e.name)) out.push({ kind: "bill", name: e.name, from: r2(from), to: r2(to) });
+  }
+
+  // Categories well above their 3-month average (no budget flag already, private charges left out)
+  if (hasTxns) {
+    const plain = txns.filter((t) => !isPrivateCharge(t));
+    const now = spendingByCategory(plain, ym);
+    const prior = [1, 2, 3].map((i) => spendingByCategory(plain, addMonths(ym, -i)));
+    const months = prior.filter((m) => [...m.values()].some((v) => v > 0)).length;
+    if (months >= 2) {
+      [...now.entries()]
+        .filter(([c]) => !overTwice.has(c))
+        .map(([category, spent]) => ({ category, spent: r2(spent), avg: r2(prior.reduce((s, m) => s + Math.max(0, m.get(category) ?? 0), 0) / months) }))
+        .filter((c) => c.spent - c.avg >= 50 && c.spent >= c.avg * 1.3)
+        .sort((a, b) => b.spent - b.avg - (a.spent - a.avg))
+        .slice(0, 3)
+        .forEach((c) => out.push({ kind: "category", ...c }));
+    }
+  }
+
+  // Late or missed bills that aren't on autopay
+  const bc = billsCheck(d.entries, d.recurring, ym, today);
+  const byId = new Map(d.recurring.map((r) => [r.id, r]));
+  const seen = new Set<string>();
+  for (const [late, lines] of [[false, bc.missed], [true, bc.late]] as const) {
+    for (const l of lines) {
+      const e = d.entries.find((x) => isBill(x.kind) && x.name === l.name && x.on_date === l.due);
+      const r = e?.recurring_id ? byId.get(e.recurring_id) : undefined;
+      if (!r || r.autopay || seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push({ kind: "autopay", name: r.name, late });
+    }
+  }
+
+  // A paycheck that didn't cover its bills
+  const pc = paycheckCheck(d.entries, ym, today);
+  const worst = [...pc.paychecks].sort((a, b) => a.left - b.left)[0];
+  if (pc.short && worst) out.push({ kind: "paycheck", short: pc.short, worst });
+  return out;
 }

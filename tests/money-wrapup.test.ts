@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Recurring, Txn } from "@/lib/money";
-import { billsCheck, wrapDue, wrapMonth, wrapUp } from "@/lib/money-wrapup";
+import { billsCheck, nextMonthList, paycheckCheck, wrapDue, wrapMonth, wrapUp } from "@/lib/money-wrapup";
 
 let n = 0;
 const t = (posted_on: string, description: string, amount: number, category = "Shopping"): Txn => ({
@@ -149,5 +149,45 @@ describe("bills check", () => {
     const b = billsCheck([e({ name: "Water", on_date: "2026-12-30" }), e({ name: "Net", on_date: "2026-12-02" })], [], "2026-12", "2026-12-28");
     expect(b.coming.map((l) => l.name)).toEqual(["Water"]);
     expect(b.missed.map((l) => l.name)).toEqual(["Net"]);
+  });
+});
+
+describe("paychecks and next month", () => {
+  const e = (p: Partial<Entry>): Entry => ({ id: `e${++n}`, recurring_id: null, account_id: null, on_date: "2026-11-05", name: "Bill", amount: -50, kind: "bill", note: null, done: true, cleared_on: null, settled: false, ...p });
+  const entries = [
+    e({ name: "Phone", amount: -60, on_date: "2026-11-02" }),
+    e({ name: "Pay", kind: "income", amount: 1500, on_date: "2026-11-06" }),
+    e({ name: "Rent", amount: -1200, on_date: "2026-11-07" }),
+    e({ name: "Power", recurring_id: "rp", amount: -150, on_date: "2026-11-12" }),
+    e({ name: "Savings", kind: "savings", amount: -200, on_date: "2026-11-13" }),
+    e({ name: "Pay", kind: "income", amount: 1500, on_date: "2026-11-20" }),
+    e({ name: "Bonus", kind: "income", amount: 300, on_date: "2026-11-20" }),
+    e({ name: "Card", kind: "card", amount: -500, on_date: "2026-11-25", done: false }),
+    e({ name: "Power", recurring_id: "rp", amount: -110, on_date: "2026-10-12" }),
+  ];
+  it("splits the month at each paycheck and counts what was left", () => {
+    const p = paycheckCheck(entries, "2026-11", "2026-12-28");
+    expect(p.paychecks.map((x) => [x.date, x.amount, x.out, x.savings, x.left, x.end, x.unpaid])).toEqual([
+      ["2026-11-06", 1500, 1350, 200, -50, "2026-11-19", 0],
+      ["2026-11-20", 1800, 500, 0, 1300, "2026-11-30", 1],
+    ]);
+    expect(p.short).toBe(1);
+    expect(p.leadIn).toEqual({ count: 1, out: 60 });
+  });
+  it("lists budgets over twice, bills that went up, a category above usual, autopay and a short paycheck", () => {
+    const txns = [
+      ...["2026-08", "2026-09", "2026-10"].flatMap((m) => [t(`${m}-04`, "Grocer", -300, "Groceries"), t(`${m}-05`, "Diner", -100, "Dining")]),
+      t("2026-10-08", "Grocer", -200, "Groceries"),
+      t("2026-11-04", "Grocer", -560, "Groceries"),
+      t("2026-11-05", "Diner", -260, "Dining"),
+      t("2026-11-06", "Online deposit", -500, "Gambling"),
+    ];
+    const card = rec({ id: "rc", name: "Card", kind: "card", amount: -500, freq: "monthly", day: 25, anchor: null });
+    const list = nextMonthList({ txns, budgets: [{ category: "Groceries", monthly: 450 }], recurring: [card], entries: entries.map((x) => (x.name === "Card" ? { ...x, recurring_id: "rc" } : x)) }, "2026-11", "2026-12-28");
+    expect(list.map((x) => x.kind)).toEqual(["budget", "bill", "category", "autopay", "paycheck"]);
+    expect(list[0]).toMatchObject({ category: "Groceries", spent: 560, prevSpent: 500, suggest: 530 });
+    expect(list[1]).toMatchObject({ name: "Power", from: 110, to: 150 });
+    expect(list[2]).toMatchObject({ category: "Dining", spent: 260, avg: 100 });
+    expect(list[3]).toMatchObject({ name: "Card", late: false });
   });
 });
