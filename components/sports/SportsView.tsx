@@ -1,17 +1,17 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { seasonTotals, sportsMoney } from "@/lib/sports";
 import { shortDay } from "@/lib/money";
 import { ContestsTab } from "./Contests";
 import { FantasyTab } from "./Fantasy";
 import { H2, plusMinus, tone, usd } from "./parts";
-import { PicksTab } from "./Picks";
 import { useSports, type SportsApi } from "./useSports";
 
 const TABS = [
   { id: "fantasy", label: "Fantasy" },
   { id: "contests", label: "Contests" },
-  { id: "picks", label: "Picks" },
   { id: "season", label: "Season" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -19,14 +19,16 @@ type Tab = (typeof TABS)[number]["id"];
 export function SportsView() {
   const api = useSports();
   const [tab, setTab] = useState<Tab>("fantasy");
-  // ?tab=picks opens that tab.
+  const router = useRouter();
+  // ?tab=season opens that tab; picks moved to their own page.
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "picks") return router.replace("/sports/picks");
     const id = setTimeout(() => {
       if (TABS.some((x) => x.id === t)) setTab(t as Tab);
     }, 0);
     return () => clearTimeout(id);
-  }, []);
+  }, [router]);
 
   if (!api.loaded) return <p className="text-stone-500">Loading…</p>;
   if (!api.ready)
@@ -54,10 +56,12 @@ export function SportsView() {
             {t.label}
           </button>
         ))}
+        <Link href="/sports/picks" className="flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium text-stone-500">
+          Picks ›
+        </Link>
       </nav>
       {tab === "fantasy" && <FantasyTab api={api} />}
       {tab === "contests" && <ContestsTab api={api} />}
-      {tab === "picks" && <PicksTab api={api} />}
       {tab === "season" && <SeasonTab api={api} />}
     </div>
   );

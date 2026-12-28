@@ -1,5 +1,5 @@
 "use client";
-// Picks: a rollover to finish and a bankroll with a unit size. Sports page only; never sent to Claude.
+// Picks: a rollover to finish and a bankroll with a unit size. Picks page only; never sent to Claude.
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { bankrollNow, HOLD, rolloverView, unitSize, unitsOf, type LoggedPick, type Rollover } from "@/lib/rollover";
@@ -23,16 +23,7 @@ export function RolloverCard({ api }: { api: SportsApi }) {
   const [edit, setEdit] = useState<Partial<Rollover> | null>(null);
   const [upd, setUpd] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (!api.rolloverReady) return null;
-  if (!r)
-    return (
-      <>
-        <button type="button" className="btn-outline" onClick={() => setEdit({})}>
-          + Track a rollover
-        </button>
-        {edit && <RolloverSheet api={api} initial={edit} onClose={() => setEdit(null)} />}
-      </>
-    );
+  if (!api.rolloverReady || !r) return null;
   const v = rolloverView(r, api.picks as LoggedPick[], api.today);
   // With the balance known, the rollover's own bet size is the guide; otherwise compare the pace with your unit.
   const perDayUnits = u && v.safeBet == null ? unitsOf(v.perDay, u.unit) : null;
@@ -41,17 +32,25 @@ export function RolloverCard({ api }: { api: SportsApi }) {
     setErr(await api.run((sb) => sb.from("sports_rollovers").update({ status }).eq("id", r.id)));
   };
 
+  const tile = (label: string, value: string, sub?: string) => (
+    <div className="rounded-xl bg-white/70 px-3 py-2 dark:bg-stone-950/50">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">{label}</p>
+      <p className="tnum text-lg font-semibold">{value}</p>
+      {sub && <p className="text-xs text-stone-500">{sub}</p>}
+    </div>
+  );
+
   return (
-    <section className="card space-y-3 p-4" aria-label="Rollover">
+    <section className="card space-y-3 border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900 dark:bg-sky-950/30" aria-label="Rollover">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold">{r.book} rollover</h2>
         <p className="text-sm text-stone-500">{v.finished ? "Finished" : v.expired ? `Ended ${prettyDateYear(r.ends_on, api.today)}` : `${v.daysLeft} day${v.daysLeft === 1 ? "" : "s"} left · ends ${prettyDateYear(r.ends_on, api.today)}`}</p>
       </div>
       <div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" role="progressbar" aria-valuenow={v.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Rollover done">
+        <div className="h-3 overflow-hidden rounded-full bg-white dark:bg-stone-800" role="progressbar" aria-valuenow={v.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Rollover done">
           <div className="h-full rounded-full bg-sky-600" style={{ width: `${Math.min(100, v.pct)}%` }} />
         </div>
-        <p className="mt-1 text-sm" role="status">
+        <p className="mt-1.5 text-sm" role="status">
           <span className="tnum font-semibold">{usd(v.done)}</span> of {usd(r.total)} bet ({v.pct}%) · <span className="tnum font-semibold">{usd(v.left)}</span> left
         </p>
       </div>
@@ -61,45 +60,38 @@ export function RolloverCard({ api }: { api: SportsApi }) {
       ) : v.expired ? (
         <p className="text-sm text-amber-700 dark:text-amber-400">The deadline passed with {usd(v.left)} left. Check the app, then mark it done or let it go.</p>
       ) : (
-        <ul className="space-y-1 text-sm">
-          <li>
-            Pace: about <span className="tnum font-semibold">{usd(v.perDay)}</span> a day to finish on time
-            {perDayUnits != null && ` (${perDayUnits} unit${perDayUnits === 1 ? "" : "s"})`}.
-          </li>
-          {v.pendingStake > 0 && <li className="text-stone-500">{usd(v.pendingStake)} in open bets here counts once they settle.</li>}
-          <li>
-            Likely cost to finish: about <span className="tnum font-semibold">{usd(v.cost)}</span> on average ({Math.round(HOLD * 1000) / 10}% of what&apos;s left, at −110 lines). Any one week can swing a lot more either way.
-          </li>
-          {v.walkAway != null && v.finishAbout != null && (
-            <li>
-              Stop now: take out about <span className="tnum font-semibold">{usd(v.walkAway)}</span> (the bonus goes). Finish: about{" "}
-              <span className="tnum font-semibold">{usd(v.finishAbout)}</span> on average
-              {v.finishAbout > v.walkAway ? `, so finishing is worth about ${usd(v.finishAbout - v.walkAway)} more if you keep bets small.` : ". Stopping comes out ahead."}
-            </li>
-          )}
-          {v.safeBet != null && v.betsLeft != null && (
-            <li>
-              Bet size: about <span className="tnum font-semibold">{usd(v.safeBet)}</span> a bet (5% of the {usd(v.balance!)} balance) is about {v.betsLeft} bets
-              {v.betsPerDay != null ? `, ${v.betsPerDay} a day` : ""}. Bigger bets finish sooner but a bad run can empty the balance before you&apos;re done.
-            </li>
-          )}
-          {v.notWorthIt && (
-            <li className="font-medium text-amber-700 dark:text-amber-400">That&apos;s more than the {usd(r.bonus_amount!)} it unlocks. Letting it go is a fair choice.</li>
-          )}
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {tile("Pace", `${usd(v.perDay)}/day`, perDayUnits != null ? `${perDayUnits} unit${perDayUnits === 1 ? "" : "s"}` : "to finish on time")}
+            {v.safeBet != null && v.betsLeft != null
+              ? tile("Bet size", usd(v.safeBet), `about ${v.betsLeft} bets${v.betsPerDay != null ? `, ${v.betsPerDay}/day` : ""}`)
+              : tile("Likely cost", usd(v.cost), "on average")}
+          </div>
+          {v.notWorthIt && <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Finishing likely costs more than the {usd(r.bonus_amount!)} it unlocks. Letting it go is a fair choice.</p>}
           {perDayUnits != null && perDayUnits > 5 && (
-            <li className="font-medium text-amber-700 dark:text-amber-400">That pace is well past your usual size. Don&apos;t chase it: missing a rollover costs the bonus, not your bankroll.</li>
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-400">That pace is well past your usual size. Don&apos;t chase it: missing a rollover costs the bonus, not your bankroll.</p>
           )}
-        </ul>
-      )}
-      {!v.finished && !v.expired && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-stone-500">Cheapest way to finish</summary>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-stone-600 dark:text-stone-400">
-            <li>Straight bets at the shortest odds that still count{r.min_odds != null ? ` (${r.min_odds > 0 ? "+" : ""}${r.min_odds} here)` : ""}, on main lines: spreads, totals, moneylines in big games.</li>
-            <li>Skip parlays and props for this: the book keeps a bigger cut of each one.</li>
-            <li>Keep each bet at your normal size, even if it takes the whole time.</li>
-          </ul>
-        </details>
+          {v.pendingStake > 0 && <p className="text-sm text-stone-500">{usd(v.pendingStake)} in open picks counts once they settle.</p>}
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium text-sky-800 dark:text-sky-300">Worth finishing? How to do it cheaply</summary>
+            <ul className="mt-2 space-y-1.5 text-stone-600 dark:text-stone-400">
+              <li>
+                Likely cost to finish: about <span className="tnum font-semibold">{usd(v.cost)}</span> on average ({Math.round(HOLD * 1000) / 10}% of what&apos;s left, at −110 lines). Any one week can swing a lot more either way.
+              </li>
+              {v.walkAway != null && v.finishAbout != null && (
+                <li>
+                  Stop now: take out about <span className="tnum font-semibold">{usd(v.walkAway)}</span> (the bonus goes). Finish: about{" "}
+                  <span className="tnum font-semibold">{usd(v.finishAbout)}</span> on average
+                  {v.finishAbout > v.walkAway ? `, so finishing is worth about ${usd(v.finishAbout - v.walkAway)} more if you keep bets small.` : ". Stopping comes out ahead."}
+                </li>
+              )}
+              {v.safeBet != null && <li>Bet size is 5% of the {usd(v.balance!)} balance. Bigger bets finish sooner but a bad run can empty the balance before you&apos;re done.</li>}
+              <li>Straight bets at the shortest odds that still count{r.min_odds != null ? ` (${r.min_odds > 0 ? "+" : ""}${r.min_odds} here)` : ""}, on main lines: spreads, totals, moneylines in big games.</li>
+              <li>Skip parlays and props for this: the book keeps a bigger cut of each one.</li>
+              <li>Keep each bet at your normal size, even if it takes the whole time.</li>
+            </ul>
+          </details>
+        </>
       )}
       {v.skipped.length > 0 && (
         <details className="text-sm">
@@ -113,27 +105,39 @@ export function RolloverCard({ api }: { api: SportsApi }) {
           </ul>
         </details>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-outline text-sm" onClick={() => setUpd(true)}>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        <button type="button" className="btn-outline bg-white px-3 text-sm dark:bg-stone-900" onClick={() => setUpd(true)}>
           Update from the app
         </button>
-        <button type="button" className="btn-ghost text-sm" onClick={() => setEdit(r)}>
+        <button type="button" className="btn-ghost px-2 text-sm" onClick={() => setEdit(r)}>
           Edit
         </button>
-        <button type="button" className="btn-ghost text-sm" onClick={() => void close("done")}>
+        <button type="button" className="btn-ghost px-2 text-sm" onClick={() => void close("done")}>
           Mark done
         </button>
         {!v.finished && (
-          <button type="button" className="btn-ghost text-sm" onClick={() => void close("dropped")}>
+          <button type="button" className="btn-ghost px-2 text-sm" onClick={() => void close("dropped")}>
             Let it go
           </button>
         )}
       </div>
-      <p className="text-xs text-stone-500">Counts settled bets you log here at {r.book} with your own balance (not free bets). Pushes and cash-outs usually don&apos;t count. If the app shows a different number, Update from the app.</p>
       <Err msg={err} />
       {edit && <RolloverSheet api={api} initial={edit} onClose={() => setEdit(null)} />}
       {upd && <UpdateSheet api={api} r={r} doneNow={v.done} onClose={() => setUpd(false)} />}
     </section>
+  );
+}
+
+/** Setup entry: start tracking a rollover. */
+export function RolloverStart({ onStart }: { onStart: () => void }) {
+  return (
+    <div className="card space-y-2 p-4">
+      <h2 className="font-semibold">Rollover</h2>
+      <p className="text-sm text-stone-500">A bonus you have to bet through before you can take it out. Tracks what&apos;s left, the pace and the bet size. Counts settled picks at that app with your own balance (not free bets).</p>
+      <button type="button" className="btn-outline" onClick={onStart}>
+        + Track a rollover
+      </button>
+    </div>
   );
 }
 
@@ -148,7 +152,7 @@ const doneFrom = (s: string, total: number | null) => {
   return moneyOrNull(t);
 };
 
-function RolloverSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial<Rollover>; onClose: () => void }) {
+export function RolloverSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial<Rollover>; onClose: () => void }) {
   const [f, setF] = useState({
     book: initial.book ?? "",
     total: initial.total != null ? String(initial.total) : "",

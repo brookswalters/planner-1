@@ -1,6 +1,6 @@
 "use client";
-// Picks: what you put on what, at what odds, and how it went. A monthly amount to stay under, if you want one.
-import { useState } from "react";
+// Picks page (/sports/picks): bankroll first, then the rollover, open picks, history and stats. Setup lives in one sheet.
+import { useState, type ReactNode } from "react";
 import { Sheet } from "@/components/Sheet";
 import {
   PICK_KINDS,
@@ -22,7 +22,7 @@ import {
 import { shortDay } from "@/lib/money";
 import { Err, H2, NetBars, ShotButton, fromLocalInput, moneyOrNull, plusMinus, toLocalInput, tone, usd } from "./parts";
 import { PicksYear } from "./PicksYear";
-import { activeRollover, BankrollCard, RolloverCard, useUnit } from "./Rollover";
+import { activeRollover, BankrollCard, RolloverCard, RolloverSheet, RolloverStart, useUnit } from "./Rollover";
 import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
 import type { SportsApi } from "./useSports";
 
@@ -38,10 +38,16 @@ export function PicksTab({ api }: { api: SportsApi }) {
   const limit = api.settings?.pick_limit ?? null;
   const open = api.picks.filter((p) => p.result === "pending");
   const settled = api.picks.filter((p) => p.result !== "pending");
+  const u = useUnit(api);
   const [editing, setEditing] = useState<Partial<PickRow> | null>(null);
   const [slips, setSlips] = useState<SlipShot[] | null>(null);
+  const [view, setView] = useState<"open" | "history" | "stats" | null>(null);
+  const [setup, setSetup] = useState(false);
+  const [newRo, setNewRo] = useState(false);
   const [more, setMore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const shown = view ?? (open.length || !settled.length ? "open" : "history");
+  const outNow = open.reduce((s, p) => s + p.stake, 0);
 
   const settle = async (p: PickRow, result: Result) => {
     if (result === "cashout") return setEditing({ ...p, result });
@@ -50,137 +56,182 @@ export function PicksTab({ api }: { api: SportsApi }) {
     setErr(e);
   };
 
+  // Settled picks grouped by the day you placed them, newest first, with that day's net.
+  const list = settled.slice(0, more ? 200 : 20);
+  const days: { day: string; net: number; picks: PickRow[] }[] = [];
+  for (const p of list) {
+    const last = days[days.length - 1];
+    if (last?.day === p.placed_on) {
+      last.picks.push(p);
+      last.net = Math.round((last.net + pickNet(p)) * 100) / 100;
+    } else days.push({ day: p.placed_on, net: pickNet(p), picks: [p] });
+  }
+
+  const stat = (label: string, value: ReactNode, sub: string, cls = "") => (
+    <div className="min-w-0 px-2 first:pl-0">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">{label}</p>
+      <p className={`tnum text-base font-semibold ${cls}`}>{value}</p>
+      <p className="truncate text-xs text-stone-500">{sub}</p>
+    </div>
+  );
+  const record = (s: { won: number; lost: number; push?: number }) => `${s.won}-${s.lost}${s.push ? `-${s.push}` : ""}`;
+
   return (
     <div className="space-y-4">
-      <section className="card grid grid-cols-3 gap-2 p-4 text-center" aria-label="Picks summary">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500">This month</p>
-          <p className={`tnum text-xl font-semibold ${tone(month.net)}`}>{plusMinus(month.net)}</p>
-          <p className="text-xs text-stone-500">
-            {month.won}-{month.lost}
-            {month.push ? `-${month.push}` : ""}
-          </p>
+      {/* The one number that matters first: your bankroll if you keep one, else this month. */}
+      <section className="card overflow-hidden" aria-label="Picks summary">
+        <div className="flex items-start justify-between gap-3 p-4 pb-3">
+          {u ? (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Bankroll</p>
+              <p className="tnum text-3xl font-bold tracking-tight">{usd(u.now)}</p>
+              <p className={`tnum text-sm ${tone(u.now - u.start)}`}>
+                {u.now >= u.start ? "+" : "−"}
+                {usd(Math.abs(u.now - u.start))} <span className="text-stone-500">since you set {usd(u.start)}</span>
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">This month</p>
+              <p className={`tnum text-3xl font-bold tracking-tight ${tone(month.net)}`}>{plusMinus(month.net)}</p>
+              <p className="text-sm text-stone-500">{month.won + month.lost + month.push ? record(month) : "No picks settled yet"}</p>
+            </div>
+          )}
+          {u && (
+            <div className="rounded-xl bg-stone-100 px-3 py-2 text-right dark:bg-stone-800">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">Unit</p>
+              <p className="tnum text-lg font-semibold">{usd(u.unit)}</p>
+            </div>
+          )}
         </div>
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500">{year}</p>
-          <p className={`tnum text-xl font-semibold ${tone(ytd.net)}`}>{plusMinus(ytd.net)}</p>
-          <p className="text-xs text-stone-500">{ytd.roi != null ? `${ytd.roi > 0 ? "+" : ""}${ytd.roi}% on ${usd(ytd.staked)}` : "Nothing settled yet"}</p>
+        <div className="grid grid-cols-3 divide-x divide-stone-100 border-t border-stone-100 px-4 py-3 dark:divide-stone-800 dark:border-stone-800">
+          {u ? stat("This month", plusMinus(month.net), record(month), tone(month.net)) : stat(year, plusMinus(ytd.net), ytd.roi != null ? `${ytd.roi > 0 ? "+" : ""}${ytd.roi}% back` : "—", tone(ytd.net))}
+          {u ? stat(year, plusMinus(ytd.net), ytd.roi != null ? `${ytd.roi > 0 ? "+" : ""}${ytd.roi}% back` : "—", tone(ytd.net)) : stat("Record", ytd.won + ytd.lost + ytd.push ? record(ytd) : "—", year)}
+          {stat("Open", open.length, outNow ? `${usd(outNow)} out` : "none")}
         </div>
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500">Open</p>
-          <p className="tnum text-xl font-semibold">{open.length}</p>
-          <p className="text-xs text-stone-500">{usd(month.pendingStake || open.reduce((s, p) => s + p.stake, 0))} out</p>
-        </div>
+        {limit != null && <LimitMeter staked={staked} limit={limit} />}
+        {u && u.now < u.start * 0.5 && <p className="border-t border-stone-100 px-4 py-2 text-sm font-medium text-amber-700 dark:border-stone-800 dark:text-amber-400">Down more than half. A good point to stop and take a break.</p>}
       </section>
 
-      {(ytd.bonus.count > 0 || ytd.live.count > 0) && (
-        <p className="text-sm text-stone-500" aria-label="Cash, bonus and live">
-          {year}: your cash <span className={tone(ytd.cash.net)}>{plusMinus(ytd.cash.net)}</span> ({ytd.cash.won}-{ytd.cash.lost})
-          {ytd.bonus.count > 0 && (
-            <>
-              {" "}
-              · bonus bets <span className={tone(ytd.bonus.net)}>{plusMinus(ytd.bonus.net)}</span> ({ytd.bonus.won}-{ytd.bonus.lost})
-            </>
-          )}
-          {ytd.live.count > 0 && (
-            <>
-              {" "}
-              · live bets <span className={tone(ytd.live.net)}>{plusMinus(ytd.live.net)}</span> ({ytd.live.won}-{ytd.live.lost})
-            </>
-          )}
-        </p>
-      )}
-
       <RolloverCard api={api} />
-      <BankrollCard api={api} />
-      <Limit api={api} staked={staked} limit={limit} />
-      {api.extras ? (
-        <Bank api={api} />
-      ) : (
-        <p className="text-xs text-stone-500">
-          To mark bonus bets and live bets and keep track of what you&apos;ve banked, run <code>supabase/migrations/20270202000000_picks_extras.sql</code> in Supabase.
-        </p>
-      )}
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-primary" onClick={() => setEditing({ placed_on: api.today, kind: "straight", result: "pending" })}>
+        <button type="button" className="btn-primary flex-1 sm:flex-none" onClick={() => setEditing({ placed_on: api.today, kind: "straight", result: "pending" })}>
           + Add a pick
         </button>
-        <ShotButton<{ slips: SlipShot[] }> mode="slips" label="📷 From slips" onRead={(o) => setSlips(o.slips)} />
+        <ShotButton<{ slips: SlipShot[] }> mode="slips" label="📷 Scan slips" onRead={(o) => setSlips(o.slips)} />
       </div>
       <Err msg={err} />
 
-      {open.length > 0 && (
-        <section className="space-y-2">
-          <H2>Open</H2>
-          <ul className="card divide-y divide-stone-100 dark:divide-stone-800">
+      {api.picks.length > 0 && (
+        <div className="flex rounded-xl bg-stone-100 p-1 text-sm dark:bg-stone-800" role="tablist" aria-label="Picks views">
+          {(
+            [
+              ["open", `Open${open.length ? ` · ${open.length}` : ""}`],
+              ["history", "History"],
+              ["stats", "Stats"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={shown === id}
+              onClick={() => setView(id)}
+              className={`min-h-9 flex-1 rounded-lg font-medium ${shown === id ? "bg-white shadow-sm dark:bg-stone-950" : "text-stone-500"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {api.picks.length === 0 && (
+        <div className="card p-6 text-center">
+          <p className="font-medium">No picks yet</p>
+          <p className="mt-1 text-sm text-stone-500">Add one, or scan a few bet slips and they&apos;ll fill themselves in.</p>
+        </div>
+      )}
+
+      {shown === "open" && api.picks.length > 0 &&
+        (open.length ? (
+          <ul className="space-y-2" aria-label="Open picks">
             {open.map((p) => (
-              <li key={p.id} className="space-y-2 px-4 py-3">
+              <li key={p.id} className="card space-y-3 p-4">
                 <button type="button" className="block w-full text-left" onClick={() => setEditing(p)} aria-label={`Edit ${p.pick}`}>
-                  <span className="block font-medium">
-                    {p.pick} <span className="text-stone-500">{oddsText(p.odds)}</span>
-                    <Tags p={p} />
-                  </span>
-                  <span className="block text-sm text-stone-500">
-                    {p.event} · {usd(p.stake)}
-                    {p.odds != null ? ` to win ${usd(p.funding === "bonus" ? bonusWin(p.stake, p.odds) : (toWin(p.stake, p.odds) ?? 0) - p.stake)}` : ""}
-                    {p.book ? ` · ${p.book}` : ""}
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-semibold">
+                        {p.pick}
+                        <Tags p={p} />
+                      </span>
+                      <span className="block truncate text-sm text-stone-500">
+                        {p.event}
+                        {p.book ? ` · ${p.book}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="tnum block font-semibold">{usd(p.stake)}</span>
+                      {p.odds != null && (
+                        <span className="tnum block text-xs text-stone-500">
+                          {oddsText(p.odds)} · wins {usd(p.funding === "bonus" ? bonusWin(p.stake, p.odds) : (toWin(p.stake, p.odds) ?? 0) - p.stake)}
+                        </span>
+                      )}
+                    </span>
                   </span>
                 </button>
-                <div className="flex flex-wrap gap-2" role="group" aria-label={`Settle ${p.pick}`}>
+                <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={`Settle ${p.pick}`}>
                   {(["won", "lost", "push", "cashout"] as Result[]).map((r) => (
-                    <button key={r} type="button" className="btn-outline min-h-9 px-3 text-sm" onClick={() => void settle(p, r)}>
-                      {RESULT[r]}
+                    <button
+                      key={r}
+                      type="button"
+                      className={`min-h-9 rounded-lg text-sm font-medium ${r === "won" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : r === "lost" ? "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300" : "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300"}`}
+                      onClick={() => void settle(p, r)}
+                    >
+                      {r === "cashout" ? "Cash out" : RESULT[r]}
                     </button>
                   ))}
                 </div>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        ) : (
+          <p className="card p-4 text-center text-sm text-stone-500">Nothing open. Settled picks are under History.</p>
+        ))}
 
-      {settled.length > 0 && (
-        <section className="space-y-2">
-          <H2>Last 6 months</H2>
-          <div className="card p-4">
-            <NetBars rows={netByMonth(api.picks, api.today)} label="Net by month" />
-          </div>
-          {ytd.bySport.length > 1 && (
-            <p className="text-sm text-stone-500">
-              {year} by sport:{" "}
-              {ytd.bySport.map((b, i) => (
-                <span key={b.sport}>
-                  {i ? " · " : ""}
-                  {b.sport} <span className={tone(b.net)}>{plusMinus(b.net)}</span>
-                </span>
-              ))}
-            </p>
-          )}
-          <PicksYear api={api} />
-          <H2>Settled</H2>
-          <ul className="card divide-y divide-stone-100 dark:divide-stone-800">
-            {settled.slice(0, more ? 200 : 15).map((p) => {
-              const net = pickNet(p);
-              return (
-                <li key={p.id}>
-                  <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" onClick={() => setEditing(p)} aria-label={`Edit ${p.pick}`}>
-                    <span className="min-w-0">
-                      <span className="block truncate">
-                        {p.pick} <span className="text-stone-500">{oddsText(p.odds)}</span>
-                        <Tags p={p} />
-                      </span>
-                      <span className="block truncate text-sm text-stone-500">
-                        {shortDay(p.placed_on)} · {p.event} · {RESULT[p.result]}
-                      </span>
-                    </span>
-                    <span className={`tnum shrink-0 font-medium ${tone(net)}`}>{plusMinus(net)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {settled.length > 15 && !more && (
+      {shown === "history" && api.picks.length > 0 && (
+        <section className="space-y-3" aria-label="History">
+          {days.length === 0 && <p className="card p-4 text-center text-sm text-stone-500">Nothing settled yet.</p>}
+          {days.map((d) => (
+            <div key={d.day} className="space-y-1">
+              <div className="flex items-baseline justify-between px-1 text-xs font-medium uppercase tracking-wide text-stone-500">
+                <span>{shortDay(d.day)}</span>
+                <span className={`tnum ${tone(d.net)}`}>{plusMinus(d.net)}</span>
+              </div>
+              <ul className="card divide-y divide-stone-100 dark:divide-stone-800">
+                {d.picks.map((p) => {
+                  const net = pickNet(p);
+                  return (
+                    <li key={p.id}>
+                      <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" onClick={() => setEditing(p)} aria-label={`Edit ${p.pick}`}>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">
+                            {p.pick} <span className="font-normal text-stone-500">{oddsText(p.odds)}</span>
+                            <Tags p={p} />
+                          </span>
+                          <span className="block truncate text-sm text-stone-500">
+                            {p.event} · {RESULT[p.result]}
+                          </span>
+                        </span>
+                        <span className={`tnum shrink-0 font-semibold ${tone(net)}`}>{plusMinus(net)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+          {settled.length > list.length && (
             <button type="button" className="btn-ghost text-sm" onClick={() => setMore(true)}>
               Show all {settled.length}
             </button>
@@ -188,6 +239,80 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </section>
       )}
 
+      {shown === "stats" && api.picks.length > 0 && (
+        <div className="space-y-4">
+          {api.extras && <Bank api={api} />}
+          <section className="card space-y-3 p-4" aria-label="Last 6 months">
+            <H2>Last 6 months</H2>
+            <NetBars rows={netByMonth(api.picks, api.today)} label="Net by month" />
+          </section>
+          {(ytd.bySport.length > 1 || ytd.bonus.count > 0 || ytd.live.count > 0) && (
+            <section className="card divide-y divide-stone-100 px-4 text-sm dark:divide-stone-800" aria-label="Cash, bonus and live">
+              {ytd.bySport.length > 1 &&
+                ytd.bySport.map((b) => (
+                  <p key={b.sport} className="flex justify-between py-2">
+                    <span>{b.sport}</span>
+                    <span className={`tnum font-medium ${tone(b.net)}`}>{plusMinus(b.net)}</span>
+                  </p>
+                ))}
+              {(ytd.bonus.count > 0 || ytd.live.count > 0) && (
+                <>
+                  <p className="flex justify-between py-2">
+                    <span>
+                      Your cash <span className="text-stone-500">{record(ytd.cash)}</span>
+                    </span>
+                    <span className={`tnum font-medium ${tone(ytd.cash.net)}`}>{plusMinus(ytd.cash.net)}</span>
+                  </p>
+                  {ytd.bonus.count > 0 && (
+                    <p className="flex justify-between py-2">
+                      <span>
+                        Bonus bets <span className="text-stone-500">{record(ytd.bonus)}</span>
+                      </span>
+                      <span className={`tnum font-medium ${tone(ytd.bonus.net)}`}>{plusMinus(ytd.bonus.net)}</span>
+                    </p>
+                  )}
+                  {ytd.live.count > 0 && (
+                    <p className="flex justify-between py-2">
+                      <span>
+                        Live bets <span className="text-stone-500">{record(ytd.live)}</span>
+                      </span>
+                      <span className={`tnum font-medium ${tone(ytd.live.net)}`}>{plusMinus(ytd.live.net)}</span>
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          <PicksYear api={api} />
+        </div>
+      )}
+
+      <button type="button" className="btn-ghost w-full text-sm text-stone-500" onClick={() => setSetup(true)}>
+        ⚙︎ Bankroll, rollover and monthly amount
+      </button>
+
+      {setup && (
+        <Sheet open title="Picks setup" onClose={() => setSetup(false)}>
+          <div className="space-y-4">
+            {api.rolloverReady && !activeRollover(api) && (
+              <RolloverStart
+                onStart={() => {
+                  setSetup(false);
+                  setNewRo(true);
+                }}
+              />
+            )}
+            <BankrollCard api={api} />
+            <LimitForm api={api} limit={limit} />
+            {!api.extras && (
+              <p className="text-xs text-stone-500">
+                To mark bonus bets and live bets and keep track of what you&apos;ve banked, run <code>supabase/migrations/20270202000000_picks_extras.sql</code> in Supabase.
+              </p>
+            )}
+          </div>
+        </Sheet>
+      )}
+      {newRo && <RolloverSheet api={api} initial={{}} onClose={() => setNewRo(false)} />}
       {editing && <PickSheet api={api} initial={editing} onClose={() => setEditing(null)} />}
       {slips && <SlipsSheet api={api} slips={slips} onClose={() => setSlips(null)} />}
     </div>
@@ -270,53 +395,50 @@ function Bank({ api }: { api: SportsApi }) {
   );
 }
 
-function Limit({ api, staked, limit }: { api: SportsApi; staked: number; limit: number | null }) {
-  const [edit, setEdit] = useState(false);
-  const [v, setV] = useState(limit != null ? String(limit) : "");
-  const save = async () => {
-    const amt = moneyOrNull(v);
-    await api.run((sb) => sb.from("sports_settings").upsert({ user_id: api.userId, pick_limit: amt, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
-    setEdit(false);
-  };
-  if (edit)
-    return (
-      <form
-        className="card flex flex-wrap items-end gap-2 p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <label className="flex-1 text-sm">
-          <span className="mb-1 block font-medium">Monthly amount for picks</span>
-          <input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder="Leave empty for none" autoFocus />
-        </label>
-        <button className="btn-primary">Save</button>
-      </form>
-    );
-  if (limit == null)
-    return (
-      <button type="button" className="btn-ghost text-sm" onClick={() => setEdit(true)}>
-        Set a monthly amount for picks
-      </button>
-    );
+/** This month's picks against the monthly amount you set. */
+function LimitMeter({ staked, limit }: { staked: number; limit: number }) {
   const pct = limit ? Math.min(100, (staked / limit) * 100) : 100;
   const over = staked > limit;
   return (
-    <section className="card space-y-2 p-4" aria-label="Monthly amount">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm">
-          <span className="tnum font-medium">{usd(staked)}</span> of {usd(limit)} put in this month
-        </p>
-        <button type="button" className="btn-ghost text-sm" onClick={() => setEdit(true)}>
-          Change
-        </button>
-      </div>
-      <div className="h-2 rounded-full bg-stone-100 dark:bg-stone-800">
-        <div className={`h-2 rounded-full ${over ? "bg-red-600" : pct > 80 ? "bg-amber-500" : "bg-emerald-600"}`} style={{ width: `${pct}%` }} />
+    <section className="space-y-1.5 border-t border-stone-100 px-4 py-3 dark:border-stone-800" aria-label="Monthly amount">
+      <p className="text-sm">
+        <span className="tnum font-medium">{usd(staked)}</span> of {usd(limit)} put in this month
+      </p>
+      <div className="h-1.5 rounded-full bg-stone-100 dark:bg-stone-800">
+        <div className={`h-1.5 rounded-full ${over ? "bg-red-600" : pct > 80 ? "bg-amber-500" : "bg-emerald-600"}`} style={{ width: `${pct}%` }} />
       </div>
       {over && <p className="text-sm font-medium text-red-700 dark:text-red-400">{usd(staked - limit)} over the amount you set.</p>}
     </section>
+  );
+}
+
+function LimitForm({ api, limit }: { api: SportsApi; limit: number | null }) {
+  const [v, setV] = useState(limit != null ? String(limit) : "");
+  const [msg, setMsg] = useState<string | null>(null);
+  const save = async () => {
+    const amt = moneyOrNull(v);
+    const e = await api.run((sb) => sb.from("sports_settings").upsert({ user_id: api.userId, pick_limit: amt, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
+    setMsg(e ?? "Saved.");
+  };
+  return (
+    <form
+      className="card space-y-2 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <h2 className="font-semibold">Monthly amount</h2>
+      <p className="text-sm text-stone-500">The most you want to put in each month. Bonus bets don&apos;t count.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex-1 text-sm">
+          <span className="mb-1 block font-medium">Monthly amount for picks</span>
+          <input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder="Leave empty for none" />
+        </label>
+        <button className="btn-primary">Save</button>
+      </div>
+      {msg && <p className="text-sm text-stone-500" role="status">{msg}</p>}
+    </form>
   );
 }
 
