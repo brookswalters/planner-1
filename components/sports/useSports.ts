@@ -30,6 +30,8 @@ type Data = {
   moves: MoveRow[];
   /** Promos, closing odds and pick'em entries: later again. */
   promosReady: boolean;
+  /** Books that run a tab (can go below $0): later again. */
+  tabsReady: boolean;
   promos: Promo[];
   settings: SportsSettings | null;
   leagues: League[];
@@ -39,7 +41,7 @@ type Data = {
   /** Sportsbook and fantasy site transactions from Money (empty without Money). */
   charges: Txn[];
 };
-const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], booksReady: false, balances: [], sportsbooksReady: false, books: [], moves: [], promosReady: false, promos: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
+const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], booksReady: false, balances: [], sportsbooksReady: false, books: [], moves: [], promosReady: false, promos: [], tabsReady: false, settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
 const n = (v: unknown) => (v == null ? null : Number(v));
 
 /** Everything on the Sports page. Owner-only; never sent to Claude (only a screenshot you pick). */
@@ -53,7 +55,7 @@ export function useSports() {
     if (!userId) return;
     const k = ++seq.current;
     const since = addDays(today, -800);
-    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR, kR, oR, mR, gR, qR] = await Promise.all([
+    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR, kR, oR, mR, gR, qR, aR] = await Promise.all([
       supabase.from("sports_settings").select("sleeper_username, sleeper_user_id, synced_at, pick_limit").maybeSingle(),
       supabase.from("fantasy_leagues").select("*").order("season", { ascending: false }).order("name"),
       supabase.from("fantasy_weeks").select("league_id, week, my_score, opp_name, opp_score").order("week"),
@@ -75,6 +77,7 @@ export function useSports() {
       supabase.from("sports_moves").select("id, book, kind, amount, on_date, note, created_at").order("on_date", { ascending: false }).limit(2000),
       supabase.from("sports_balances").select("id, bonus").limit(2000),
       supabase.from("sports_promos").select("id, book, kind, title, amount, expires_on, used_on, note").order("expires_on", { ascending: true, nullsFirst: false }).limit(500),
+      supabase.from("sports_books").select("id, tab, settle_dow, settle_at, free_play_pct"),
     ]);
     if (k !== seq.current) return;
     if (sR.error && /sports_settings/.test(sR.error.message)) return setData({ ...EMPTY, loaded: true, ready: false });
@@ -95,7 +98,13 @@ export function useSports() {
             return { ...b, balance: num(b.balance), bonus: bonus == null ? null : num(bonus) };
           }),
       sportsbooksReady: !oR.error && !mR.error && !gR.error,
-      books: oR.error ? [] : ((oR.data ?? []) as BookRow[]),
+      tabsReady: !aR.error,
+      books: oR.error
+        ? []
+        : ((oR.data ?? []) as BookRow[]).map((b) => {
+            const t = aR.error ? null : (aR.data ?? []).find((x) => x.id === b.id);
+            return { ...b, tab: !!t?.tab, settle_dow: t?.settle_dow ?? null, settle_at: t?.settle_at == null ? null : num(t.settle_at), free_play_pct: t?.free_play_pct == null ? null : num(t.free_play_pct) };
+          }),
       promosReady: !qR.error,
       promos: qR.error ? [] : ((qR.data ?? []) as Promo[]).map((p) => ({ ...p, amount: p.amount == null ? null : num(p.amount) })),
       moves: mR.error ? [] : ((mR.data ?? []) as MoveRow[]).map((m) => ({ ...m, amount: num(m.amount) })),

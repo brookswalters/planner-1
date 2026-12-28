@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceSeries, bookTimeline, bookViews, byBook, safeUrl, sameBook, sizesFrom, totalInBooks, type BalanceRow, type MoveRow } from "@/lib/books";
+import { balanceSeries, bookTimeline, bookViews, byBook, nextDow, tabStatus, tabTotals, safeUrl, sameBook, sizesFrom, totalInBooks, type BalanceRow, type MoveRow } from "@/lib/books";
 import type { PickRow } from "@/lib/sports";
 
 let n = 0;
@@ -91,5 +91,29 @@ describe("sportsbooks", () => {
       { book: "Beta", net: -20, won: 0, lost: 1, count: 1 },
       { book: "No book", net: -20, won: 0, lost: 1, count: 1 },
     ]);
+  });
+});
+
+describe("tabs", () => {
+  it("next square-up day, today included", () => {
+    expect(nextDow("2026-12-28", 2)).toBe("2026-12-29"); // Monday → Tuesday
+    expect(nextDow("2026-12-29", 2)).toBe("2026-12-29");
+    expect(nextDow("2026-12-30", 2)).toBe("2027-01-05");
+  });
+  it("pay in, collect or carry over by the amount", () => {
+    const t = (balance: number, sinceUpdate = 0) => tabStatus({ balance, sinceUpdate, settleDow: 2, settleAt: 100 }, "2026-12-28");
+    expect(t(-180)).toMatchObject({ action: "pay", amount: 180, day: "2026-12-29", isToday: false });
+    expect(t(-60, -50)).toMatchObject({ action: "pay", amount: 110, now: -110 });
+    expect(t(240)).toMatchObject({ action: "collect", amount: 240 });
+    expect(t(80)).toMatchObject({ action: "carry", amount: 80 });
+    expect(t(-99.99)).toMatchObject({ action: "carry" });
+    expect(t(0).action).toBe("carry");
+  });
+  it("tabs stay out of the total and add up on their own", () => {
+    const books = [{ id: "t", name: "Tabby", url: null, hidden: false, tab: true, settle_dow: 2, settle_at: 100 }];
+    const v = bookViews([bal("Tabby", -180, "2026-12-20"), bal("Alpha", 300, "2026-12-20")], [], [], books);
+    expect(v.find((x) => x.book === "Tabby")!.tab).toBe(true);
+    expect(totalInBooks(v)).toBe(300);
+    expect(tabTotals(v, "2026-12-28")).toEqual({ count: 1, owe: 180, owed: 0 });
   });
 });

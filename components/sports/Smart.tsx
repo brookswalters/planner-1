@@ -2,7 +2,8 @@
 // Picks: this week, where you win and lose, the closing line, and promos. Picks page only; owner-only; never sent to Claude.
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import type { BookView } from "@/lib/books";
+import { tabStatus, type BookView } from "@/lib/books";
+import { tabLine } from "./Books";
 import { clvSummary, daysLeft, livePromos, PROMO_KINDS, SMALL, weekCheck, whereYouWin, type Group, type Promo } from "@/lib/picks-smart";
 import type { PickRow } from "@/lib/sports";
 import { prettyDateYear } from "@/lib/time";
@@ -37,6 +38,15 @@ export function WeekCard({ api, picks, views, unit, onBook, onPromos }: { api: S
           Most of the damage: <span className="font-medium text-stone-700 dark:text-stone-300">{w.worst.label}</span> ({w.worst.won}-{w.worst.lost}, {plusMinus(w.worst.net)})
         </p>
       )}
+      {views
+        .filter((v) => v.tab && !v.hidden)
+        .map((v) => ({ v, t: tabStatus(v, api.today) }))
+        .filter(({ t }) => t.action !== "carry")
+        .map(({ v, t }) => (
+          <button key={v.book} type="button" className="block text-left text-sm font-medium text-amber-700 hover:underline dark:text-amber-400" onClick={() => onBook(v.book)}>
+            {v.book} tab · {tabLine(t)} ›
+          </button>
+        ))}
       {w.expiring.length > 0 && (
         <button type="button" className="block text-left text-sm font-medium text-amber-700 hover:underline dark:text-amber-400" onClick={onPromos}>
           {w.expiring.length === 1 ? `${w.expiring[0].title} at ${w.expiring[0].book} expires ${whenLeft(w.expiring[0], api.today)}` : `${w.expiring.length} promos expire in the next 3 days`} ›

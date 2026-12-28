@@ -3,7 +3,7 @@
 // Picks page only; owner-only; never sent to Claude.
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import { balanceSeries, bookKey, bookTimeline, movedBetween, safeUrl, sameBook, sizesFrom, totalInBooks, type BalanceRow, type BookView, type MoveRow } from "@/lib/books";
+import { balanceSeries, bookKey, bookTimeline, DAYS, movedBetween, safeUrl, sameBook, sizesFrom, tabStatus, tabTotals, totalInBooks, type BalanceRow, type BookView, type MoveRow, type TabStatus } from "@/lib/books";
 import { rolloverView, type LoggedPick } from "@/lib/rollover";
 import { prettyDateYear } from "@/lib/time";
 import { Err, moneyOrNull, plusMinus, tone, usd } from "./parts";
@@ -12,12 +12,22 @@ import type { SportsApi } from "./useSports";
 
 const PCTS = [1, 2, 3] as const;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const blank = (book: string): BookView => ({ book, balance: null, asOf: null, change: null, moved: 0, result: null, bonus: null, deposited: 0, withdrawn: 0, url: null, hidden: false, open: 0, out: 0, sinceUpdate: 0, count: 0 });
+const blank = (book: string): BookView => ({ book, balance: null, asOf: null, change: null, moved: 0, result: null, bonus: null, deposited: 0, withdrawn: 0, url: null, hidden: false, tab: false, settleDow: null, settleAt: null, freePlayPct: null, freePlay: null, open: 0, out: 0, sinceUpdate: 0, count: 0 });
 
 type Edit =
   | { kind: "balance"; book: string; row?: BalanceRow }
-  | { kind: "move"; book: string; move: "deposit" | "withdraw"; row?: MoveRow }
+  | { kind: "move"; book: string; move: "deposit" | "withdraw"; row?: MoveRow; amount?: number }
   | { kind: "book"; v: BookView };
+
+const DAY_SHORT = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
+
+/** What happens on a tab's square-up day, in a few words. */
+export function tabLine(t: TabStatus) {
+  const when = t.isToday ? "Today" : DAY_SHORT(t.day);
+  if (t.action === "pay") return `${when}: pay in ${usd(t.amount)}`;
+  if (t.action === "collect") return `${when}: they pay you ${usd(t.amount)}`;
+  return t.amount ? `Under ${usd(t.threshold)}: carries over` : "All square";
+}
 
 /** "Open ↗" for a book's saved link: a new tab, never sending where you came from. */
 function OpenLink({ url, book, className = "" }: { url: string | null; book: string; className?: string }) {
@@ -62,7 +72,9 @@ export function Books({ api, views, book, onPick }: { api: SportsApi; views: Boo
       </>
     );
 
-  const isHidden = (b: string) => !!views.find((v) => v.hidden && sameBook(v.book, b));
+  // Tabs (can go below $0) aren't money sitting in an app: kept out of the total and its chart.
+  const isHidden = (b: string) => !!views.find((v) => (v.hidden || v.tab) && sameBook(v.book, b));
+  const tabs = tabTotals(views, api.today);
   const series = balanceSeries(api.balances.filter((b) => !isHidden(b.book)));
   const first = series[0];
   const last = series[series.length - 1];
@@ -90,6 +102,14 @@ export function Books({ api, views, book, onPick }: { api: SportsApi; views: Boo
             + Sportsbook
           </button>
         </div>
+        {tabs.count > 0 && (tabs.owe > 0 || tabs.owed > 0) && (
+          <p className="tnum mt-1 text-sm" aria-label="Tabs">
+            <span className="text-stone-500">Tab{tabs.count > 1 ? "s" : ""}: </span>
+            {tabs.owed > 0 && <span className="text-emerald-700 dark:text-emerald-400">{usd(tabs.owed)} owed to you</span>}
+            {tabs.owed > 0 && tabs.owe > 0 && <span className="text-stone-500"> · </span>}
+            {tabs.owe > 0 && <span className="text-red-700 dark:text-red-400">you owe {usd(tabs.owe)}</span>}
+          </p>
+        )}
         {series.length > 1 && <Line points={series} label="Total in the books over time" />}
       </div>
       <ul className="grid grid-cols-2 gap-2" aria-label="Sportsbooks">
@@ -97,8 +117,23 @@ export function Books({ api, views, book, onPick }: { api: SportsApi; views: Boo
           <li key={v.book} className={`card flex flex-col overflow-hidden ${v.hidden ? "opacity-60" : ""}`}>
             <button type="button" className="block flex-1 p-3 pb-1 text-left" onClick={() => onPick(v.book)} aria-label={`Open ${v.book}`}>
               <span className="block truncate text-sm font-medium text-stone-500">{v.book}</span>
-              <span className="tnum block text-xl font-semibold">{v.balance != null ? usd(v.balance) : "—"}</span>
-              {v.bonus ? <span className="tnum block text-xs text-sky-700 dark:text-sky-300">incl. {usd(v.bonus)} bonus</span> : null}
+              {v.tab ? (
+                (() => {
+                  const t = tabStatus(v, api.today);
+                  return (
+                    <>
+                      <span className={`tnum block text-xl font-semibold ${tone(t.now)}`}>{plusMinus(t.now)}</span>
+                      <span className={`block text-xs ${t.action === "carry" ? "text-stone-500" : "font-medium text-amber-700 dark:text-amber-400"}`}>{tabLine(t)}</span>
+                      {v.freePlay ? <span className="tnum block text-xs text-sky-700 dark:text-sky-300">Free play {usd(v.freePlay)}</span> : null}
+                    </>
+                  );
+                })()
+              ) : (
+                <>
+                  <span className="tnum block text-xl font-semibold">{v.balance != null ? usd(v.balance) : "—"}</span>
+                  {v.bonus ? <span className="tnum block text-xs text-sky-700 dark:text-sky-300">incl. {usd(v.bonus)} bonus</span> : null}
+                </>
+              )}
               <span className="block truncate text-xs text-stone-500">
                 {v.result != null && v.result !== 0 ? <span className={tone(v.result)}>{plusMinus(v.result)} · </span> : null}
                 {v.asOf ? prettyDateYear(v.asOf, api.today) : "no balance yet"}
@@ -142,6 +177,7 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
   const timeline = bookTimeline(api.balances, api.moves, v.book);
   const size = v.balance != null && v.balance > 0 ? sizesFrom(v.balance, pct) : null;
   const can = api.sportsbooksReady;
+  const t = v.tab ? tabStatus(v, api.today) : null;
   return (
     <section className="card space-y-3 p-4" aria-label={`${v.book} breakdown`}>
       <div className="flex items-center justify-between gap-2">
@@ -159,8 +195,16 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
       </div>
       <div className="min-w-0">
         <h2 className="truncate text-lg font-semibold">{v.book}</h2>
-        <p className="tnum text-3xl font-bold tracking-tight">{v.balance != null ? usd(v.balance) : "—"}</p>
-        {v.bonus ? (
+        {t ? (
+          <>
+            <p className={`tnum text-3xl font-bold tracking-tight ${tone(t.now)}`}>{plusMinus(t.now)}</p>
+            <p className="text-sm">{t.now < 0 ? `You owe ${usd(-t.now)}` : t.now > 0 ? `They owe you ${usd(t.now)}` : "All square"}{v.freePlay ? <span className="text-sky-700 dark:text-sky-300"> · Free play {usd(v.freePlay)}</span> : null}</p>
+            {v.sinceUpdate !== 0 && v.balance != null && <p className="tnum text-xs text-stone-500">{usd(v.balance)} at the last update, {plusMinus(v.sinceUpdate)} from picks since</p>}
+          </>
+        ) : (
+          <p className="tnum text-3xl font-bold tracking-tight">{v.balance != null ? usd(v.balance) : "—"}</p>
+        )}
+        {!t && v.bonus ? (
           <p className="tnum text-sm">
             Cash {usd(r2(v.balance! - v.bonus))} · <span className="text-sky-700 dark:text-sky-300">Bonus {usd(v.bonus)}</span>
           </p>
@@ -181,7 +225,23 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
           )}
         </div>
       )}
-      {v.sinceUpdate !== 0 && (
+      {t && (
+        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm ${t.action === "carry" ? "bg-stone-50 dark:bg-stone-800/60" : "bg-amber-50 dark:bg-amber-950/40"}`} aria-label="Square up">
+          <span>
+            <span className="font-medium">{tabLine(t)}</span>
+            <span className="block text-xs text-stone-500">
+              {DAYS[v.settleDow ?? 2]}s, once you&apos;re up or down {usd(t.threshold)}
+              {v.freePlayPct ? ` · ${v.freePlayPct}% free play on pay-ins` : ""}
+            </span>
+          </span>
+          {t.now !== 0 && can && (
+            <button type="button" className="btn-primary min-h-9 px-3 text-sm" onClick={() => onEdit({ kind: "move", book: v.book, move: t.now < 0 ? "deposit" : "withdraw", amount: t.amount })}>
+              Square up
+            </button>
+          )}
+        </div>
+      )}
+      {!t && v.sinceUpdate !== 0 && (
         <p className="text-sm text-stone-500">
           Picks settled since then: <span className={`tnum font-medium ${tone(v.sinceUpdate)}`}>{plusMinus(v.sinceUpdate)}</span>
         </p>
@@ -194,10 +254,10 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
         {can && (
           <>
             <button type="button" className="btn-outline min-h-10 px-2 text-sm" onClick={() => onEdit({ kind: "move", book: v.book, move: "deposit" })}>
-              Deposit
+              {v.tab ? "I paid in" : "Deposit"}
             </button>
             <button type="button" className="btn-outline min-h-10 px-2 text-sm" onClick={() => onEdit({ kind: "move", book: v.book, move: "withdraw" })}>
-              Withdraw
+              {v.tab ? "They paid me" : "Withdraw"}
             </button>
           </>
         )}
@@ -281,7 +341,7 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
                 <li key={e.row.id}>
                   <button type="button" className="flex w-full items-center justify-between gap-2 py-2 text-left" onClick={() => onEdit({ kind: "move", book: v.book, move: e.row.kind, row: e.row })} aria-label={`Edit the ${e.row.on_date} ${e.row.kind}`}>
                     <span className="min-w-0 truncate">
-                      {prettyDateYear(e.row.on_date, api.today)} <span className="text-stone-500">· {e.row.kind === "deposit" ? "deposit" : "withdrawal"}{e.row.note ? ` · ${e.row.note}` : ""}</span>
+                      {prettyDateYear(e.row.on_date, api.today)} <span className="text-stone-500">· {v.tab ? (e.row.kind === "deposit" ? "paid in" : "they paid you") : e.row.kind === "deposit" ? "deposit" : "withdrawal"}{e.row.note ? ` · ${e.row.note}` : ""}</span>
                     </span>
                     <span className={`tnum shrink-0 font-medium ${e.row.kind === "deposit" ? "" : "text-stone-500"}`}>
                       {e.row.kind === "deposit" ? "+" : "−"}
@@ -300,7 +360,7 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
 
 function EditSheets({ api, views, edit, onClose, onRenamed }: { api: SportsApi; views: BookView[]; edit: Edit; onClose: () => void; onRenamed: (name: string) => void }) {
   if (edit.kind === "balance") return <BalanceSheet api={api} views={views} book={edit.book} row={edit.row} onClose={onClose} />;
-  if (edit.kind === "move") return <MoveSheet api={api} book={edit.book} kind={edit.move} row={edit.row} onClose={onClose} />;
+  if (edit.kind === "move") return <MoveSheet api={api} v={views.find((x) => sameBook(x.book, edit.book))} book={edit.book} kind={edit.move} row={edit.row} amount={edit.amount} onClose={onClose} />;
   return <BookSheet api={api} views={views} v={edit.v} onClose={onClose} onRenamed={onRenamed} />;
 }
 
@@ -315,10 +375,11 @@ function BalanceSheet({ api, views, book, row, onClose }: { api: SportsApi; view
     const balance = moneyOrNull(amt);
     const b = views.find((v) => sameBook(v.book, name))?.book ?? name.trim();
     if (!b) return setErr("Which sportsbook?");
-    if (balance == null || balance < 0) return setErr("Type the balance, like 250.");
+    const isTab = !!views.find((v) => v.tab && sameBook(v.book, b));
+    if (balance == null || (balance < 0 && !isTab)) return setErr(isTab ? "Type the balance, like -180 or 240." : "Type the balance, like 250.");
     const bon = bonus.trim() ? moneyOrNull(bonus) : null;
-    if (bonus.trim() && (bon == null || bon < 0)) return setErr("Bonus funds: type an amount, or leave it empty.");
-    if (bon != null && bon > balance) return setErr("Bonus funds can't be more than the whole balance.");
+    if (bonus.trim() && (bon == null || bon < 0)) return setErr(isTab ? "Free play: type an amount, or leave it empty." : "Bonus funds: type an amount, or leave it empty.");
+    if (bon != null && bon > balance && !isTab) return setErr("Bonus funds can't be more than the whole balance.");
     const fields = { book: b.slice(0, 40), balance, as_of: day || api.today, ...(api.sportsbooksReady ? { bonus: bon } : {}) };
     const e = await api.run((sb) => (row ? sb.from("sports_balances").update(fields).eq("id", row.id) : sb.from("sports_balances").insert({ user_id: api.userId, ...fields })));
     if (e) return setErr(e);
@@ -352,8 +413,8 @@ function BalanceSheet({ api, views, book, row, onClose }: { api: SportsApi; view
         )}
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block font-medium">Balance</span>
-            <input className="input" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="$" autoFocus={!!book} />
+            <span className="mb-1 block font-medium">{known?.tab ? "Balance (minus if you owe)" : "Balance"}</span>
+            <input className="input" inputMode={known?.tab ? "text" : "decimal"} value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="$" autoFocus={!!book} />
           </label>
           <label className="text-sm">
             <span className="mb-1 block font-medium">As of</span>
@@ -361,12 +422,12 @@ function BalanceSheet({ api, views, book, row, onClose }: { api: SportsApi; view
           </label>
           {api.sportsbooksReady && (
             <label className="col-span-2 text-sm">
-              <span className="mb-1 block font-medium">Bonus funds in it (optional)</span>
-              <input className="input" inputMode="decimal" value={bonus} onChange={(e) => setBonus(e.target.value)} placeholder="$ of the balance that's bonus" />
+              <span className="mb-1 block font-medium">{known?.tab ? "Free play (optional)" : "Bonus funds in it (optional)"}</span>
+              <input className="input" inputMode="decimal" value={bonus} onChange={(e) => setBonus(e.target.value)} placeholder={known?.tab ? "$ of free play left" : "$ of the balance that's bonus"} />
             </label>
           )}
         </div>
-        <p className="text-xs text-stone-500">The whole balance the sportsbook shows, bonus included. The rest counts as your cash.</p>
+        <p className="text-xs text-stone-500">{known?.tab ? "What the book shows: minus when you're down (you owe), plus when you're up." : "The whole balance the sportsbook shows, bonus included. The rest counts as your cash."}</p>
         <Err msg={err} />
         <div className="flex items-center justify-between gap-2">
           {row ? (
@@ -383,9 +444,13 @@ function BalanceSheet({ api, views, book, row, onClose }: { api: SportsApi; view
   );
 }
 
-function MoveSheet({ api, book, kind, row, onClose }: { api: SportsApi; book: string; kind: "deposit" | "withdraw"; row?: MoveRow; onClose: () => void }) {
+function MoveSheet({ api, v, book, kind, row, amount: preset, onClose }: { api: SportsApi; v?: BookView; book: string; kind: "deposit" | "withdraw"; row?: MoveRow; amount?: number; onClose: () => void }) {
   const [k, setK] = useState(kind);
-  const [amt, setAmt] = useState(row ? String(row.amount) : "");
+  const [amt, setAmt] = useState(row ? String(row.amount) : preset ? String(preset) : "");
+  const tab = v?.tab && !row ? tabStatus(v, api.today) : null;
+  const typed = moneyOrNull(amt);
+  const credit = tab && k === "deposit" && v?.freePlayPct && typed && typed > 0 ? Math.round(typed * v.freePlayPct) / 100 : 0;
+  const after = tab && typed && typed > 0 ? r2(tab.now + (k === "deposit" ? typed : -typed)) : null;
   const [day, setDay] = useState(row?.on_date ?? api.today);
   const [note, setNote] = useState(row?.note ?? "");
   const [err, setErr] = useState<string | null>(null);
@@ -395,6 +460,12 @@ function MoveSheet({ api, book, kind, row, onClose }: { api: SportsApi; book: st
     const fields = { book: book.slice(0, 40), kind: k, amount, on_date: day || api.today, note: note.trim() || null };
     const e = await api.run((sb) => (row ? sb.from("sports_moves").update(fields).eq("id", row.id) : sb.from("sports_moves").insert({ user_id: api.userId, ...fields })));
     if (e) return setErr(e);
+    // A tab: the payment moves the balance, and a pay-in adds the book's free play.
+    if (tab && after != null) {
+      const bonus = api.tabsReady ? r2((v?.freePlay ?? 0) + credit) : undefined;
+      const e2 = await api.run((sb) => sb.from("sports_balances").insert({ user_id: api.userId, book: book.slice(0, 40), balance: after, as_of: day || api.today, ...(bonus != null ? { bonus } : {}) }));
+      if (e2) return setErr(e2);
+    }
     onClose();
   };
   const del = async () => {
@@ -404,7 +475,7 @@ function MoveSheet({ api, book, kind, row, onClose }: { api: SportsApi; book: st
     onClose();
   };
   return (
-    <Sheet open onClose={onClose} title={`${row ? "Fix a" : "Log a"} ${k === "deposit" ? "deposit" : "withdrawal"} · ${book}`}>
+    <Sheet open onClose={onClose} title={v?.tab ? `${row ? "Fix a payment" : "Square up"} · ${book}` : `${row ? "Fix a" : "Log a"} ${k === "deposit" ? "deposit" : "withdrawal"} · ${book}`}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -415,7 +486,7 @@ function MoveSheet({ api, book, kind, row, onClose }: { api: SportsApi; book: st
         <div className="flex rounded-xl bg-stone-100 p-1 text-sm dark:bg-stone-800" role="radiogroup" aria-label="Deposit or withdrawal">
           {(["deposit", "withdraw"] as const).map((x) => (
             <button key={x} type="button" role="radio" aria-checked={k === x} onClick={() => setK(x)} className={`min-h-9 flex-1 rounded-lg font-medium ${k === x ? "bg-white shadow-sm dark:bg-stone-950" : "text-stone-500"}`}>
-              {x === "deposit" ? "Deposit" : "Withdraw"}
+              {v?.tab ? (x === "deposit" ? "I paid in" : "They paid me") : x === "deposit" ? "Deposit" : "Withdraw"}
             </button>
           ))}
         </div>
@@ -433,7 +504,14 @@ function MoveSheet({ api, book, kind, row, onClose }: { api: SportsApi; book: st
             <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
           </label>
         </div>
-        <p className="text-xs text-stone-500">Kept apart from wins and losses, so a balance change shows what betting did.</p>
+        {tab && after != null ? (
+          <p className="text-sm" role="status">
+            Balance goes to <span className={`tnum font-medium ${tone(after)}`}>{plusMinus(after)}</span>
+            {credit ? <span className="text-sky-700 dark:text-sky-300"> · +{usd(credit)} free play ({v!.freePlayPct}%)</span> : null}
+          </p>
+        ) : (
+          <p className="text-xs text-stone-500">Kept apart from wins and losses, so a balance change shows what betting did.</p>
+        )}
         <Err msg={err} />
         <div className="flex items-center justify-between gap-2">
           {row ? (
@@ -456,9 +534,18 @@ function BookSheet({ api, views, v, onClose, onRenamed }: { api: SportsApi; view
   const [name, setName] = useState(v.book);
   const [url, setUrl] = useState(row?.url ?? "");
   const [hidden, setHidden] = useState(v.hidden);
+  const [tab, setTab] = useState(v.tab);
+  const [dow, setDow] = useState(String(v.settleDow ?? 2));
+  const [at, setAt] = useState(v.settleAt != null ? String(v.settleAt) : "100");
+  const [fp, setFp] = useState(v.freePlayPct != null ? String(v.freePlayPct) : "");
   const [err, setErr] = useState<string | null>(null);
   const save = async () => {
     const n = name.trim().slice(0, 40);
+    const settleAt = at.trim() ? moneyOrNull(at) : null;
+    const pct = fp.trim() ? moneyOrNull(fp.replace("%", "")) : null;
+    if (tab && at.trim() && (settleAt == null || settleAt < 0)) return setErr("Square up at: an amount like 100.");
+    if (tab && fp.trim() && (pct == null || pct < 0 || pct > 500)) return setErr("Free play: a percent like 50.");
+    const tabFields = api.tabsReady ? { tab, settle_dow: tab ? Number(dow) : null, settle_at: tab ? settleAt : null, free_play_pct: tab ? pct : null } : {};
     if (!n) return setErr("Give it a name.");
     const link = url.trim() ? safeUrl(url) : null;
     if (url.trim() && !link) return setErr("That link doesn't look right. Paste the https:// address.");
@@ -476,9 +563,9 @@ function BookSheet({ api, views, v, onClose, onRenamed }: { api: SportsApi; view
       const other = into ? api.books.find((b) => sameBook(b.name, into.book)) : null;
       if (other) {
         if (row) await sb.from("sports_books").delete().eq("id", row.id);
-        return sb.from("sports_books").update({ url: link ?? other.url, hidden }).eq("id", other.id);
+        return sb.from("sports_books").update({ url: link ?? other.url, hidden, ...tabFields }).eq("id", other.id);
       }
-      return row ? sb.from("sports_books").update({ name: n, url: link, hidden }).eq("id", row.id) : sb.from("sports_books").insert({ user_id: api.userId, name: n, url: link, hidden });
+      return row ? sb.from("sports_books").update({ name: n, url: link, hidden, ...tabFields }).eq("id", row.id) : sb.from("sports_books").insert({ user_id: api.userId, name: n, url: link, hidden, ...tabFields });
     });
     if (e) return setErr(e);
     if (renamed) onRenamed(into?.book ?? n);
@@ -501,6 +588,37 @@ function BookSheet({ api, views, v, onClose, onRenamed }: { api: SportsApi; view
           <span className="mb-1 block font-medium">Link</span>
           <input className="input" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://… (the site or app page)" />
         </label>
+        {api.tabsReady && (
+          <div className="space-y-2 rounded-xl bg-stone-50 p-3 dark:bg-stone-800/60">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={tab} onChange={(e) => setTab(e.target.checked)} />
+              Runs a tab (you square up instead of depositing first)
+            </label>
+            {tab && (
+              <div className="grid grid-cols-3 gap-2">
+                <label className="text-sm">
+                  <span className="mb-1 block font-medium">Square up on</span>
+                  <select className="input" value={dow} onChange={(e) => setDow(e.target.value)}>
+                    {DAYS.map((d, i) => (
+                      <option key={d} value={i}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block font-medium">Once up or down</span>
+                  <input className="input" inputMode="decimal" value={at} onChange={(e) => setAt(e.target.value)} placeholder="$100" />
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block font-medium">Free play %</span>
+                  <input className="input" inputMode="decimal" value={fp} onChange={(e) => setFp(e.target.value)} placeholder="50" />
+                </label>
+              </div>
+            )}
+            {tab && <p className="text-xs text-stone-500">The balance can go below $0 (you owe). Free play is added when you log a pay-in. Tabs stay out of the In the books total.</p>}
+          </div>
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
           Hide this book (kept, just out of the total and the cards)

@@ -4,7 +4,17 @@ import { pickNet, type PickRow } from "@/lib/sports";
 
 export type BalanceRow = { id: string; book: string; balance: number; bonus?: number | null; as_of: string; created_at: string | null };
 export type MoveRow = { id: string; book: string; kind: "deposit" | "withdraw"; amount: number; on_date: string; note: string | null; created_at: string | null };
-export type BookRow = { id: string; name: string; url: string | null; hidden: boolean };
+export type BookRow = {
+  id: string;
+  name: string;
+  url: string | null;
+  hidden: boolean;
+  /** Runs a tab: the balance can go below $0, and you square up on settle_dow once up or down settle_at. */
+  tab?: boolean;
+  settle_dow?: number | null;
+  settle_at?: number | null;
+  free_play_pct?: number | null;
+};
 
 /** Money moved into a book (deposits minus withdrawals) after one date, up to and including another. */
 export const movedBetween = (moves: MoveRow[], after: string, upTo: string) =>
@@ -28,6 +38,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export const bookKey = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 export const sameBook = (a: string | null | undefined, b: string | null | undefined) => !!bookKey(a) && bookKey(a) === bookKey(b);
 
+/** A pick logged after a balance update (same-day picks made before it are already in that balance). */
+const after = (p: PickRow & { created_at?: string | null }, b: BalanceRow) => p.placed_on > b.as_of || !p.created_at || !b.created_at || p.created_at > b.created_at;
+
 /** Newest first: later date, then later entry on the same day. */
 const newestFirst = (a: BalanceRow, b: BalanceRow) => b.as_of.localeCompare(a.as_of) || (b.created_at ?? "").localeCompare(a.created_at ?? "");
 
@@ -46,9 +59,15 @@ export type BookView = {
   withdrawn: number;
   url: string | null;
   hidden: boolean;
+  tab: boolean;
+  settleDow: number | null;
+  settleAt: number | null;
+  freePlayPct: number | null;
+  /** Tab: free play left (latest bonus minus free-play stakes placed since). */
+  freePlay: number | null;
   open: number;
   out: number;
-  /** Settled picks at this book placed on or after the latest balance date: already in the next balance you see. */
+  /** Settled picks at this book logged after the latest balance update: not in that balance yet. */
   sinceUpdate: number;
   count: number;
 };
@@ -82,18 +101,26 @@ export function bookViews(balances: BalanceRow[], picks: PickRow[], moves: MoveR
       withdrawn: r2(mv.filter((m) => m.kind === "withdraw").reduce((s, m) => s + m.amount, 0)),
       url: safeUrl(info?.url),
       hidden: info?.hidden ?? false,
+      tab: !!info?.tab,
+      settleDow: info?.settle_dow ?? null,
+      settleAt: info?.settle_at == null ? null : Number(info.settle_at),
+      freePlayPct: info?.free_play_pct == null ? null : Number(info.free_play_pct),
+      freePlay:
+        latest?.bonus == null
+          ? null
+          : r2(Math.max(0, latest.bonus - mine.filter((p) => p.funding === "bonus" && p.placed_on >= latest.as_of && after(p, latest)).reduce((s, p) => s + p.stake, 0))),
       open: open.length,
       out: r2(open.filter((p) => p.funding !== "bonus").reduce((s, p) => s + p.stake, 0)),
-      sinceUpdate: latest ? r2(mine.filter((p) => p.result !== "pending" && p.placed_on >= latest.as_of).reduce((s, p) => s + pickNet(p), 0)) : 0,
+      sinceUpdate: latest ? r2(mine.filter((p) => p.result !== "pending" && p.placed_on >= latest.as_of && after(p, latest)).reduce((s, p) => s + pickNet(p), 0)) : 0,
       count: mine.length,
     });
   }
   return out.sort((a, b) => (b.balance ?? -1) - (a.balance ?? -1) || a.book.localeCompare(b.book));
 }
 
-/** Total across apps: each app's latest balance. Null with no balances. */
+/** Total across apps: each app's latest balance. Null with no balances. A tab isn't money sitting in an app, so it's left out. */
 export function totalInBooks(views: BookView[]) {
-  const withBal = views.filter((v) => v.balance != null);
+  const withBal = views.filter((v) => v.balance != null && !v.tab);
   return withBal.length ? r2(withBal.reduce((s, v) => s + v.balance!, 0)) : null;
 }
 
@@ -148,4 +175,42 @@ export function byBook(picks: PickRow[]) {
     m.set(k, x);
   }
   return [...m.values()].sort((a, b) => b.net - a.net);
+}
+
+// ---- Tabs: books where you square up instead of depositing first ----
+
+export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** The next date (today included) that falls on a weekday (0 = Sunday). */
+export function nextDow(today: string, dow: number) {
+  const d = new Date(`${today}T12:00:00Z`);
+  const add = (dow - d.getUTCDay() + 7) % 7;
+  d.setUTCDate(d.getUTCDate() + add);
+  return d.toISOString().slice(0, 10);
+}
+
+export type TabStatus = {
+  /** Latest balance plus picks settled since: about where the tab stands now. */
+  now: number;
+  day: string;
+  isToday: boolean;
+  /** pay: you pay in; collect: they pay you; carry: under the amount, it rolls to the next week. */
+  action: "pay" | "collect" | "carry";
+  amount: number;
+  threshold: number;
+};
+
+/** Where a tab stands and what happens on the next square-up day. Tuesday and $0 when not set. */
+export function tabStatus(v: Pick<BookView, "balance" | "sinceUpdate" | "settleDow" | "settleAt">, today: string): TabStatus {
+  const now = r2((v.balance ?? 0) + v.sinceUpdate);
+  const day = nextDow(today, v.settleDow ?? 2);
+  const threshold = v.settleAt ?? 0;
+  const action = now < 0 && -now >= threshold ? "pay" : now > 0 && now >= threshold ? "collect" : "carry";
+  return { now, day, isToday: day === today, action, amount: r2(Math.abs(now)), threshold };
+}
+
+/** Tabs together: what you owe and what you're owed, as of now. */
+export function tabTotals(views: BookView[], today: string) {
+  const tabs = views.filter((v) => v.tab && !v.hidden).map((v) => tabStatus(v, today).now);
+  return { count: tabs.length, owe: r2(-tabs.filter((x) => x < 0).reduce((s, x) => s + x, 0)), owed: r2(tabs.filter((x) => x > 0).reduce((s, x) => s + x, 0)) };
 }
