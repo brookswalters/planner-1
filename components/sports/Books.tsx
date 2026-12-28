@@ -4,8 +4,10 @@
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { balanceSeries, bookKey, bookTimeline, movedBetween, safeUrl, sameBook, sizesFrom, totalInBooks, type BalanceRow, type BookView, type MoveRow } from "@/lib/books";
+import { rolloverView, type LoggedPick } from "@/lib/rollover";
 import { prettyDateYear } from "@/lib/time";
 import { Err, moneyOrNull, plusMinus, tone, usd } from "./parts";
+import { activeRollover, RolloverSheet } from "./Rollover";
 import type { SportsApi } from "./useSports";
 
 const PCTS = [1, 2, 3] as const;
@@ -101,6 +103,12 @@ export function Books({ api, views, book, onPick }: { api: SportsApi; views: Boo
                 {v.result != null && v.result !== 0 ? <span className={tone(v.result)}>{plusMinus(v.result)} · </span> : null}
                 {v.asOf ? prettyDateYear(v.asOf, api.today) : "no balance yet"}
               </span>
+              {(() => {
+                const ro = activeRollover(api);
+                if (!api.rolloverReady || !ro || !sameBook(ro.book, v.book)) return null;
+                const rv = rolloverView(ro, api.picks as LoggedPick[], api.today);
+                return <span className="tnum block text-xs text-sky-700 dark:text-sky-300">Rollover {rv.pct}% · {usd(rv.left)} left</span>;
+              })()}
               {v.open > 0 && (
                 <span className="block text-xs text-stone-500">
                   {v.open} open{v.out ? ` · ${usd(v.out)} out` : ""}
@@ -128,6 +136,8 @@ export function Books({ api, views, book, onPick }: { api: SportsApi; views: Boo
 
 function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; onBack: () => void; onEdit: (e: Edit) => void }) {
   const [pct, setPct] = useState<number>(2);
+  const [newRo, setNewRo] = useState(false);
+  const ro = api.rolloverReady ? activeRollover(api) : null;
   const series = balanceSeries(api.balances, v.book);
   const timeline = bookTimeline(api.balances, api.moves, v.book);
   const size = v.balance != null && v.balance > 0 ? sizesFrom(v.balance, pct) : null;
@@ -192,6 +202,22 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
           </>
         )}
       </div>
+      {api.rolloverReady && !ro && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-sky-300 p-3 text-sm dark:border-sky-800">
+          <span className="text-stone-500">Got a bonus to bet through here?</span>
+          <button type="button" className="btn-outline min-h-9 shrink-0 px-3 text-sm" onClick={() => setNewRo(true)}>
+            + Track a rollover
+          </button>
+        </div>
+      )}
+      {ro && !sameBook(ro.book, v.book) && <p className="text-xs text-stone-500">Your rollover is at {ro.book}. One at a time: finish or let that one go to track one here.</p>}
+      {newRo && (
+        <RolloverSheet
+          api={api}
+          initial={{ book: v.book, ...(v.bonus ? { bonus_amount: v.bonus } : {}), ...(v.balance != null && v.bonus != null ? { locked_cash: r2(v.balance - v.bonus) } : {}) }}
+          onClose={() => setNewRo(false)}
+        />
+      )}
       {(v.deposited > 0 || v.withdrawn > 0) && (
         <p className="tnum text-sm text-stone-500">
           All time: {usd(v.deposited)} deposited · {usd(v.withdrawn)} withdrawn

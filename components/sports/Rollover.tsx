@@ -2,6 +2,7 @@
 // Picks: a rollover to finish and a bankroll with a unit size. Picks page only; never sent to Claude.
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
+import { bookViews, totalInBooks } from "@/lib/books";
 import { bankrollNow, HOLD, rolloverView, unitSize, unitsOf, type LoggedPick, type Rollover } from "@/lib/rollover";
 import { prettyDateYear } from "@/lib/time";
 import { Err, moneyOrNull, tone, usd } from "./parts";
@@ -318,6 +319,7 @@ export function BankrollCard({ api }: { api: SportsApi }) {
   const [pct, setPct] = useState(String(api.settings?.unit_pct ?? 1));
   const [err, setErr] = useState<string | null>(null);
   if (!api.rolloverReady) return null;
+  const inBooks = api.booksReady ? totalInBooks(bookViews(api.balances, api.picks, api.moves, api.books).filter((b) => !b.hidden)) : null;
   const save = async () => {
     const amt = moneyOrNull(v);
     if (amt == null || amt < 0) return setErr("Type an amount like 500.");
@@ -347,6 +349,11 @@ export function BankrollCard({ api }: { api: SportsApi }) {
       <button type="button" className="btn-primary" onClick={() => void save()}>
         Save
       </button>
+      {inBooks != null && inBooks > 0 && String(inBooks) !== v && (
+        <button type="button" className="btn-ghost min-h-9 px-2 text-sm" onClick={() => setV(String(inBooks))}>
+          Use {usd(inBooks)} in the books
+        </button>
+      )}
       {u && (
         <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
           Cancel
