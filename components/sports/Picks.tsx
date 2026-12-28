@@ -22,6 +22,8 @@ import {
 import { shortDay } from "@/lib/money";
 import { Err, H2, NetBars, ShotButton, fromLocalInput, moneyOrNull, plusMinus, toLocalInput, tone, usd } from "./parts";
 import { PicksYear } from "./PicksYear";
+import { activeRollover, BankrollCard, RolloverCard, useUnit } from "./Rollover";
+import { notCounted, rolloverView, unitsOf, type LoggedPick } from "@/lib/rollover";
 import type { SportsApi } from "./useSports";
 
 const oddsText = (o: number | null) => (o == null ? "" : o > 0 ? `+${o}` : String(o));
@@ -89,6 +91,8 @@ export function PicksTab({ api }: { api: SportsApi }) {
         </p>
       )}
 
+      <RolloverCard api={api} />
+      <BankrollCard api={api} />
       <Limit api={api} staked={staked} limit={limit} />
       {api.extras ? (
         <Bank api={api} />
@@ -339,6 +343,13 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
   const odds = f.odds.trim() ? Number(f.odds.replace(/^\+/, "")) : null;
   const stake = moneyOrNull(f.stake);
   const win = stake && odds != null && Math.abs(odds) >= 100 ? (bonus ? bonusWin(stake, odds) : toWin(stake, odds)) : null;
+  const u = useUnit(api);
+  const ro = activeRollover(api);
+  const roBook = ro && f.book.trim() && (f.book.trim().toLowerCase().includes(ro.book.toLowerCase()) || ro.book.toLowerCase().includes(f.book.trim().toLowerCase()));
+  const roWhy = ro && roBook ? notCounted(ro, { kind: f.kind, odds, funding: f.funding, result: f.result } as PickRow) : null;
+  // A bet toward the rollover is sized against the rollover's balance; anything else against your unit.
+  const roSize = ro && roBook && !roWhy ? rolloverView(ro, api.picks as LoggedPick[], api.today).safeBet : null;
+  const units = u && stake && !bonus && roSize == null ? unitsOf(stake, u.unit) : null;
   const save = async () => {
     if (!f.event.trim() || !f.pick.trim()) return setErr("Add the game and your pick.");
     if (!stake || stake <= 0) return setErr("Add how much you put in.");
@@ -392,6 +403,21 @@ function PickSheet({ api, initial, onClose }: { api: SportsApi; initial: Partial
           {win != null && stake && (
             <p className="col-span-2 -mt-1 text-sm text-stone-500">
               {bonus ? `Pays ${usd(win)} if it hits (a bonus stake doesn't come back).` : `Pays ${usd(win)} if it hits (${usd(win - stake)} profit).`}
+            </p>
+          )}
+          {units != null && units > 1 && (
+            <p className={`col-span-2 -mt-1 text-sm ${units > 3 ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-500"}`} role="note">
+              That&apos;s {units} units (your unit is {usd(u!.unit)}).{units > 3 ? " Bigger than you planned to bet." : ""}
+            </p>
+          )}
+          {ro && roBook && (
+            <p className="col-span-2 -mt-1 text-sm text-stone-500" role="note">
+              {roWhy ? `Won't count toward your ${ro.book} rollover: ${roWhy}.` : `Counts toward your ${ro.book} rollover once it settles.`}
+            </p>
+          )}
+          {roSize != null && stake != null && stake > roSize * 1.2 && (
+            <p className="col-span-2 -mt-1 text-sm font-medium text-amber-700 dark:text-amber-400" role="note">
+              Bigger than the {usd(roSize)} rollover bet size: a bad run could empty the balance before you finish.
             </p>
           )}
           {api.extras && (

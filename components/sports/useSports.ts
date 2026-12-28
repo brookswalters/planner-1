@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/components/DataProvider";
 import { num, type Txn } from "@/lib/money";
+import type { Rollover } from "@/lib/rollover";
 import { sportsCharges, type Contest, type League, type Payout, type PickRow, type Week } from "@/lib/sports";
 import { addDays } from "@/lib/time";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-export type SportsSettings = { sleeper_username: string | null; sleeper_user_id: string | null; synced_at: string | null; pick_limit: number | null; banked: number; league_cash: number | null };
+export type SportsSettings = { sleeper_username: string | null; sleeper_user_id: string | null; synced_at: string | null; pick_limit: number | null; banked: number; league_cash: number | null; bankroll: number | null; bankroll_since: string | null; unit_pct: number };
 type Data = {
   loaded: boolean;
   ready: boolean;
@@ -15,6 +16,9 @@ type Data = {
   /** The league payouts update has been run (stages, payouts, money you hold). */
   payoutsReady: boolean;
   payouts: Payout[];
+  /** The rollover and bankroll update has been run. */
+  rolloverReady: boolean;
+  rollovers: Rollover[];
   settings: SportsSettings | null;
   leagues: League[];
   weeks: Week[];
@@ -23,7 +27,7 @@ type Data = {
   /** Sportsbook and fantasy site transactions from Money (empty without Money). */
   charges: Txn[];
 };
-const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
+const EMPTY: Data = { loaded: false, ready: true, extras: false, payoutsReady: false, payouts: [], rolloverReady: false, rollovers: [], settings: null, leagues: [], weeks: [], picks: [], contests: [], charges: [] };
 const n = (v: unknown) => (v == null ? null : Number(v));
 
 /** Everything on the Sports page. Owner-only; never sent to Claude (only a screenshot you pick). */
@@ -37,7 +41,7 @@ export function useSports() {
     if (!userId) return;
     const k = ++seq.current;
     const since = addDays(today, -800);
-    const [sR, lR, wR, pR, cR, tR, xR, yR, zR] = await Promise.all([
+    const [sR, lR, wR, pR, cR, tR, xR, yR, zR, rR, bR] = await Promise.all([
       supabase.from("sports_settings").select("sleeper_username, sleeper_user_id, synced_at, pick_limit").maybeSingle(),
       supabase.from("fantasy_leagues").select("*").order("season", { ascending: false }).order("name"),
       supabase.from("fantasy_weeks").select("league_id, week, my_score, opp_name, opp_score").order("week"),
@@ -49,6 +53,9 @@ export function useSports() {
       // League payouts came later still: the page works without them too.
       supabase.from("fantasy_payouts").select("id, league_id, place, label, amount, paid_to, is_me, paid_on").order("place", { ascending: true, nullsFirst: false }).order("created_at"),
       supabase.from("sports_settings").select("league_cash").maybeSingle(),
+      // Rollover and bankroll: later again.
+      supabase.from("sports_rollovers").select("*").order("created_at", { ascending: false }),
+      supabase.from("sports_settings").select("bankroll, bankroll_since, unit_pct").maybeSingle(),
     ]);
     if (k !== seq.current) return;
     if (sR.error && /sports_settings/.test(sR.error.message)) return setData({ ...EMPTY, loaded: true, ready: false });
@@ -57,9 +64,17 @@ export function useSports() {
       ready: true,
       extras: !xR.error,
       payoutsReady: !yR.error && !zR.error,
+      rolloverReady: !rR.error && !bR.error,
+      rollovers: rR.error
+        ? []
+        : ((rR.data ?? []) as Rollover[]).map((r) => ({ ...r, total: num(r.total), done_before: num(r.done_before), bonus_amount: n(r.bonus_amount) })),
       payouts: yR.error ? [] : ((yR.data ?? []) as Payout[]).map((p) => ({ ...p, amount: num(p.amount) })),
       settings: sR.data
-        ? { ...(sR.data as SportsSettings), pick_limit: n(sR.data.pick_limit), banked: num(xR.data?.banked ?? 0), league_cash: zR.error ? null : n(zR.data?.league_cash) }
+        ? { ...(sR.data as SportsSettings), pick_limit: n(sR.data.pick_limit), banked: num(xR.data?.banked ?? 0), league_cash: zR.error ? null : n(zR.data?.league_cash),
+            bankroll: bR.error ? null : n(bR.data?.bankroll),
+            bankroll_since: bR.error ? null : (bR.data?.bankroll_since ?? null),
+            unit_pct: bR.error ? 1 : num(bR.data?.unit_pct ?? 1),
+          }
         : null,
       leagues: ((lR.data ?? []) as League[]).map((l) => ({ ...l, points_for: n(l.points_for), points_against: n(l.points_against), entry_fee: n(l.entry_fee), winnings: n(l.winnings) })),
       weeks: ((wR.data ?? []) as Week[]).map((w) => ({ ...w, my_score: n(w.my_score), opp_score: n(w.opp_score) })),

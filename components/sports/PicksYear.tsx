@@ -149,6 +149,12 @@ export function PicksYear({ api }: { api: SportsApi }) {
               <p className="font-medium">By kind</p>
               {rows(y.byKind)}
             </div>
+            {y.byOdds.length > 0 && (
+              <div>
+                <p className="font-medium">By odds (your cash)</p>
+                {rows(y.byOdds)}
+              </div>
+            )}
             {y.byApp.length > 0 && (
               <div>
                 <p className="font-medium">By app</p>

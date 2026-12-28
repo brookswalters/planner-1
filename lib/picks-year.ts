@@ -1,6 +1,7 @@
 // A year of picks in one view (pure): record, net, best and worst months, by sport, kind and app, biggest
 // hits and misses, streaks. Owner-only; shown on the Sports page only, never sent to Claude.
 import { num } from "./money";
+import { oddsBand } from "./rollover";
 import { pickNet, pickStats, type PickKind, type PickRow } from "./sports";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -62,6 +63,11 @@ export function pickYear(picks: PickRow[], year: number) {
     worstMonth: worstMonth.net < 0 ? worstMonth : null,
     bySport: group(settled, (p) => p.sport || "Other"),
     byKind: group(settled, (p) => kindLabel[p.kind] ?? "Other"),
+    // Your own cash only: free-bet wins would flatter the long shots.
+    byOdds: group(
+      settled.filter((p) => p.funding !== "bonus"),
+      (p) => oddsBand(p.odds),
+    ),
     byApp: group(
       settled.filter((p) => p.book?.trim()),
       (p) => p.book!.trim(),
