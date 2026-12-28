@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardFill, boardOptions, espnDates, fromCbbFeed, fromProFeed, parseEspn, searchBoard } from "@/lib/board";
+import { boardFill, boardOptions, espnDates, espnDays, fromCbbFeed, fromProFeed, parseEspn, searchBoard } from "@/lib/board";
 import type { FeedGame } from "@/lib/cbb-link";
 
 const now = Date.parse("2026-12-28T18:00:00Z");
@@ -82,5 +82,6 @@ describe("board", () => {
   });
   it("ESPN dates: today through six days out", () => {
     expect(espnDates("2026-12-28")).toBe("20261228-20270103");
+    expect(espnDays("2026-12-28")).toEqual(["20261228", "20261229", "20261230", "20261231", "20270101", "20270102", "20270103"]);
   });
 });

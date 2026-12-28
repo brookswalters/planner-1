@@ -219,3 +219,12 @@ export function espnDates(today: string) {
   const f = (x: Date) => x.toISOString().slice(0, 10).replace(/-/g, "");
   return `${f(d)}-${f(end)}`;
 }
+
+/** Today through six days out, one YYYYMMDD per day. */
+export function espnDays(today: string) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    return d.toISOString().slice(0, 10).replace(/-/g, "");
+  });
+}
