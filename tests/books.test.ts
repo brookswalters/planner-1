@@ -117,3 +117,13 @@ describe("tabs", () => {
     expect(tabTotals(v, "2026-12-28")).toEqual({ count: 1, owe: 180, owed: 0 });
   });
 });
+
+describe("tab limit", () => {
+  it("what's left to bet: the limit, less what you're down, less open bets (free play bets don't use it)", () => {
+    const base = { balance: -31, sinceUpdate: 0, settleDow: 2, settleAt: 100 };
+    expect(tabStatus({ ...base, creditLimit: 300, out: 20 }, "2026-12-28").left).toBe(249);
+    expect(tabStatus({ ...base, balance: 40, creditLimit: 300, out: 0 }, "2026-12-28").left).toBe(340);
+    expect(tabStatus({ ...base, balance: -290, creditLimit: 300, out: 20 }, "2026-12-28").left).toBe(-10);
+    expect(tabStatus(base, "2026-12-28").left).toBeNull();
+  });
+});

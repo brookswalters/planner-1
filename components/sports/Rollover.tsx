@@ -2,11 +2,13 @@
 // Picks: a rollover to finish and a bankroll with a unit size. Picks page only; never sent to Claude.
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import { bookViews, totalInBooks } from "@/lib/books";
+import { bookViews, tabTotals, totalInBooks } from "@/lib/books";
 import { bankrollNow, HOLD, rolloverView, unitSize, unitsOf, type LoggedPick, type Rollover } from "@/lib/rollover";
 import { prettyDateYear } from "@/lib/time";
 import { Err, moneyOrNull, tone, usd } from "./parts";
 import type { SportsApi } from "./useSports";
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Your unit, or null with no bankroll set. */
 export function useUnit(api: SportsApi) {
@@ -319,7 +321,12 @@ export function BankrollCard({ api }: { api: SportsApi }) {
   const [pct, setPct] = useState(String(api.settings?.unit_pct ?? 1));
   const [err, setErr] = useState<string | null>(null);
   if (!api.rolloverReady) return null;
-  const inBooks = api.booksReady ? totalInBooks(bookViews(api.balances, api.picks, api.moves, api.books).filter((b) => !b.hidden)) : null;
+  const views = api.booksReady ? bookViews(api.balances, api.picks, api.moves, api.books).filter((b) => !b.hidden) : [];
+  const books = api.booksReady ? totalInBooks(views) : null;
+  // What you owe on tabs is spoken for: it comes off. What they owe you counts once they pay.
+  const tabs = tabTotals(views, api.today);
+  const inBooks = books == null ? null : r2(books - tabs.owe);
+  const typed = moneyOrNull(v);
   const save = async () => {
     const amt = moneyOrNull(v);
     if (amt == null || amt < 0) return setErr("Type an amount like 500.");
@@ -351,7 +358,12 @@ export function BankrollCard({ api }: { api: SportsApi }) {
       </button>
       {inBooks != null && inBooks > 0 && String(inBooks) !== v && (
         <button type="button" className="btn-ghost min-h-9 px-2 text-sm" onClick={() => setV(String(inBooks))}>
-          Use {usd(inBooks)} in the books
+          Use {usd(inBooks)} in the books{tabs.owe ? `, less ${usd(tabs.owe)} owed on tabs` : ""}
+        </button>
+      )}
+      {tabs.owe > 0 && typed != null && typed > tabs.owe && (
+        <button type="button" className="btn-ghost min-h-9 px-2 text-sm" onClick={() => setV(String(r2(typed - tabs.owe)))}>
+          Take off {usd(tabs.owe)} owed on tabs
         </button>
       )}
       {u && (
@@ -366,7 +378,7 @@ export function BankrollCard({ api }: { api: SportsApi }) {
       {!u ? (
         <>
           <h2 className="font-semibold">Bankroll</h2>
-          <p className="text-sm text-stone-500">Money set aside for betting that you can afford to lose. A unit is a small slice of it (1% is a common start), and every bet is a unit or two.</p>
+          <p className="text-sm text-stone-500">Cash set aside for betting that you can afford to lose (a tab&apos;s limit isn&apos;t part of it). A unit is a small slice of it (1% is a common start), and every bet is a unit or two.</p>
           {form}
         </>
       ) : open ? (
@@ -402,6 +414,12 @@ export function BankrollCard({ api }: { api: SportsApi }) {
           >
             Reset
           </button>
+          {(tabs.owe > 0 || tabs.owed > 0) && (
+            <p className="basis-full text-sm text-stone-500" aria-label="Tabs and your bankroll">
+              {tabs.owe > 0 && <>Keep {usd(tabs.owe)} of this to pay what you owe on tabs. </>}
+              {tabs.owed > 0 && <>{usd(tabs.owed)} owed to you on tabs counts once they pay.</>}
+            </p>
+          )}
           {u.now < u.start * 0.5 && <p className="basis-full text-sm font-medium text-amber-700 dark:text-amber-400">Down more than half. A good point to stop and take a break.</p>}
         </div>
       )}

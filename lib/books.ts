@@ -14,6 +14,7 @@ export type BookRow = {
   settle_dow?: number | null;
   settle_at?: number | null;
   free_play_pct?: number | null;
+  credit_limit?: number | null;
 };
 
 /** Money moved into a book (deposits minus withdrawals) after one date, up to and including another. */
@@ -63,6 +64,8 @@ export type BookView = {
   settleDow: number | null;
   settleAt: number | null;
   freePlayPct: number | null;
+  /** How much a tab lets you bet (its credit limit); not your money. */
+  creditLimit: number | null;
   /** Tab: free play left (latest bonus minus free-play stakes placed since). */
   freePlay: number | null;
   open: number;
@@ -105,6 +108,7 @@ export function bookViews(balances: BalanceRow[], picks: PickRow[], moves: MoveR
       settleDow: info?.settle_dow ?? null,
       settleAt: info?.settle_at == null ? null : Number(info.settle_at),
       freePlayPct: info?.free_play_pct == null ? null : Number(info.free_play_pct),
+      creditLimit: info?.credit_limit == null ? null : Number(info.credit_limit),
       freePlay:
         latest?.bonus == null
           ? null
@@ -192,6 +196,8 @@ export function nextDow(today: string, dow: number) {
 export type TabStatus = {
   /** Latest balance plus picks settled since: about where the tab stands now. */
   now: number;
+  /** With a limit: what you can still bet (limit, plus or minus where you stand, less open bets). Not your money. */
+  left: number | null;
   day: string;
   isToday: boolean;
   /** pay: you pay in; collect: they pay you; carry: under the amount, it rolls to the next week. */
@@ -201,12 +207,13 @@ export type TabStatus = {
 };
 
 /** Where a tab stands and what happens on the next square-up day. Tuesday and $0 when not set. */
-export function tabStatus(v: Pick<BookView, "balance" | "sinceUpdate" | "settleDow" | "settleAt">, today: string): TabStatus {
+export function tabStatus(v: Pick<BookView, "balance" | "sinceUpdate" | "settleDow" | "settleAt"> & Partial<Pick<BookView, "creditLimit" | "out">>, today: string): TabStatus {
   const now = r2((v.balance ?? 0) + v.sinceUpdate);
   const day = nextDow(today, v.settleDow ?? 2);
   const threshold = v.settleAt ?? 0;
   const action = now < 0 && -now >= threshold ? "pay" : now > 0 && now >= threshold ? "collect" : "carry";
-  return { now, day, isToday: day === today, action, amount: r2(Math.abs(now)), threshold };
+  const left = v.creditLimit == null ? null : r2(v.creditLimit + now - (v.out ?? 0));
+  return { now, left, day, isToday: day === today, action, amount: r2(Math.abs(now)), threshold };
 }
 
 /** Tabs together: what you owe and what you're owed, as of now. */
@@ -214,3 +221,4 @@ export function tabTotals(views: BookView[], today: string) {
   const tabs = views.filter((v) => v.tab && !v.hidden).map((v) => tabStatus(v, today).now);
   return { count: tabs.length, owe: r2(-tabs.filter((x) => x < 0).reduce((s, x) => s + x, 0)), owed: r2(tabs.filter((x) => x > 0).reduce((s, x) => s + x, 0)) };
 }
+

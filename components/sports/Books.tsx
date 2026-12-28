@@ -12,7 +12,7 @@ import type { SportsApi } from "./useSports";
 
 const PCTS = [1, 2, 3] as const;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const blank = (book: string): BookView => ({ book, balance: null, asOf: null, change: null, moved: 0, result: null, bonus: null, deposited: 0, withdrawn: 0, url: null, hidden: false, tab: false, settleDow: null, settleAt: null, freePlayPct: null, freePlay: null, open: 0, out: 0, sinceUpdate: 0, count: 0 });
+const blank = (book: string): BookView => ({ book, balance: null, asOf: null, change: null, moved: 0, result: null, bonus: null, deposited: 0, withdrawn: 0, url: null, hidden: false, tab: false, settleDow: null, settleAt: null, freePlayPct: null, creditLimit: null, freePlay: null, open: 0, out: 0, sinceUpdate: 0, count: 0 });
 
 type Edit =
   | { kind: "balance"; book: string; row?: BalanceRow }
@@ -125,6 +125,7 @@ export function Books({ api, views, book, onPick }: { api: SportsApi; views: Boo
                       <span className={`tnum block text-xl font-semibold ${tone(t.now)}`}>{plusMinus(t.now)}</span>
                       <span className={`block text-xs ${t.action === "carry" ? "text-stone-500" : "font-medium text-amber-700 dark:text-amber-400"}`}>{tabLine(t)}</span>
                       {v.freePlay ? <span className="tnum block text-xs text-sky-700 dark:text-sky-300">Free play {usd(v.freePlay)}</span> : null}
+                      {t.left != null && <span className={`tnum block text-xs ${t.left < 0 ? "text-red-700 dark:text-red-400" : "text-stone-500"}`}>{t.left < 0 ? `${usd(-t.left)} over the limit` : `${usd(t.left)} left to bet`}</span>}
                     </>
                   );
                 })()
@@ -175,7 +176,8 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
   const ro = api.rolloverReady ? activeRollover(api) : null;
   const series = balanceSeries(api.balances, v.book);
   const timeline = bookTimeline(api.balances, api.moves, v.book);
-  const size = v.balance != null && v.balance > 0 ? sizesFrom(v.balance, pct) : null;
+  // A tab's balance isn't money you have: size bets from your bankroll instead.
+  const size = !v.tab && v.balance != null && v.balance > 0 ? sizesFrom(v.balance, pct) : null;
   const can = api.sportsbooksReady;
   const t = v.tab ? tabStatus(v, api.today) : null;
   return (
@@ -199,6 +201,14 @@ function BookDetail({ api, v, onBack, onEdit }: { api: SportsApi; v: BookView; o
           <>
             <p className={`tnum text-3xl font-bold tracking-tight ${tone(t.now)}`}>{plusMinus(t.now)}</p>
             <p className="text-sm">{t.now < 0 ? `You owe ${usd(-t.now)}` : t.now > 0 ? `They owe you ${usd(t.now)}` : "All square"}{v.freePlay ? <span className="text-sky-700 dark:text-sky-300"> · Free play {usd(v.freePlay)}</span> : null}</p>
+            {t.left != null && (
+              <p className="tnum text-sm text-stone-500" aria-label="Limit">
+                Limit {usd(v.creditLimit!)}
+                {v.out ? ` · ${usd(v.out)} in open bets` : ""} ·{" "}
+                <span className={t.left < 0 ? "font-medium text-red-700 dark:text-red-400" : "font-medium text-stone-800 dark:text-stone-200"}>{t.left < 0 ? `${usd(-t.left)} over the limit` : `${usd(t.left)} left to bet`}</span>
+                <span className="block text-xs">The limit is the book&apos;s money, not yours. Size bets from your bankroll.</span>
+              </p>
+            )}
             {v.sinceUpdate !== 0 && v.balance != null && <p className="tnum text-xs text-stone-500">{usd(v.balance)} at the last update, {plusMinus(v.sinceUpdate)} from picks since</p>}
           </>
         ) : (
@@ -538,6 +548,7 @@ function BookSheet({ api, views, v, onClose, onRenamed }: { api: SportsApi; view
   const [dow, setDow] = useState(String(v.settleDow ?? 2));
   const [at, setAt] = useState(v.settleAt != null ? String(v.settleAt) : "100");
   const [fp, setFp] = useState(v.freePlayPct != null ? String(v.freePlayPct) : "");
+  const [lim, setLim] = useState(v.creditLimit != null ? String(v.creditLimit) : "");
   const [err, setErr] = useState<string | null>(null);
   const save = async () => {
     const n = name.trim().slice(0, 40);
@@ -545,7 +556,9 @@ function BookSheet({ api, views, v, onClose, onRenamed }: { api: SportsApi; view
     const pct = fp.trim() ? moneyOrNull(fp.replace("%", "")) : null;
     if (tab && at.trim() && (settleAt == null || settleAt < 0)) return setErr("Square up at: an amount like 100.");
     if (tab && fp.trim() && (pct == null || pct < 0 || pct > 500)) return setErr("Free play: a percent like 50.");
-    const tabFields = api.tabsReady ? { tab, settle_dow: tab ? Number(dow) : null, settle_at: tab ? settleAt : null, free_play_pct: tab ? pct : null } : {};
+    const limit = lim.trim() ? moneyOrNull(lim) : null;
+    if (tab && lim.trim() && (limit == null || limit < 0 || limit > 1000000)) return setErr("Limit: an amount like 300, or leave it empty.");
+    const tabFields = api.tabsReady ? { tab, settle_dow: tab ? Number(dow) : null, settle_at: tab ? settleAt : null, free_play_pct: tab ? pct : null, ...(api.limitReady ? { credit_limit: tab ? limit : null } : {}) } : {};
     if (!n) return setErr("Give it a name.");
     const link = url.trim() ? safeUrl(url) : null;
     if (url.trim() && !link) return setErr("That link doesn't look right. Paste the https:// address.");
@@ -614,6 +627,12 @@ function BookSheet({ api, views, v, onClose, onRenamed }: { api: SportsApi; view
                   <span className="mb-1 block font-medium">Free play %</span>
                   <input className="input" inputMode="decimal" value={fp} onChange={(e) => setFp(e.target.value)} placeholder="50" />
                 </label>
+                {api.limitReady && (
+                  <label className="col-span-3 text-sm">
+                    <span className="mb-1 block font-medium">Limit (how much they let you bet, optional)</span>
+                    <input className="input" inputMode="decimal" value={lim} onChange={(e) => setLim(e.target.value)} placeholder="$300" />
+                  </label>
+                )}
               </div>
             )}
             {tab && <p className="text-xs text-stone-500">The balance can go below $0 (you owe). Free play is added when you log a pay-in. Tabs stay out of the In the books total.</p>}
