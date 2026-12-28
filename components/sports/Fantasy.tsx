@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
-import { PLATFORMS, record, type FantasyShot, type League, type Platform } from "@/lib/sports";
+import { finishedPlace, payoutLine, placesTotal, PLATFORMS, record, STAGES, stageLabel, type FantasyShot, type League, type Platform, type Stage } from "@/lib/sports";
+import { draftsOf, MoneyHolding, ordinal, savePayouts, WhereImAt, type PayoutDraft } from "./Payouts";
 import { Err, H2, ShotButton, fromLocalInput, intOrNull, moneyOrNull, toLocalInput, usd, whenLabel } from "./parts";
 import type { SportsApi } from "./useSports";
 
@@ -40,6 +41,12 @@ export function FantasyTab({ api }: { api: SportsApi }) {
 
   return (
     <div className="space-y-4">
+      {api.payoutsReady && (
+        <>
+          <WhereImAt api={api} leagues={current} />
+          <MoneyHolding key={String(api.settings?.league_cash ?? "")} api={api} leagues={current} />
+        </>
+      )}
       <SleeperCard api={api} />
 
       <section className="space-y-2">
@@ -147,8 +154,10 @@ function LeagueCard({ api, l, onEdit, onShot }: { api: SportsApi; l: League; onE
   const last = weeks[0];
   const draftAhead = l.draft_at && l.draft_at > new Date().toISOString();
   const recent = weeks.slice(0, 6).reverse();
+  const pays = payoutLine(api.payouts.filter((p) => p.league_id === l.id));
+  const stage = stageLabel(l.stage);
   return (
-    <article className="card space-y-2 p-4" aria-label={l.name}>
+    <article id={`league-${l.id}`} className="card scroll-mt-20 space-y-2 p-4" aria-label={l.name}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-semibold">{l.name}</h3>
@@ -202,6 +211,14 @@ function LeagueCard({ api, l, onEdit, onShot }: { api: SportsApi; l: League; onE
         </p>
       )}
       {draftAhead && <p className="text-sm font-medium">📋 Draft {whenLabel(l.draft_at!)}</p>}
+      {(stage || pays) && (
+        <p className="text-sm">
+          {stage && <span className="font-medium">{stage}</span>}
+          {stage && pays ? " · " : ""}
+          {pays && <span className="text-stone-500">{pays}</span>}
+          {l.holds_money && <span className="text-stone-500"> · you hold the money</span>}
+        </p>
+      )}
       {(l.entry_fee != null || l.winnings != null) && (
         <p className="text-sm text-stone-500">
           {l.entry_fee != null ? `Buy-in ${usd(l.entry_fee)}` : ""}
@@ -247,6 +264,21 @@ function LeagueSheet({ api, initial, onClose }: { api: SportsApi; initial: Draft
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const synced = initial.platform === "sleeper" && !!initial.ext_id;
+  const before = initial.id ? api.payouts.filter((p) => p.league_id === initial.id) : [];
+  const [stage, setStage] = useState<Stage | "">(initial.stage ?? "");
+  const [holds, setHolds] = useState(!!initial.holds_money);
+  const [pays, setPays] = useState<PayoutDraft[]>(() => draftsOf(before));
+  // Finishing in a paid place: offer (never force) to fill in Won from that payout.
+  const [offer, setOffer] = useState<number | null>(null);
+  const setPay = (i: number, patch: Partial<PayoutDraft>) => setPays(pays.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const pickStage = (s: Stage | "") => {
+    setStage(s);
+    const place = finishedPlace(s || null);
+    const amt = place ? moneyOrNull(pays.find((p) => p.place === place)?.amount ?? "") : null;
+    setOffer(amt && amt > 0 && amt !== moneyOrNull(f.winnings) ? amt : null);
+  };
+  const placeTotal = placesTotal(pays.filter((p) => p.place != null).map((p) => ({ id: "", league_id: "", place: p.place, label: null, amount: moneyOrNull(p.amount) ?? 0, paid_to: null, is_me: false, paid_on: null })));
+  const pot = moneyOrNull(f.entry_fee) != null && intOrNull(f.teams) ? moneyOrNull(f.entry_fee)! * intOrNull(f.teams)! : null;
   const save = async () => {
     if (!f.name.trim()) return setErr("Give it a name.");
     const row = {
@@ -267,6 +299,7 @@ function LeagueSheet({ api, initial, onClose }: { api: SportsApi; initial: Draft
       note: f.note.trim() || null,
       week: initial._week?.week ?? initial.week ?? null,
       updated_at: new Date().toISOString(),
+      ...(api.payoutsReady ? { stage: stage || null, holds_money: holds } : {}),
     };
     let id = initial.id;
     if (id) {
@@ -276,6 +309,13 @@ function LeagueSheet({ api, initial, onClose }: { api: SportsApi; initial: Draft
       const { data, error } = await api.supabase.from("fantasy_leagues").insert({ ...row, user_id: api.userId }).select("id").single();
       if (error) return setErr(error.message);
       id = data.id;
+    }
+    if (api.payoutsReady && id) {
+      const e = await savePayouts(api, id, before, pays);
+      if (e) {
+        await api.reload();
+        return setErr(e);
+      }
     }
     if (initial._week && id) {
       await api.supabase.from("fantasy_weeks").upsert({ user_id: api.userId, league_id: id, ...initial._week }, { onConflict: "league_id,week" });
@@ -311,7 +351,7 @@ function LeagueSheet({ api, initial, onClose }: { api: SportsApi; initial: Draft
             {initial._week.opp_name ? ` vs ${initial._week.opp_name}` : ""} is saved too. Check it, then Save.
           </p>
         )}
-        {synced && <p className="text-sm text-stone-500">Record, rank and points come from Sleeper on each sync. Buy-in, winnings and notes are yours to set.</p>}
+        {synced && <p className="text-sm text-stone-500">Record, rank and points come from Sleeper on each sync. Buy-in, winnings, notes, where you&apos;re at and payouts are yours to set.</p>}
         <div className="grid grid-cols-2 gap-3">
           {L({ label: "League", wide: true, children: <input className="input" value={f.name} onChange={set("name")} disabled={synced} /> })}
           {L({
@@ -344,6 +384,97 @@ function LeagueSheet({ api, initial, onClose }: { api: SportsApi; initial: Draft
           {L({ label: "Won", children: <input className="input" inputMode="decimal" value={f.winnings} onChange={set("winnings")} placeholder="$" /> })}
           {L({ label: "Note", wide: true, children: <input className="input" value={f.note} onChange={set("note")} /> })}
         </div>
+        {api.payoutsReady && (
+          <fieldset className="space-y-3 rounded-xl border border-stone-200 p-3 dark:border-stone-800" aria-label="Payouts">
+            <legend className="px-1 text-sm font-medium">Where you&apos;re at and payouts</legend>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">Where you&apos;re at</span>
+              <select className="input" value={stage} onChange={(e) => pickStage(e.target.value as Stage | "")} aria-label="Stage">
+                <option value="">Not set</option>
+                {STAGES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {offer != null && (
+              <p className="flex flex-wrap items-center gap-2 rounded-lg bg-stone-50 p-2 text-sm dark:bg-stone-900" role="status">
+                Fill in Won with {usd(offer)}?
+                <button
+                  type="button"
+                  className="btn-outline text-sm"
+                  onClick={() => {
+                    setF({ ...f, winnings: String(offer) });
+                    setOffer(null);
+                  }}
+                >
+                  Fill in
+                </button>
+                <button type="button" className="btn-ghost text-sm" onClick={() => setOffer(null)}>
+                  No thanks
+                </button>
+              </p>
+            )}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={holds} onChange={(e) => setHolds(e.target.checked)} />I hold the money for this league
+            </label>
+            <ul className="space-y-2" aria-label="Payout rows">
+              {pays.map((p, i) => (
+                <li key={p.id ?? `new-${i}`} className="flex flex-wrap items-center gap-2">
+                  {p.place != null ? (
+                    <span className="w-12 shrink-0 text-sm font-medium">{ordinal(p.place)}</span>
+                  ) : (
+                    <input className="input min-w-32 flex-1" value={p.label} onChange={(e) => setPay(i, { label: e.target.value })} placeholder="What for" aria-label="Extra payment for" maxLength={100} />
+                  )}
+                  <input
+                    className="input w-24!"
+                    inputMode="decimal"
+                    value={p.amount}
+                    onChange={(e) => setPay(i, { amount: e.target.value })}
+                    placeholder="$"
+                    aria-label={p.place != null ? `${ordinal(p.place)} place pays` : "Extra payment amount"}
+                  />
+                  {holds && (
+                    <input
+                      className="input min-w-28 flex-1"
+                      value={p.paid_to}
+                      onChange={(e) => setPay(i, { paid_to: e.target.value })}
+                      placeholder="Goes to"
+                      aria-label={p.place != null ? `${ordinal(p.place)} place goes to` : "Extra payment goes to"}
+                      maxLength={100}
+                    />
+                  )}
+                  {holds && (
+                    <label className="flex items-center gap-1 text-xs text-stone-500">
+                      <input type="checkbox" checked={p.is_me} onChange={(e) => setPay(i, { is_me: e.target.checked })} />
+                      Me
+                    </label>
+                  )}
+                  {p.paid_on && <span className="text-xs text-emerald-700 dark:text-emerald-400">Paid</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-ghost text-sm"
+                onClick={() => setPays([...pays.filter((p) => p.place != null), { place: Math.max(0, ...pays.map((p) => p.place ?? 0)) + 1, label: "", amount: "", paid_to: "", is_me: false, paid_on: null }, ...pays.filter((p) => p.place == null)])}
+              >
+                + Add a place
+              </button>
+              <button type="button" className="btn-ghost text-sm" onClick={() => setPays([...pays, { place: null, label: "", amount: "", paid_to: "", is_me: false, paid_on: null }])}>
+                + Add an extra payment
+              </button>
+            </div>
+            {pot != null && placeTotal > 0 && Math.abs(pot - placeTotal) >= 0.01 && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                Buy-in × teams is {usd(pot)}, and the places pay {usd(placeTotal)}. Worth a look, unless the league keeps some back.
+              </p>
+            )}
+            <p className="text-xs text-stone-500">Leave an amount blank to remove it. Tick Me on your own payout once you&apos;ve won it, so it isn&apos;t counted as money to send.</p>
+          </fieldset>
+        )}
         <Err msg={err} />
         <div className="flex flex-wrap justify-end gap-2">
           {initial.id && (

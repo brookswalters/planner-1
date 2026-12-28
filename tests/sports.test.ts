@@ -19,6 +19,15 @@ import {
   type Contest,
   type League,
   type PickRow,
+  canStillWin,
+  lockedIn,
+  mostToSend,
+  payoutLine,
+  placesTotal,
+  possiblePlaces,
+  spare,
+  type Payout,
+  type Stage,
 } from "@/lib/sports";
 
 let n = 0;
@@ -185,5 +194,67 @@ describe("bonus bets, live bets and banked", () => {
     expect([a.funding, a.live]).toEqual(["bonus", true]);
     expect([b.funding, b.live]).toEqual(["cash", false]);
     expect([c.funding, c.live]).toEqual(["cash", false]);
+  });
+});
+
+describe("league payouts", () => {
+  const row = (league_id: string, place: number | null, amount: number, extra: Partial<Payout> = {}): Payout => ({
+    id: `${league_id}-${place ?? "x"}-${amount}`,
+    league_id,
+    place,
+    label: place == null ? "Extra" : null,
+    amount,
+    paid_to: null,
+    is_me: false,
+    paid_on: null,
+    ...extra,
+  });
+  const A = { id: "a", stage: "final" as Stage, holds_money: true };
+  const B = { id: "b", stage: "semifinal" as Stage, holds_money: true };
+  const pays = [row("a", 1, 400), row("a", 2, 150), row("a", 3, 50), row("b", 1, 200), row("b", 2, 75), row("b", 3, 25), row("b", null, 50)];
+
+  it("league A: in the final", () => {
+    expect(lockedIn(A, pays)).toBe(150);
+    expect(canStillWin(A, pays)).toBe(400);
+    expect(mostToSend([A], pays)).toBe(450);
+  });
+  it("league B: in the semifinal, with an extra payment", () => {
+    expect(lockedIn(B, pays)).toBe(0);
+    expect(canStillWin(B, pays)).toBe(200);
+    expect(mostToSend([B], pays)).toBe(350);
+  });
+  it("both together, and what's spare", () => {
+    expect(mostToSend([A, B], pays)).toBe(800);
+    expect(spare(850, 800)).toBe(50);
+    expect(spare(700, 800)).toBe(-100);
+    expect(spare(null, 800)).toBeNull();
+  });
+  it("winner take all", () => {
+    const W = { id: "w", stage: "semifinal" as Stage };
+    expect(lockedIn(W, [row("w", 1, 300)])).toBe(0);
+    expect(canStillWin(W, [row("w", 1, 300)])).toBe(300);
+  });
+  it("after winning league A with 1st marked as mine", () => {
+    const won = pays.map((p) => (p.league_id === "a" && p.place === 1 ? { ...p, is_me: true } : p));
+    expect(mostToSend([{ ...A, stage: "first" }], won)).toBe(200);
+  });
+  it("paid rows no longer count", () => {
+    const paid = pays.map((p) => (p.league_id === "b" && p.place == null ? { ...p, paid_on: "2027-01-02" } : p));
+    expect(mostToSend([B], paid)).toBe(300);
+  });
+  it("leagues you don't hold, unknown stages and out", () => {
+    expect(mostToSend([{ ...A, holds_money: false }], pays)).toBe(0);
+    expect(lockedIn({ id: "a", stage: "regular" }, pays)).toBeNull();
+    expect(lockedIn({ id: "a", stage: null }, pays)).toBeNull();
+    expect(canStillWin({ id: "a", stage: "out" }, pays)).toBe(0);
+    expect(lockedIn({ id: "a", stage: "third_place" }, pays)).toBe(0);
+    expect(canStillWin({ id: "a", stage: "third_place" }, pays)).toBe(50);
+  });
+  it("payout line and place totals", () => {
+    const b = pays.filter((p) => p.league_id === "b");
+    expect(payoutLine(b)).toBe("Pays $200 / $75 / $25 + $50 extra");
+    expect(payoutLine([])).toBeNull();
+    expect(placesTotal(b)).toBe(300);
+    expect(possiblePlaces("final")).toEqual([1, 2]);
   });
 });

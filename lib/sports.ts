@@ -33,6 +33,10 @@ export type League = {
   note: string | null;
   archived: boolean;
   updated_at?: string | null;
+  /** Where you're at (after the league payouts SQL; missing before it). */
+  stage?: Stage | null;
+  /** You collect and pay out this league's money. */
+  holds_money?: boolean;
 };
 export type Week = { id?: string; league_id: string; week: number; my_score: number | null; opp_name: string | null; opp_score: number | null };
 
@@ -348,3 +352,107 @@ export function validateSlips(xs: unknown, today: string): SlipShot[] {
   }
   return out;
 }
+
+// ---- League payouts: where you're at, what's locked in, money you hold ----
+
+export type Stage = "regular" | "semifinal" | "final" | "third_place" | "out" | "first" | "second" | "third";
+export const STAGES: { id: Stage; label: string; short: string }[] = [
+  { id: "regular", label: "Regular season", short: "Regular season" },
+  { id: "semifinal", label: "Semifinal", short: "In the semifinal" },
+  { id: "final", label: "Final", short: "In the final" },
+  { id: "third_place", label: "3rd-place game", short: "In the 3rd-place game" },
+  { id: "out", label: "Out", short: "Out" },
+  { id: "first", label: "Won it (1st)", short: "Won it" },
+  { id: "second", label: "Finished 2nd", short: "Finished 2nd" },
+  { id: "third", label: "Finished 3rd", short: "Finished 3rd" },
+];
+export const stageLabel = (s: Stage | null | undefined) => STAGES.find((x) => x.id === s)?.short ?? null;
+
+/** One payout row: a place (1st, 2nd…) or an extra payment (place null, with a label). */
+export type Payout = {
+  id: string;
+  league_id: string;
+  place: number | null;
+  label: string | null;
+  amount: number;
+  paid_to: string | null;
+  is_me: boolean;
+  paid_on: string | null;
+};
+
+/** Places you can still finish, by stage. null = not known yet (regular season or no stage). */
+export function possiblePlaces(stage: Stage | null | undefined): number[] | null {
+  switch (stage) {
+    case "semifinal":
+      return [1, 2, 3, 4];
+    case "final":
+      return [1, 2];
+    case "third_place":
+      return [3, 4];
+    case "first":
+      return [1];
+    case "second":
+      return [2];
+    case "third":
+      return [3];
+    case "out":
+      return [];
+    default:
+      return null;
+  }
+}
+
+const ofLeague = (l: Pick<League, "id">, payouts: Payout[]) => payouts.filter((p) => p.league_id === l.id);
+/** What a place pays in a league (no row: $0). */
+export const placePays = (rows: Payout[], place: number) => rows.find((p) => p.place === place)?.amount ?? 0;
+
+/** The least you'll get from here: the smallest payout across the places you can still finish. null when not known. */
+export function lockedIn(l: Pick<League, "id" | "stage">, payouts: Payout[]): number | null {
+  const places = possiblePlaces(l.stage);
+  if (places == null) return null;
+  if (!places.length) return 0;
+  const rows = ofLeague(l, payouts);
+  return Math.min(...places.map((p) => placePays(rows, p)));
+}
+
+/** The most you can still win: the largest payout across the places you can still finish. null when not known. */
+export function canStillWin(l: Pick<League, "id" | "stage">, payouts: Payout[]): number | null {
+  const places = possiblePlaces(l.stage);
+  if (places == null) return null;
+  if (!places.length) return 0;
+  const rows = ofLeague(l, payouts);
+  return Math.max(...places.map((p) => placePays(rows, p)));
+}
+
+/** Leagues where you hold the money: every unpaid payout that isn't yours, less what you've locked in
+ *  (your own share stays with you). Once a row is marked as yours it's already left out, so nothing more comes off. */
+export function mostToSend(leagues: Pick<League, "id" | "stage" | "holds_money">[], payouts: Payout[]): number {
+  let total = 0;
+  for (const l of leagues) {
+    if (!l.holds_money) continue;
+    const rows = ofLeague(l, payouts);
+    const owed = rows.filter((p) => !p.paid_on && !p.is_me).reduce((s, p) => s + p.amount, 0);
+    const mine = rows.some((p) => p.is_me) ? 0 : (lockedIn(l, payouts) ?? 0);
+    total += Math.max(0, owed - mine);
+  }
+  return Math.round(total * 100) / 100;
+}
+
+/** League money you hold, less the most you'd send out. Negative: you're short. null if you haven't said what you hold. */
+export const spare = (cash: number | null | undefined, toSend: number) => (cash == null ? null : Math.round((cash - toSend) * 100) / 100);
+
+/** Place payouts added up (extra payments left out), to compare with buy-in × teams. */
+export const placesTotal = (rows: Payout[]) => rows.filter((p) => p.place != null).reduce((s, p) => s + p.amount, 0);
+
+/** "Pays $200 / $75 / $25 + $50 extra", or null with no payouts. */
+export function payoutLine(rows: Payout[]): string | null {
+  const places = rows.filter((p) => p.place != null).sort((a, b) => a.place! - b.place!);
+  const extra = rows.filter((p) => p.place == null).reduce((s, p) => s + p.amount, 0);
+  if (!places.length && !extra) return null;
+  const d = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  const parts = [places.length ? `Pays ${places.map((p) => d(p.amount)).join(" / ")}` : null, extra ? `${places.length ? "+ " : ""}${d(extra)} extra` : null];
+  return parts.filter(Boolean).join(" ");
+}
+
+/** The stage that means you finished in a place: first → 1, second → 2, third → 3. */
+export const finishedPlace = (s: Stage | null | undefined) => (s === "first" ? 1 : s === "second" ? 2 : s === "third" ? 3 : null);
