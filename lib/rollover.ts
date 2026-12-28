@@ -46,16 +46,30 @@ export function notCounted(r: Pick<Rollover, "min_odds" | "parlays_count">, p: P
   return null;
 }
 
+/**
+ * How much a settled bet adds to a rollover: a loss counts what you bet; a win counts what you bet or what
+ * you won, whichever is smaller (so a −200 winner of $20 adds $10). Pushes and cash-outs add nothing.
+ */
+export function rolloverCredit(p: PickRow) {
+  if (p.result === "lost") return p.stake;
+  if (p.result !== "won") return 0;
+  const won = pickNet(p);
+  return won > 0 ? r2(Math.min(p.stake, won)) : p.stake;
+}
+
 /** Where a rollover stands: done and left, days left, a pace to finish, and what finishing likely costs. */
 export function rolloverView(r: Rollover, picks: LoggedPick[], today: string) {
   const mine = picks.filter((p) => sameBook(p.book, r.book) && (p.created_at ?? `${p.placed_on}T23:59:59Z`) > r.counted_from && p.placed_on <= r.ends_on);
   const counted = mine.filter((p) => (p.result === "won" || p.result === "lost") && !notCounted(r, p));
   const pending = mine.filter((p) => p.result === "pending" && !notCounted(r, p));
   const skipped = mine.filter((p) => p.result !== "pending" && notCounted(r, p)).map((p) => ({ pick: p, why: notCounted(r, p)! }));
-  const done = r2(Math.min(r.total, r.done_before + counted.reduce((s, p) => s + p.stake, 0)));
+  const done = r2(Math.min(r.total, r.done_before + counted.reduce((s, p) => s + rolloverCredit(p), 0)));
   const left = r2(Math.max(0, r.total - done));
   const daysLeft = Math.max(0, daysBetween(today, r.ends_on) + 1); // today counts
   const pendingStake = r2(pending.reduce((s, p) => s + p.stake, 0));
+  /** Counted wins that added less than their stake (favorites), and how much less. */
+  const shortWins = counted.filter((p) => p.result === "won" && rolloverCredit(p) < p.stake);
+  const shortBy = r2(shortWins.reduce((s, p) => s + p.stake - rolloverCredit(p), 0));
   const cost = r2(left * HOLD);
   // With the balance split known: stop now vs finish (on average), and a bet size that keeps a bad run from emptying it first.
   const net = r2(counted.reduce((s, p) => s + pickNet(p), 0));
@@ -78,6 +92,8 @@ export function rolloverView(r: Rollover, picks: LoggedPick[], today: string) {
     daysLeft,
     perDay: daysLeft ? r2(left / daysLeft) : left,
     pendingStake,
+    shortWins: shortWins.length,
+    shortBy,
     /** Expected losses on what's left, at standard −110 lines. */
     cost,
     /** Finishing likely costs more than the bonus is worth. */

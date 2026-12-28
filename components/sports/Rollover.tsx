@@ -82,7 +82,12 @@ export function RolloverCard({ api, onBook }: { api: SportsApi; onBook?: (book: 
           {perDayUnits != null && perDayUnits > 5 && (
             <p className="text-sm font-medium text-amber-700 dark:text-amber-400">That pace is well past your usual size. Don&apos;t chase it: missing a rollover costs the bonus, not your bankroll.</p>
           )}
-          {v.pendingStake > 0 && <p className="text-sm text-stone-500">{usd(v.pendingStake)} in open picks counts once they settle.</p>}
+          {v.pendingStake > 0 && <p className="text-sm text-stone-500">Up to {usd(v.pendingStake)} in open picks counts once they settle (a win counts what you bet or won, whichever is less).</p>}
+          {v.shortWins > 0 && (
+            <p className="text-sm text-stone-500">
+              {v.shortWins} winning favorite{v.shortWins === 1 ? "" : "s"} counted {usd(v.shortBy)} less than the bet: a win only counts what it won when that&apos;s less than the bet.
+            </p>
+          )}
           <details className="text-sm">
             <summary className="cursor-pointer font-medium text-sky-800 dark:text-sky-300">Worth finishing? How to do it cheaply</summary>
             <ul className="mt-2 space-y-1.5 text-stone-600 dark:text-stone-400">
