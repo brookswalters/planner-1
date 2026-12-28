@@ -13,6 +13,16 @@ export type NewsItem = {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "2026-12-29-paychecks-next-month",
+    date: "2026-12-29",
+    title: "Paychecks and next month in Wrap-up",
+    items: [
+      "Money → Wrap-up shows each paycheck in the month: the bills due before the next one, what went to savings, and what was left (or how short it came up).",
+      "A new For next month list ends the wrap-up: budgets you went over two months running (with a budget that fits), bills that went up, categories well above usual, late bills worth putting on autopay, and a paycheck that didn't cover its bills.",
+    ],
+    href: "/money?tab=wrapup",
+  },
+  {
     id: "2026-12-28-bills-check",
     date: "2026-12-28",
     title: "Bills check and today's meetings",

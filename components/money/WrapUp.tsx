@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { addMonths, money, monthLabel, monthOf, shortDay, type Entry } from "@/lib/money";
-import { billsCheck, wrapMonth, wrapUp } from "@/lib/money-wrapup";
+import { billsCheck, nextMonthList, paycheckCheck, wrapMonth, wrapUp, type NextUp } from "@/lib/money-wrapup";
 import { taxYear } from "@/lib/tax-pack";
 import type { MoneyApi } from "./useMoney";
 
@@ -24,27 +24,29 @@ function Change({ now, then, label }: { now: number; then: number | null; label:
 const monthName = (ym: string) => monthLabel(ym).split(" ")[0];
 
 /** How the month's bills went (on time, late, missed) and what's due the month after. Works without any bank import. */
-function BillsCheck({ api, ym, today }: { api: MoneyApi; ym: string; today: string }) {
-  const [rows, setRows] = useState<Entry[] | null>(null);
+/** Forecast entries from the month before through the month after (any month, not just the loaded window). */
+function useMonthEntries(api: MoneyApi, ym: string) {
+  const [rows, setRows] = useState<{ ym: string; rows: Entry[] } | null>(null);
   useEffect(() => {
     let live = true;
-    const from = `${ym}-01`;
-    const to = `${addMonths(ym, 2)}-01`;
     void supabaseBrowser()
       .from("money_entries")
       .select("*")
-      .in("kind", ["bill", "card"])
-      .gte("on_date", from)
-      .lt("on_date", to)
+      .gte("on_date", `${addMonths(ym, -1)}-01`)
+      .lt("on_date", `${addMonths(ym, 2)}-01`)
       .order("on_date")
       .then(({ data }) => {
-        if (live) setRows(((data ?? []) as Entry[]).map((e) => ({ ...e, amount: Number(e.amount) })));
+        if (live) setRows({ ym, rows: ((data ?? []) as Entry[]).map((e) => ({ ...e, amount: Number(e.amount) })) });
       });
     return () => {
       live = false;
     };
     // api.entries: re-read after a payment is marked elsewhere
   }, [ym, api.entries]);
+  return rows?.ym === ym ? rows.rows : null;
+}
+
+function BillsCheck({ api, rows, ym, today }: { api: MoneyApi; rows: Entry[] | null; ym: string; today: string }) {
   const b = useMemo(() => (rows ? billsCheck(rows, api.recurring, ym, today) : null), [rows, api.recurring, ym, today]);
   if (!b || (!b.count && !b.next.length)) return null;
   const range = (lo: number, hi: number) => (lo === hi ? money(hi) : `${money(lo)}–${money(hi)}`);
@@ -122,8 +124,103 @@ function BillsCheck({ api, ym, today }: { api: MoneyApi; ym: string; today: stri
   );
 }
 
+/** Each paycheck in the month: what it had to cover before the next one, and what was left. */
+function PaycheckCheck({ rows, ym, today }: { rows: Entry[] | null; ym: string; today: string }) {
+  const p = useMemo(() => (rows ? paycheckCheck(rows, ym, today) : null), [rows, ym, today]);
+  if (!p || !p.paychecks.length) return null;
+  const n = p.paychecks.length;
+  return (
+    <div role="region" className="card space-y-2 p-4" aria-label="Paychecks">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-semibold">Paychecks</h3>
+        <p className="text-sm text-stone-500">
+          <span className={`tnum font-semibold ${p.short ? "text-stone-800 dark:text-stone-200" : "text-emerald-700 dark:text-emerald-400"}`}>
+            {n - p.short} of {n}
+          </span>{" "}
+          covered their bills
+        </p>
+      </div>
+      <ul className="divide-y divide-stone-100 text-sm dark:divide-stone-800">
+        {p.paychecks.map((x) => (
+          <li key={x.date} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0">
+              <span className="block truncate font-medium">
+                {shortDay(x.date)} · {money(x.amount)}
+                {!x.landed && <span className="ml-1.5 text-xs font-normal text-stone-500">{x.date < today ? "not ticked in" : "coming"}</span>}
+              </span>
+              <span className="block text-xs text-stone-500">
+                {x.bills} bill{x.bills === 1 ? "" : "s"} {money(x.out)}
+                {x.savings ? ` · saved ${money(x.savings)}` : ""} · to {shortDay(x.end)}
+                {x.unpaid ? <span className="text-red-700 dark:text-red-400"> · {x.unpaid} not marked paid</span> : null}
+              </span>
+            </span>
+            <span className={`tnum shrink-0 text-right font-semibold ${x.left < 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+              {x.left < 0 ? `short ${money(-x.left)}` : `${money(x.left)} left`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {p.leadIn.count > 0 && (
+        <p className="text-xs text-stone-500">
+          {p.leadIn.count} bill{p.leadIn.count === 1 ? "" : "s"} ({money(p.leadIn.out)}) came due before the first paycheck, out of what was already in checking.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function nextLine(x: NextUp): { text: string; hint: string } {
+  switch (x.kind) {
+    case "budget":
+      return { text: `${x.category} went over two months running`, hint: `${money(x.prevSpent)} then ${money(x.spent)} on a ${money(x.budget)} budget. Raise it to about ${money(x.suggest)} on Spending, or plan to cut back.` };
+    case "bill":
+      return { text: `${x.name} went up`, hint: `${money(x.from)} → ${money(x.to)}. Update the bill on Bills if it's staying there.` };
+    case "category":
+      return { text: `${x.category} was higher than usual`, hint: `${money(x.spent)} vs about ${money(x.avg)} a month. A budget on Spending would flag it sooner.` };
+    case "autopay":
+      return { text: `Put ${x.name} on autopay`, hint: x.late ? "It was paid after the due date. Then tick Autopay on the bill." : "It's due and not marked paid. Then tick Autopay on the bill." };
+    case "paycheck":
+      return {
+        text: x.short === 1 ? `Your ${shortDay(x.worst.date)} paycheck came up short` : `${x.short} paychecks came up short`,
+        hint: `The ${shortDay(x.worst.date)} one was ${money(-x.worst.left)} short of its bills. Moving a due date to after the next paycheck evens it out; Paychecks shows the months ahead.`,
+      };
+  }
+}
+
+/** A short list of what to change for next month. */
+function NextMonth({ api, rows, ym, today }: { api: MoneyApi; rows: Entry[] | null; ym: string; today: string }) {
+  const list = useMemo(() => (rows ? nextMonthList({ txns: api.txns, budgets: api.budgets, recurring: api.recurring, entries: rows }, ym, today) : null), [rows, api.txns, api.budgets, api.recurring, ym, today]);
+  if (!list) return null;
+  return (
+    <div role="region" className="card space-y-2 p-4" aria-label={`For ${monthName(addMonths(ym, 1))}`}>
+      <h3 className="font-semibold">For {monthName(addMonths(ym, 1))}</h3>
+      {list.length === 0 ? (
+        <p className="text-sm text-emerald-700 dark:text-emerald-400">Nothing to change. Budgets held, bills stayed put and every paycheck covered its bills.</p>
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {list.map((x, i) => {
+            const l = nextLine(x);
+            return (
+              <li key={i} className="flex gap-2">
+                <span aria-hidden className="mt-0.5 text-stone-400">
+                  ☐
+                </span>
+                <span>
+                  <span className="block font-medium">{l.text}</span>
+                  <span className="tnum block text-stone-500">{l.hint}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function WrapUpTab({ api, today }: { api: MoneyApi; today: string }) {
   const [ym, setYm] = useState(() => wrapMonth(today));
+  const rows = useMonthEntries(api, ym);
   const w = useMemo(
     () => wrapUp({ txns: api.txns, budgets: api.budgets, recurring: api.recurring, goals: api.goals, merchants: api.merchants }, ym, today),
     [api.txns, api.budgets, api.recurring, api.goals, api.merchants, ym, today],
@@ -145,7 +242,8 @@ export function WrapUpTab({ api, today }: { api: MoneyApi; today: string }) {
         </button>
       </div>
 
-      <BillsCheck api={api} ym={ym} today={today} />
+      <BillsCheck api={api} rows={rows} ym={ym} today={today} />
+      <PaycheckCheck rows={rows} ym={ym} today={today} />
 
       {w.empty ? (
         <p className="card p-4 text-sm text-stone-500">No transactions in {title}. Import a Rocket Money CSV from Spending to fill it in.</p>
@@ -259,6 +357,8 @@ export function WrapUpTab({ api, today }: { api: MoneyApi; today: string }) {
           )}
         </>
       )}
+
+      <NextMonth api={api} rows={rows} ym={ym} today={today} />
 
       {w.yearly.monthly > 0 && (
         <div role="region" className="card p-4 text-sm" aria-label="Yearly set-aside">
